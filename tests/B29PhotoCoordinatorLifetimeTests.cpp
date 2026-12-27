@@ -491,6 +491,7 @@ TEST_CASE("R13 picker completion submits shallow sources before worker staging",
 		{shuba::platform::make_opaque_content_source(
 			"content://provider/images/42", "selected-photo")});
 	REQUIRE(operation_state.active());
+	CHECK(harness.feedback.photo_message.empty());
 	point->wait_until_entered();
 	std::atomic_bool sentinel{};
 	REQUIRE(juce::MessageManager::callAsync(
@@ -568,6 +569,7 @@ TEST_CASE(
 			coordinator.request_add_pending_storage_photos();
 		harness.photo_selection.complete_with_sources(
 			{shuba::platform::make_local_file_source(source, "photo.jpg")});
+		CHECK(harness.feedback.photo_message.empty());
 		for (std::size_t attempt = 0U;
 			 attempt < 1000U && !completed.load(std::memory_order_acquire);
 			 ++attempt) {
@@ -656,6 +658,7 @@ TEST_CASE(
 		coordinator.request_add_photos(owner);
 		harness.photo_selection.complete_with_sources(
 			{platform::make_local_file_source(source, "new.jpg")});
+		CHECK(harness.feedback.photo_message.empty());
 		for (int i = 0; !done && i < 1000; ++i)
 			REQUIRE(
 				juce::MessageManager::getInstance()->runDispatchLoopUntil(1));

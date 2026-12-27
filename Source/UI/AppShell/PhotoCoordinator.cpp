@@ -172,6 +172,7 @@ void PhotoCoordinator::select_photos(
 			feedback.photo_message = localization.text(
 				localization::MessageId::PhotosPendingNoneSelected);
 		} else {
+			feedback.photo_message.clear();
 			selected(std::move(*result.value));
 			return;
 		}
