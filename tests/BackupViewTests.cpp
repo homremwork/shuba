@@ -133,10 +133,18 @@ TEST_CASE(
 		CHECK_FALSE(screen.find(Message::BackupExportButton));
 		CHECK_FALSE(screen.find(Message::DiagnosticExportButton));
 		CHECK_FALSE(screen.find(Message::ConfirmValidatedBackupReplacement));
-		CHECK(ui::find_guide_target(screen.content, Target::AcknowledgeImport));
+		const auto* acknowledge =
+			ui::find_guide_target(screen.content, Target::AcknowledgeImport);
+		REQUIRE(acknowledge);
+		const auto warning_button = acknowledge->getBounds();
 		screen.press(Message::AcknowledgeDegradedImport);
 		draw(screen);
-		CHECK(ui::find_guide_target(screen.content, Target::Replace));
+		const auto* replace =
+			ui::find_guide_target(screen.content, Target::Replace);
+		REQUIRE(replace);
+		CHECK(replace->getY() >= warning_button.getBottom() + 44);
+		CHECK_FALSE(warning_button.intersects(
+			screen.find(Message::CancelStagedImport)->getBounds()));
 		CHECK_FALSE(screen.find(Message::AcknowledgeDegradedImport));
 		screen.operation.state = ui::ShellOperationState::Running;
 		draw(screen);

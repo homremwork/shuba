@@ -313,7 +313,11 @@ TEST_CASE(
 	CHECK(ui::guide_chapter(pos.topic).steps[pos.step].target
 		  == Target::AcknowledgeImport);
 	REQUIRE(shell.handle_system_back());
+	fixture.press(shell, Message::RecoveryReportDetails);
+	REQUIRE(ui::find_guide_target(shell, Target::AcknowledgeImport));
 	fixture.press(shell, Message::AcknowledgeDegradedImport);
+	CHECK(has_title(
+		shell, ui::juce_text(fixture.loc.text(Message::RecoveryDetailsHide))));
 	REQUIRE(ui::find_guide_target(shell, Target::Replace));
 	CHECK_FALSE(ui::find_guide_target(shell, Target::AcknowledgeImport));
 	CHECK(fixture.snapshot() == staged);

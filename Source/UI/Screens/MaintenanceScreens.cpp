@@ -265,13 +265,24 @@ void ScreenRenderer::build_backup_review() {
 	content->add_catalog_counts(catalog_counts(session, localization, &review));
 	content->mark_last_row(GuideTarget::Review);
 	if (review.explicit_warning_required()) {
-		content->add_label(
-			text(acknowledge ? Message::RecoveryDegradedImportConfirmation
-							 : Message::RecoveryDegradedImportAcknowledged),
-			48, warning_panel_colour(), true);
+		content->add_label(text(Message::RecoveryDegradedImportConfirmation),
+						   48, warning_panel_colour(), true);
 		content->add_properties(backup_issues(session, localization, &review));
 	}
 	add_backup_details();
+	// A second tap in the warning's old position must never replace a
+	// catalog. Leave an explanation in that slot and keep the safe way out
+	// between it and the final decision.
+	if (acknowledge) {
+		auto& accept = content->add_button(
+			text(Message::AcknowledgeDegradedImport), 56, Icon::Warning);
+		mark_guide_target(accept, GuideTarget::AcknowledgeImport);
+		accept.setEnabled(enabled && review.import_allowed());
+		accept.onClick = [this] { confirm_staged_backup_import(); };
+	} else if (review.explicit_warning_required()) {
+		content->add_label(text(Message::RecoveryDegradedImportAcknowledged),
+						   60, selected_colour(), true);
+	}
 	content->add_label(text(session.fatal() ? Message::BackupReviewUnavailable
 											: Message::BackupReviewReplace),
 					   54, panel_colour());
@@ -281,13 +292,12 @@ void ScreenRenderer::build_backup_review() {
 							54, Icon::Back);
 	mark_guide_target(keep, GuideTarget::CancelImport);
 	keep.setEnabled(enabled);
-	keep.onClick  = discard_staged_backup_import_handler;
+	keep.onClick = discard_staged_backup_import_handler;
+	if (acknowledge)
+		return;
 	auto& replace = content->add_button(
-		text(acknowledge ? Message::AcknowledgeDegradedImport
-						 : Message::ConfirmValidatedBackupReplacement),
-		56, Icon::Warning);
-	mark_guide_target(replace, acknowledge ? GuideTarget::AcknowledgeImport
-										   : GuideTarget::Replace);
+		text(Message::ConfirmValidatedBackupReplacement), 56, Icon::Warning);
+	mark_guide_target(replace, GuideTarget::Replace);
 	replace.setEnabled(enabled && review.import_allowed());
 	replace.onClick = [this] { confirm_staged_backup_import(); };
 }

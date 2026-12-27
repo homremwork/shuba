@@ -358,14 +358,16 @@ void Component::confirm_staged_backup_import() {
 	}
 	const bool degraded =
 		backup.pending_import_staging->validation.explicit_warning_required();
-	feedback.clear_backup();
-	backup.report		= {};
-	backup.reveal_start = true;
 	if (backup.awaiting_acknowledgement()) {
+		// Preserve the viewport and expanded diagnostics while swapping the
+		// warning button for an acknowledgement in the same position.
 		backup.pending_import_degraded_acknowledged = true;
 		refresh_all();
 		return;
 	}
+	feedback.clear_backup();
+	backup.report		= {};
+	backup.reveal_start = true;
 	const OperationRunner::Submission submission =
 		shell_operation_runner->submit_backup_import_replacement(
 			BackupImportReplacementSessionRequest{
