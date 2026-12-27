@@ -353,6 +353,42 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"Replacing after the staged catalog changed closes the review and keeps "
+	"the original",
+	"[ui][shell][backup][local]") {
+	ShellFixture fixture;
+	ShellFixture second;
+	auto original	   = fixture.load();
+	auto source		   = second.load();
+	const auto archive = backup_for(second, source, false);
+	platform::LinuxFakeDocumentImportService imports;
+	imports.script_import_success(platform::make_local_file_source(archive));
+	fixture.services.document_import = &imports;
+	ui::Component shell(original, fixture.services);
+	shell.setSize(340, 620);
+	REQUIRE(shell.handle_system_back());
+	fixture.press(shell, Message::NavigationMore);
+	fixture.press(shell, Message::MoreOpenRecovery);
+	const auto before = fixture.snapshot();
+	fixture.press(shell, Message::ImportBackupButton);
+	wait_for_control(shell, Target::Replace);
+	const auto parent = original.paths->operation_tmp_root / "import-staging";
+	auto it			  = fs::directory_iterator(parent);
+	REQUIRE(it != fs::directory_iterator{});
+	// A second valid manifest with the same counts must not consume
+	// confirmation for a different catalog.
+	fs::copy_file(original.paths->active_catalog_root / "manifest.json",
+				  it->path() / "manifest.json",
+				  fs::copy_options::overwrite_existing);
+	fixture.press(shell, Message::ConfirmValidatedBackupReplacement);
+	wait_for_control(shell, Target::Import);
+	CHECK(has_title(
+		shell, ui::juce_text(fixture.loc.text(Message::BackupReviewChanged))));
+	CHECK(before == fixture.snapshot());
+	CHECK(fixture.load().catalog_id == original.catalog_id);
+}
+
+TEST_CASE(
 	"A damaged review cannot replace the catalog on acknowledgement alone",
 	"[ui][shell][backup]") {
 	ShellFixture fixture;

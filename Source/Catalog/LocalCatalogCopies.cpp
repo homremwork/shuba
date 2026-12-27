@@ -138,10 +138,9 @@ Category copy_for_review(const fs::path& source, const fs::path& destination,
 		if (relative.empty() || relative.is_absolute()
 			|| *relative.begin() == "..")
 			return Category::SourceUnavailable;
-		if (relative == persistence::recovery_directory_path
-			|| relative == persistence::active_catalog_tmp_directory_path
-			|| relative == persistence::backup_directory_path
-			|| relative == "diagnostic") {
+		if (std::ranges::any_of(
+				backup_detail::runtime_areas,
+				[&](std::string_view area) { return relative == area; })) {
 			it.disable_recursion_pending();
 			continue;
 		}

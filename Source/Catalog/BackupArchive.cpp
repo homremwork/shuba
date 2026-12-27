@@ -828,8 +828,19 @@ bool StagedCatalogValidationResult::import_allowed() const noexcept {
 		   || load_status == persistence::CatalogLoadStatus::Degraded;
 }
 
+CatalogReviewSummary StagedCatalogValidationResult::review_summary() const {
+	return {.catalog_id				= catalog_id,
+			.load_status			= load_status,
+			.counts					= derived_recovery_summary,
+			.items_skipped			= items_skipped,
+			.storages_skipped		= storages_skipped,
+			.photos_skipped			= photos_skipped,
+			.runtime_files_excluded = runtime_files_excluded};
+}
+
 bool StagedCatalogValidationResult::explicit_warning_required() const noexcept {
-	return load_status == persistence::CatalogLoadStatus::Degraded;
+	return runtime_files_excluded
+		   || load_status == persistence::CatalogLoadStatus::Degraded;
 }
 
 bool BackupImportStagingResult::succeeded() const noexcept {
@@ -1383,6 +1394,36 @@ BackupImportStagingResult BackupArchiveUseCase::stage_and_validate_import(
 	}
 	result.validation =
 		validate_staged_catalog(review.path(), backup_clock.now());
+	// Validation has already rejected links and special files. Strip only
+	// from this operation's new extraction. Keep the chosen ZIP unchanged,
+	// including any reports the user may still need for troubleshooting.
+	if (result.validation.import_allowed()) {
+		for (const auto area : runtime_areas) {
+			std::error_code error;
+			const auto removed = fs::remove_all(review.path() / area, error);
+			if (error) {
+				result.category =
+					core::OperationResultCategory::TemporaryStorageFailure;
+				append_diagnostic(
+					result.diagnostics,
+					make_diagnostic(
+						core::DiagnosticSeverity::WriteBlockingError,
+						"backup-runtime-cleanup-failed",
+						"Private runtime files could not be separated from the "
+						"incoming catalog.",
+						error.message()));
+				return result;
+			}
+			result.validation.runtime_files_excluded |= removed != 0;
+		}
+		if (result.validation.runtime_files_excluded)
+			append_diagnostic(
+				result.validation.diagnostics,
+				make_diagnostic(core::DiagnosticSeverity::RecoverableWarning,
+								"backup-runtime-files-excluded",
+								"Restore excludes reports, temporary files and "
+								"previous metadata copies."));
+	}
 	append_diagnostics(result.diagnostics, result.validation.diagnostics);
 	if (operation.cancellation_requested()) {
 		result.category = core::OperationResultCategory::UserCancelled;

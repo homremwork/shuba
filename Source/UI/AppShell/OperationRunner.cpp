@@ -154,6 +154,7 @@ struct BackupImportReplacementJob final {
 	bool degraded_import_confirmed{};
 	catalog::CatalogReplacementFaultMode fault_mode{
 		catalog::CatalogReplacementFaultMode::None};
+	std::optional<catalog::CatalogReviewSummary> reviewed_catalog;
 };
 
 struct LifetimeToken final {
@@ -310,18 +311,19 @@ public:
 	[[nodiscard]] Submission submit_backup_import_replacement(
 		BackupImportReplacementSessionRequest&& request,
 		Completion completion) {
-		return submit(
-			Job{.type = ShellOperationJobType::BackupImportReplacement,
-				.value =
-					BackupImportReplacementJob{
-						.current_session = std::move(request.current_session),
-						.staged_catalog_root =
-							std::move(request.staged_catalog_root),
-						.replacement_confirmed = request.replacement_confirmed,
-						.degraded_import_confirmed =
-							request.degraded_import_confirmed,
-						.fault_mode = request.fault_mode},
-				.completion = std::move(completion)});
+		return submit(Job{
+			.type = ShellOperationJobType::BackupImportReplacement,
+			.value =
+				BackupImportReplacementJob{
+					.current_session = std::move(request.current_session),
+					.staged_catalog_root =
+						std::move(request.staged_catalog_root),
+					.replacement_confirmed = request.replacement_confirmed,
+					.degraded_import_confirmed =
+						request.degraded_import_confirmed,
+					.fault_mode		  = request.fault_mode,
+					.reviewed_catalog = std::move(request.reviewed_catalog)},
+			.completion = std::move(completion)});
 	}
 
 	[[nodiscard]] bool active() const {
@@ -655,7 +657,9 @@ private:
 							concrete_job.replacement_confirmed,
 						.degraded_import_confirmed =
 							concrete_job.degraded_import_confirmed,
-						.fault_mode = concrete_job.fault_mode},
+						.fault_mode = concrete_job.fault_mode,
+						.reviewed_catalog =
+							std::move(concrete_job.reviewed_catalog)},
 					progress, cancellation);
 			}
 		},

@@ -1,4 +1,5 @@
 #include "Catalog/CatalogReplacement.hpp"
+#include "Catalog/BackupWorkspace.hpp"
 
 #include "Persistence/CatalogStorage.hpp"
 
@@ -69,6 +70,27 @@ namespace fs = std::filesystem;
 			return false;
 	}
 	return true;
+}
+
+// A prepared import may contain empty runtime directories from an older
+// catalog layout. It must never bring back an old process's startup files.
+[[nodiscard]] bool has_runtime_files(const fs::path& staged_root) {
+	for (const auto area : backup_detail::runtime_areas) {
+		const auto root = staged_root / area;
+		std::error_code error;
+		const auto status = fs::symlink_status(root, error);
+		if (status.type() == fs::file_type::not_found)
+			continue;
+		if (error || !fs::is_directory(status))
+			return true;
+		for (fs::recursive_directory_iterator it{root, error}, end;
+			 !error && it != end; it.increment(error))
+			if (!fs::is_directory(it->symlink_status(error)))
+				return true;
+		if (error)
+			return true;
+	}
+	return false;
 }
 
 [[nodiscard]] std::optional<core::Diagnostic> ensure_directory(
@@ -361,6 +383,7 @@ CatalogReplacementResult CatalogReplacementUseCase::replace_with_staged_import(
 		persistence::make_catalog_container_layout(request.app_private_root);
 	if (!core::validate_file_safe_identifier_text(operation_id.value())
 		|| !is_staged_directory(request.staged_catalog_root, layout)) {
+		result.review_expired = true;
 		mark_rejected(
 			result, core::OperationResultCategory::ValidationFailure,
 			make_diagnostic(core::DiagnosticSeverity::ActionValidationError,
@@ -374,8 +397,36 @@ CatalogReplacementResult CatalogReplacementUseCase::replace_with_staged_import(
 	append_diagnostics(result.diagnostics,
 					   result.staged_validation.diagnostics);
 	if (!result.staged_validation.import_allowed()) {
+		result.review_expired = true;
 		result.category = core::OperationResultCategory::ValidationFailure;
 		return result;
+	}
+	if (has_runtime_files(request.staged_catalog_root)) {
+		result.review_expired = true;
+		mark_rejected(
+			result, core::OperationResultCategory::ValidationFailure,
+			make_diagnostic(core::DiagnosticSeverity::ActionValidationError,
+							"catalog-replacement-runtime-files",
+							"The staged catalog contains files from a previous "
+							"app session."));
+		return result;
+	}
+	if (request.reviewed_catalog) {
+		// Reports removed from a diagnostic ZIP during staging cannot be
+		// observed in its clean extraction. Preserve the warning decision.
+		result.staged_validation.runtime_files_excluded =
+			request.reviewed_catalog->runtime_files_excluded;
+		if (result.staged_validation.review_summary()
+			!= *request.reviewed_catalog) {
+			result.review_expired = true;
+			mark_rejected(
+				result, core::OperationResultCategory::ValidationFailure,
+				make_diagnostic(
+					core::DiagnosticSeverity::ActionValidationError,
+					"catalog-replacement-review-changed",
+					"The staged catalog no longer matches the review."));
+			return result;
+		}
 	}
 	if (result.staged_validation.explicit_warning_required()
 		&& !request.degraded_import_confirmed) {
@@ -565,10 +616,26 @@ CatalogReplacementResult CatalogReplacementUseCase::replace_with_staged_import(
 	}
 
 	if (result.rollback_copy_created && result.rollback_copy_directory) {
-		result.rollback_retention_cleanup_attempted = true;
-		if (auto issue = persistence::prune_previous_copies(
-				*result.rollback_copy_directory, request.rollback_retention))
-			result.add_diagnostic(std::move(*issue));
+		// During recovery the path provider may have prepared an empty media
+		// folder, or the original manifest may be unreadable. Such a copy
+		// preserves evidence but must not use up a retained recovery slot.
+		if (request.rollback_retention > 0
+			&& !validate_staged_catalog(*result.rollback_copy_directory,
+										replacement_clock.now())
+					.import_allowed()) {
+			result.add_diagnostic(
+				make_diagnostic(core::DiagnosticSeverity::RecoverableWarning,
+								"catalog-rollback-retention-deferred",
+								"The previous catalog could not be reopened. "
+								"Any older recovery copies were kept.",
+								path_text(*result.rollback_copy_directory)));
+		} else {
+			result.rollback_retention_cleanup_attempted = true;
+			if (auto issue = persistence::prune_previous_copies(
+					*result.rollback_copy_directory,
+					request.rollback_retention))
+				result.add_diagnostic(std::move(*issue));
+		}
 	}
 
 	result.status	= CatalogReplacementStatus::Replaced;

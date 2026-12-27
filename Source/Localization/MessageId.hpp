@@ -687,6 +687,8 @@ enum class MessageId : std::uint16_t {
 	GuideTextLocalReplace,
 	GuideTitleLocalEmpty,
 	GuideTextLocalEmpty,
+	BackupRuntimeFilesExcluded,
+	BackupReviewChanged,
 	ShellOperationBusy,
 	ShellOperationHeading,
 	ShellOperationCancel,

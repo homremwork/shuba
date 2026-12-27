@@ -2685,8 +2685,8 @@ msgid "Check warnings first"
 msgstr "Проверьте предупреждения"
 
 msgctxt "guide.backup_risk.body"
-msgid "A backup can have missing files or unreadable records. Accepting this warning only enables the final replacement. You can still go back."
-msgstr "В копии могут отсутствовать файлы или не читаться записи. После предупреждения станет доступна замена каталога. Вы ещё сможете вернуться назад."
+msgid "Check any missing files, unreadable records or excluded reports. Accepting a warning only enables the final decision. You can still go back."
+msgstr "Проверьте, какие файлы отсутствуют, записи не читаются или отчёты исключены. Приняв предупреждение, вы всё ещё можете вернуться назад."
 
 msgctxt "backup.local.title"
 msgid "Earlier catalogs"
@@ -2819,6 +2819,14 @@ msgstr "Если копии на устройстве нет"
 msgctxt "guide.local_empty.body"
 msgid "Choose a ZIP saved earlier to review it first. Keep a ZIP outside Shuba before clearing app data or changing phones."
 msgstr "Выберите сохранённый ZIP-архив для проверки. Перед очисткой данных приложения или сменой телефона сохраните архив вне Shuba."
+
+msgctxt "backup.review.runtime_files"
+msgid "Reports, previous copies and temporary files will stay in the ZIP. Shuba will restore only catalog data."
+msgstr "Отчёты, старые копии и временные файлы останутся в ZIP-архиве. Shuba восстановит только данные каталога."
+
+msgctxt "backup.review.changed"
+msgid "The copy changed or became unavailable. Your catalog hasn’t changed. Choose the copy again to review it."
+msgstr "Копия изменилась или стала недоступна. Каталог остался без изменений. Выберите копию снова для проверки."
 
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."

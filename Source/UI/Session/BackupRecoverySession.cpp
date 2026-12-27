@@ -252,7 +252,8 @@ BackupImportReplacementSessionResult replace_session_with_staged_import(
 				.staged_catalog_root	   = request.staged_catalog_root,
 				.replacement_confirmed	   = request.replacement_confirmed,
 				.degraded_import_confirmed = request.degraded_import_confirmed,
-				.fault_mode				   = request.fault_mode},
+				.fault_mode				   = request.fault_mode,
+				.reviewed_catalog		   = request.reviewed_catalog},
 			progress_sink, cancellation_token);
 
 	BackupImportReplacementSessionResult result{
@@ -261,6 +262,14 @@ BackupImportReplacementSessionResult replace_session_with_staged_import(
 		.diagnostics = replacement_result.diagnostics,
 		.fatal_recovery_required =
 			replacement_result.fatal_recovery_required()};
+	if (replacement_result.review_expired && request.reviewed_catalog) {
+		const auto cleanup = catalog::discard_import_staging(
+			*request.current_session.paths, request.staged_catalog_root,
+			request.operation_gate);
+		result.diagnostics.insert(result.diagnostics.end(),
+								  cleanup.diagnostics().begin(),
+								  cleanup.diagnostics().end());
+	}
 	if (replacement_result.succeeded()) {
 		result.session = reload_catalog_session(std::move(current_session));
 	} else if (replacement_result.fatal_recovery_required()) {

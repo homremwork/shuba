@@ -464,7 +464,9 @@ void Component::confirm_staged_backup_import() {
 				.staged_catalog_root =
 					*backup.pending_import_staging->staging_catalog_root,
 				.replacement_confirmed	   = true,
-				.degraded_import_confirmed = degraded},
+				.degraded_import_confirmed = degraded,
+				.reviewed_catalog =
+					backup.pending_import_staging->validation.review_summary()},
 			[this](OperationRunner::CompletionResult completion) {
 		if (shell_operation.generation != completion.generation
 			|| shell_operation.job_type != completion.job_type) {
@@ -490,6 +492,13 @@ void Component::apply_backup_import_replacement_result(
 	BackupImportReplacementSessionResult result) {
 	feedback.clear_backup();
 	feedback.backup_diagnostics = std::move(result.diagnostics);
+	if (result.replacement_result.review_expired) {
+		backup.close_review();
+		feedback.backup_warning = true;
+		feedback.backup_message =
+			localization.text(Message::BackupReviewChanged);
+		return;
+	}
 	const bool switched = result.succeeded() || result.fatal_recovery_required;
 	// Once the staged directory has been moved it can no longer be retried,
 	// even when reopening failed and the original catalog was rolled back.

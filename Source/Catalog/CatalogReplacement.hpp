@@ -43,6 +43,7 @@ struct CatalogReplacementRequest final {
 	bool degraded_import_confirmed{};
 	std::size_t rollback_retention{default_full_catalog_rollback_retention};
 	CatalogReplacementFaultMode fault_mode{CatalogReplacementFaultMode::None};
+	std::optional<CatalogReviewSummary> reviewed_catalog;
 
 	friend bool operator==(const CatalogReplacementRequest&,
 						   const CatalogReplacementRequest&) = default;
@@ -65,6 +66,7 @@ struct CatalogReplacementResult final {
 	bool old_active_cleanup_attempted{};
 	bool rollback_retention_cleanup_attempted{};
 	bool critical_section_entered{};
+	bool review_expired{};
 
 	[[nodiscard]] bool succeeded() const noexcept;
 	[[nodiscard]] bool failed() const noexcept;

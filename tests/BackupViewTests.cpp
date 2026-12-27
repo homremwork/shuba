@@ -163,6 +163,35 @@ TEST_CASE(
 	}
 }
 
+TEST_CASE(
+	"A diagnostic ZIP identifies excluded content separately from unreadable "
+	"records",
+	"[ui][backup][review]") {
+	for (const auto language : {Language::English, Language::Russian}) {
+		ScreenHarness screen(language, 290);
+		auto& review =
+			screen.backup.pending_import_staging.emplace().validation;
+		review.load_status			  = Status::Normal;
+		review.runtime_files_excluded = true;
+		draw(screen);
+		const auto message = [&](Message m) {
+			return ui::juce_text(screen.loc.text(m));
+		};
+		CHECK(all_text(screen).contains(
+			message(Message::BackupRuntimeFilesExcluded)));
+		CHECK_FALSE(all_text(screen).contains(
+			message(Message::RecoveryDegradedImportConfirmation)));
+		CHECK(screen.find(Message::AcknowledgeDegradedImport));
+		CHECK_FALSE(screen.find(Message::ConfirmValidatedBackupReplacement));
+		review.load_status = Status::Degraded;
+		draw(screen);
+		CHECK(all_text(screen).contains(
+			message(Message::BackupRuntimeFilesExcluded)));
+		CHECK(all_text(screen).contains(
+			message(Message::RecoveryDegradedImportConfirmation)));
+	}
+}
+
 TEST_CASE("Startup recovery recommends only actions available for this catalog",
 		  "[ui][backup][recovery]") {
 	ScreenHarness screen;

@@ -77,6 +77,21 @@ struct BackupExportResult final {
 	[[nodiscard]] bool failed() const noexcept;
 };
 
+// Bind a confirmation to the catalog and counts shown in the review. The
+// worker does not need another copy of every rejected line or diagnostic.
+struct CatalogReviewSummary final {
+	std::optional<core::StableIdentifier> catalog_id;
+	persistence::CatalogLoadStatus load_status{
+		persistence::CatalogLoadStatus::Fatal};
+	DerivedRecoverySummary counts;
+	std::uint64_t items_skipped{};
+	std::uint64_t storages_skipped{};
+	std::uint64_t photos_skipped{};
+	bool runtime_files_excluded{};
+	friend bool operator==(const CatalogReviewSummary&,
+						   const CatalogReviewSummary&) = default;
+};
+
 struct StagedCatalogValidationResult final {
 	persistence::CatalogLoadStatus load_status{
 		persistence::CatalogLoadStatus::Fatal};
@@ -89,8 +104,10 @@ struct StagedCatalogValidationResult final {
 	std::uint64_t items_skipped{};
 	std::uint64_t storages_skipped{};
 	std::uint64_t photos_skipped{};
+	bool runtime_files_excluded{};
 
 	[[nodiscard]] bool import_allowed() const noexcept;
+	[[nodiscard]] CatalogReviewSummary review_summary() const;
 	[[nodiscard]] bool explicit_warning_required() const noexcept;
 };
 

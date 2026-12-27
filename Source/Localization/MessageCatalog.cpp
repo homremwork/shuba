@@ -1533,10 +1533,10 @@ constexpr std::array static_message_table{
 				  "be removed."},
 	StaticMessage{MessageId::GuideTitleBackupRisk, "guide.backup_risk.title",
 				  "Check warnings first"},
-	StaticMessage{
-		MessageId::GuideTextBackupRisk, "guide.backup_risk.body",
-		"A backup can have missing files or unreadable records. Accepting this "
-		"warning only enables the final replacement. You can still go back."},
+	StaticMessage{MessageId::GuideTextBackupRisk, "guide.backup_risk.body",
+				  "Check any missing files, unreadable records or excluded "
+				  "reports. Accepting a warning only enables the final "
+				  "decision. You can still go back."},
 	StaticMessage{MessageId::BackupLocalTitle, "backup.local.title",
 				  "Earlier catalogs"},
 	StaticMessage{MessageId::BackupLocalFind, "backup.local.find",
@@ -1619,6 +1619,13 @@ constexpr std::array static_message_table{
 	StaticMessage{MessageId::GuideTextLocalEmpty, "guide.local_empty.body",
 				  "Choose a ZIP saved earlier to review it first. Keep a ZIP "
 				  "outside Shuba before clearing app data or changing phones."},
+	StaticMessage{MessageId::BackupRuntimeFilesExcluded,
+				  "backup.review.runtime_files",
+				  "Reports, previous copies and temporary files will stay in "
+				  "the ZIP. Shuba will restore only catalog data."},
+	StaticMessage{MessageId::BackupReviewChanged, "backup.review.changed",
+				  "The copy changed or became unavailable. Your catalog hasn’t "
+				  "changed. Choose the copy again to review it."},
 	StaticMessage{MessageId::ShellOperationBusy, "shell.operation.busy",
 				  "An operation is already in progress."},
 	StaticMessage{MessageId::ShellOperationHeading, "shell.operation.heading",

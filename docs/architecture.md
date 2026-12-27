@@ -108,6 +108,8 @@ Replacement parks the active directory, moves the staged catalog into place, and
 
 The [review screen](../Source/UI/Screens/MaintenanceScreens.cpp) compares accepted record counts with the current catalog, shows skipped records and broken media, and pages technical details on demand. Acknowledging a warning preserves the scroll position and inserts a message where the warning button was. The final replacement button is separated from that location. The [shell tests](../tests/ShellIntegrationTests.cpp) exercise cancellation, changing catalogs, and returning to the earlier one.
 
+The worker checks the reviewed catalog ID, record counts and warning summary again before replacing anything. A changed review expires without consuming confirmation. Reports, previous metadata copies and temporary files are removed from private ZIP extractions after validation. If any were omitted the review requires a warning acknowledgement, even when the remaining data is healthy. The original archive keeps all of its contents. An unusable rollback copy cannot evict older recovery copies during ordinary retention cleanup.
+
 ## Photos and long operations
 
 ### Media contract

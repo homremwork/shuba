@@ -360,7 +360,10 @@ void ScreenRenderer::build_backup_review() {
 		counts.incoming_title = text(Message::BackupLocalIncoming);
 	content->add_catalog_counts(std::move(counts));
 	content->mark_last_row(GuideTarget::Review);
-	if (review.explicit_warning_required()) {
+	if (review.runtime_files_excluded)
+		content->add_label(text(Message::BackupRuntimeFilesExcluded), 48,
+						   warning_panel_colour(), true);
+	if (review.load_status == persistence::CatalogLoadStatus::Degraded) {
 		content->add_label(text(Message::RecoveryDegradedImportConfirmation),
 						   48, warning_panel_colour(), true);
 		content->add_properties(backup_issues(session, localization, &review));

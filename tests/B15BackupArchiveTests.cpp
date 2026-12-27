@@ -715,3 +715,90 @@ TEST_CASE("The backup review distinguishes skipped lines from readable records",
 	CHECK(validated.storages_skipped == 0);
 	CHECK(validated.photos_skipped == 0);
 }
+
+TEST_CASE(
+	"A diagnostic archive can recover catalog data without reviving startup "
+	"state",
+	"[b15][backup][diagnostic][review]") {
+	using namespace shuba;
+	BackupHarness harness;
+	const auto archive = harness.temporary.path() / "reports.zip";
+	const auto request = backup_request(harness, archive);
+	auto service	   = harness.use_case();
+	const auto& active = harness.paths.active_catalog_root;
+	const auto marker  = "recovery/startup/active-startup-attempt.json";
+	write_text(active / marker, "stale startup marker");
+	write_text(active / "recovery/quarantine/items.invalid.jsonl",
+			   "old report");
+	harness.identifiers.script_operation_identifier("reports");
+	REQUIRE(service
+				.export_diagnostic_archive(request, harness.progress,
+										   harness.cancellation)
+				.succeeded());
+	const auto input = read_text(archive);
+	harness.identifiers.script_operation_identifier("checking");
+	auto staged = service.stage_and_validate_import(
+		{.source = platform::make_local_file_source(archive),
+		 .paths	 = harness.paths},
+		harness.progress, harness.cancellation);
+	REQUIRE(staged.succeeded());
+	REQUIRE(staged.staging_catalog_root);
+	const auto& root = *staged.staging_catalog_root;
+	CHECK(staged.validation.explicit_warning_required());
+	CHECK_FALSE(std::filesystem::exists(root / "diagnostic"));
+	CHECK_FALSE(std::filesystem::exists(root / "recovery"));
+	CHECK(read_text(root / "data/items.jsonl")
+		  == read_text(active / "data/items.jsonl"));
+	CHECK(read_text(root / "media/photos/photo-001.jxl") == "photo-bytes");
+	CHECK(read_text(archive) == input);
+	CHECK(read_text(active / marker) == "stale startup marker");
+}
+
+TEST_CASE("Only reserved top-level paths are removed from an import review",
+		  "[b15][backup][review]") {
+	using namespace shuba;
+	BackupHarness harness;
+	const auto archive = harness.temporary.path() / "mixed.zip";
+	(void)backup_request(harness, archive);
+	const auto& active = harness.paths.active_catalog_root;
+	platform::ZipArchiveBuildRequest build{.output_path = archive};
+	for (const auto* path :
+		 {"manifest.json", "settings.json", "data/items.jsonl",
+		  "data/photos.jsonl", "data/storages.jsonl",
+		  "media/photos/photo-001.jxl"})
+		build.entries.push_back({active / path, path});
+	std::vector<std::string> paths{"extras/backup/proof.txt", "data/extra.txt",
+								   "media/photos/unused.jxl"};
+	std::vector<std::string> excluded;
+	SECTION("an archive with no runtime folders") {}
+	SECTION("previous work files are not current data") {
+		excluded = {"tmp/loose",
+					"backup/previous-data-copies/group/data/items.jsonl",
+					"recovery/startup/marker", "diagnostic/report.json"};
+	}
+	SECTION("a file occupying a reserved directory name") {
+		excluded = {"recovery", "tmp", "backup", "diagnostic"};
+	}
+	for (const auto& group : {paths, excluded})
+		for (const auto& path : group)
+			build.entries.push_back({active / "manifest.json", path});
+	REQUIRE(harness.zip
+				.build_zip_archive(build, zip_context("compose"),
+								   harness.progress, harness.cancellation)
+				.succeeded());
+	harness.identifiers.script_operation_identifier("check");
+	auto staged = harness.use_case().stage_and_validate_import(
+		{.source = platform::make_local_file_source(archive),
+		 .paths	 = harness.paths},
+		harness.progress, harness.cancellation);
+	REQUIRE(staged.succeeded());
+	REQUIRE(staged.staging_catalog_root);
+	if (!excluded.empty())
+		CHECK(staged.validation.explicit_warning_required());
+	for (const auto& path : paths)
+		CHECK(std::filesystem::is_regular_file(*staged.staging_catalog_root
+											   / path));
+	for (const auto* path : {"recovery", "tmp", "backup", "diagnostic"})
+		CHECK_FALSE(
+			std::filesystem::exists(*staged.staging_catalog_root / path));
+}

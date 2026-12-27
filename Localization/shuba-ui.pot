@@ -2595,7 +2595,7 @@ msgid "Check warnings first"
 msgstr ""
 
 msgctxt "guide.backup_risk.body"
-msgid "A backup can have missing files or unreadable records. Accepting this warning only enables the final replacement. You can still go back."
+msgid "Check any missing files, unreadable records or excluded reports. Accepting a warning only enables the final decision. You can still go back."
 msgstr ""
 
 msgctxt "backup.local.title"
@@ -2728,6 +2728,14 @@ msgstr ""
 
 msgctxt "guide.local_empty.body"
 msgid "Choose a ZIP saved earlier to review it first. Keep a ZIP outside Shuba before clearing app data or changing phones."
+msgstr ""
+
+msgctxt "backup.review.runtime_files"
+msgid "Reports, previous copies and temporary files will stay in the ZIP. Shuba will restore only catalog data."
+msgstr ""
+
+msgctxt "backup.review.changed"
+msgid "The copy changed or became unavailable. Your catalog hasn’t changed. Choose the copy again to review it."
 msgstr ""
 
 msgctxt "shell.operation.busy"
