@@ -105,6 +105,7 @@ struct InternalPhotoPreviewLoadResult final {
 };
 
 struct StagedPhotoPreviewLoadRequest final {
+	platform::AppPrivatePaths paths;
 	PendingPhotoSource source;
 	core::IdentifierSource& identifiers;
 	ImagePreviewSize target_size;

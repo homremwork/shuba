@@ -675,3 +675,109 @@ TEST_CASE("B13 imports never write through a redirected media folder",
 		CHECK(fs::is_regular_file(root / "media/photos/new-media.jxl"));
 	}
 }
+
+namespace {
+struct RedirectingStage final : shuba::platform::ContentStagingService {
+	enum class Reply { Original, Link, Absent, Directory, Truncated };
+	explicit RedirectingStage(Reply response) : reply(response) {}
+	Reply reply;
+	bool called{};
+	shuba::platform::PlatformValueResult<shuba::platform::StagedContent>
+	stage_content(const shuba::platform::ContentStagingRequest& request,
+				  const shuba::platform::PlatformOperationContext&,
+				  shuba::platform::ProgressSink&,
+				  shuba::platform::CancellationToken&) override {
+		using namespace shuba::platform;
+		called				 = true;
+		const auto& original = request.source.local_path;
+		auto path = request.target_directory / request.target_file_name;
+		switch (reply) {
+			case Reply::Original:
+				path = original;
+				break;
+			case Reply::Link:
+				std::filesystem::create_symlink(original, path);
+				break;
+			case Reply::Absent:
+				break;
+			case Reply::Directory:
+				std::filesystem::create_directory(path);
+				break;
+			case Reply::Truncated:
+				std::ofstream{path} << "short";
+				break;
+		}
+		return platform_value_success(
+			StagedContent{.staged_path	= path,
+						  .display_name = "unexpected.jpg",
+						  .byte_count = std::filesystem::file_size(original)});
+	}
+};
+}	 // namespace
+
+TEST_CASE(
+	"A staging service cannot nominate a different file for import or deletion",
+	"[b13][photo-import][staging]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	ImportHarness h;
+	const auto source = h.temporary.path() / "keep.jpg";
+	write_text(source, "irreplaceable");
+	const auto item	  = make_item("item-owner");
+	const auto& paths = h.paths;
+	h.identifiers.script_operation_identifier("operation-safe");
+	h.identifiers.script_stable_identifier("photo-safe");
+	const auto expected =
+		paths.staged_content_root / "photo-source-operation-safe-1.jpg";
+	const auto outside = h.temporary.path() / "elsewhere";
+	fs::create_directory(outside);
+	using Reply	  = RedirectingStage::Reply;
+	auto reply	  = Reply::Original;
+	bool can_call = true;
+	SECTION("an original file outside private storage") {}
+	SECTION("a symlink instead of a copy") {
+		reply = Reply::Link;
+	}
+	SECTION("no copy at all") {
+		reply = Reply::Absent;
+	}
+	SECTION("a directory instead of an image") {
+		reply = Reply::Directory;
+	}
+	SECTION("a staging service reporting the wrong length") {
+		reply = Reply::Truncated;
+	}
+	SECTION("a name reserved by an earlier call") {
+		write_text(expected, "reserved");
+		can_call = false;
+	}
+	SECTION("an operation root replaced after launch") {
+		fs::rename(paths.operation_tmp_root, h.temporary.path() / "old-ops");
+		fs::create_directory_symlink(outside, paths.operation_tmp_root);
+		can_call = false;
+	}
+	RedirectingStage service(reply);
+	catalog::PhotoImportUseCase use_case{
+		h.identifiers,	  h.clock,	 h.gate, service,
+		h.fingerprinting, h.decoder, h.codec};
+	const auto result = use_case.import_photos(
+		{.current_state = state_with_item(item),
+		 .paths			= paths,
+		 .owner = {.type = domain::PhotoOwnerType::Item, .id = item.record.id},
+		 .sources			   = {platform::make_local_file_source(source)},
+		 .create_previous_copy = false},
+		h.progress, h.cancellation);
+	CHECK(service.called == can_call);
+	CHECK(result.failure_count == 1);
+	REQUIRE(result.photos.size() == 1);
+	CHECK_FALSE(result.photos.front().staged_source_cleanup_attempted);
+	CHECK_FALSE(result.photos.front().staged_source_path);
+	CHECK_FALSE(h.gate.is_busy());
+	CHECK(fs::is_empty(paths.media_root));
+	CHECK(fs::is_empty(outside));
+	CHECK(fs::exists(source));
+	if (fs::exists(source))
+		CHECK(read_text(source) == "irreplaceable");
+	if (!can_call && fs::exists(expected))
+		CHECK(read_text(expected) == "reserved");
+}

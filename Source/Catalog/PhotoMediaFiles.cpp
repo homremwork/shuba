@@ -1,5 +1,6 @@
 #include "Catalog/PhotoMediaFiles.hpp"
 
+#include "Persistence/CatalogStorage.hpp"
 #include "Persistence/MetadataSchema.hpp"
 
 #include <algorithm>
@@ -102,5 +103,102 @@ std::error_code remove_photo_file(const fs::path& root, const fs::path& file) {
 	if (!error)
 		fs::remove(file, error);
 	return error;
+}
+
+namespace {
+[[nodiscard]] bool staging_path_allowed(
+	const platform::AppPrivatePaths& paths, const fs::path& path,
+	MissingDirectory missing = MissingDirectory::Keep) {
+	const auto& root = paths.app_private_root;
+	const auto& area = paths.staged_content_root;
+	const bool located =
+		!root.empty() && paths.operation_tmp_root.parent_path() == root
+		&& paths.operation_tmp_root != paths.active_catalog_root
+		&& area.parent_path() == paths.operation_tmp_root
+		&& area != paths.export_tmp_root && path.parent_path() == area
+		&& path.has_filename() && path.filename() != "."
+		&& path.filename() != ".."
+		&& persistence::is_real_directory(root, paths.operation_tmp_root);
+	if (!located)
+		return false;
+	// Startup cleanup removes empty staging directories. Recreate only
+	// the last component under the verified operation directory.
+	std::error_code error;
+	if (missing == MissingDirectory::Create
+		&& fs::symlink_status(area, error).type() == fs::file_type::not_found)
+		fs::create_directory(area, error);
+	return !error && fs::is_directory(fs::symlink_status(area, error));
+}
+}	 // namespace
+
+bool is_staged_photo(const platform::AppPrivatePaths& paths,
+					 const fs::path& path) {
+	if (!staging_path_allowed(paths, path))
+		return false;
+	std::error_code error;
+	return fs::is_regular_file(fs::symlink_status(path, error)) && !error;
+}
+
+std::error_code remove_staged_photo(const platform::AppPrivatePaths& paths,
+									const fs::path& path) {
+	if (!staging_path_allowed(paths, path))
+		return std::make_error_code(std::errc::invalid_argument);
+	std::error_code error;
+	const auto type = fs::symlink_status(path, error).type();
+	if (type == fs::file_type::not_found)
+		return {};
+	if (error)
+		return error;
+	if (type != fs::file_type::regular)
+		return std::make_error_code(std::errc::invalid_argument);
+	fs::remove(path, error);
+	return error;
+}
+
+platform::PlatformValueResult<platform::StagedContent> stage_photo_copy(
+	const platform::AppPrivatePaths& paths,
+	platform::ContentStagingService& service,
+	const platform::ContentSourceDescriptor& source,
+	const std::string& file_name,
+	const platform::PlatformOperationContext& context,
+	platform::ProgressSink& progress,
+	platform::CancellationToken& cancellation) {
+	if (cancellation.cancellation_requested())
+		return platform::platform_value_user_cancelled<
+			platform::StagedContent>();
+	const auto invalid = [] {
+		return platform::platform_value_failure<platform::StagedContent>(
+			core::OperationResultCategory::TemporaryStorageFailure,
+			{.severity = core::DiagnosticSeverity::WriteBlockingError,
+			 .code	   = "invalid-photo-staging-file",
+			 .message  = "A private copy of the selected photo could not be "
+						 "verified."});
+	};
+	const auto expected = paths.staged_content_root / file_name;
+	std::error_code error;
+	if (file_name != platform::sanitize_platform_file_name(file_name, "photo")
+		|| !staging_path_allowed(paths, expected, MissingDirectory::Create)
+		|| fs::symlink_status(expected, error).type()
+			   != fs::file_type::not_found)
+		return invalid();
+	auto staged =
+		service.stage_content({.source			 = source,
+							   .target_directory = paths.staged_content_root,
+							   .target_file_name = file_name,
+							   .allow_no_copy_optimization = false},
+							  context, progress, cancellation);
+	if (!staged.succeeded())
+		return staged;
+	if (staged.value->staged_path != expected
+		|| !is_staged_photo(paths, expected))
+		return invalid();
+	const auto size = fs::file_size(expected, error);
+	if (error || size == 0
+		|| (staged.value->byte_count && *staged.value->byte_count != size)
+		|| (source.byte_count && *source.byte_count > 0
+			&& *source.byte_count != size))
+		return invalid();
+	staged.value->byte_count = size;
+	return staged;
 }
 }	 // namespace shuba::catalog

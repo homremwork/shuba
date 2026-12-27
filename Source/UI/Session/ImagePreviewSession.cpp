@@ -1,5 +1,7 @@
 #include "UI/Session/ImagePreviewSession.hpp"
 
+#include "Catalog/PhotoMediaFiles.hpp"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -84,12 +86,6 @@ void append_fingerprint_part(std::string& fingerprint,
 	}
 
 	return fingerprint;
-}
-
-[[nodiscard]] bool staged_path_readable(
-	const std::filesystem::path& staged_path) {
-	std::error_code error;
-	return std::filesystem::is_regular_file(staged_path, error) && !error;
 }
 
 [[nodiscard]] std::optional<std::uint64_t> preview_pixel_bytes(
@@ -587,7 +583,12 @@ StagedPhotoPreviewLoadResult load_staged_photo_preview(
 			.cache_hit	 = true};
 	}
 
-	if (!staged_path_readable(*request.source.staged_path)) {
+	if (request.source.staged_source->kind
+			!= platform::PlatformContentHandleKind::LocalFile
+		|| request.source.staged_source->local_path
+			   != *request.source.staged_path
+		|| !catalog::is_staged_photo(request.paths,
+									 *request.source.staged_path)) {
 		return staged_preview_failure_result(
 			identity, staged_path,
 			core::OperationResultCategory::SourceUnavailable,

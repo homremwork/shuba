@@ -646,7 +646,7 @@ void PhotoCoordinator::cleanup_pending_photos(
 		paths.push_back(pending.staged_path);
 
 	PendingPhotoCleanupResult cleanup =
-		cleanup_pending_photo_sources(pending_photos);
+		cleanup_pending_photo_sources(pending_photos, session);
 	feedback.clear_photo();
 	feedback.photo_diagnostics = cleanup.diagnostics;
 	// Cleanup leaves failed paths in place. Invalidate only removed copies.
@@ -705,7 +705,7 @@ void PhotoCoordinator::remove_pending_photo(
 	std::vector<PendingPhotoSource> cleanup_sources;
 	cleanup_sources.push_back(pending_photos[pending_photo_index]);
 	PendingPhotoCleanupResult cleanup =
-		cleanup_pending_photo_sources(cleanup_sources);
+		cleanup_pending_photo_sources(cleanup_sources, session);
 	feedback.clear_photo();
 	feedback.photo_diagnostics = cleanup.diagnostics;
 	if (cleanup.failed()) {

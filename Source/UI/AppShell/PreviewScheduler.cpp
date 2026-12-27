@@ -116,6 +116,8 @@ public:
 	void enqueue_staged_preview(PendingPhotoSource source,
 								ImagePreviewSize target_size,
 								ImagePreviewRequestPriority priority) {
+		if (!session.paths)
+			return;
 		ImagePreviewRequestIdentity identity =
 			make_staged_photo_preview_identity(source, target_size);
 		if (preview_cache.contains(identity))
@@ -131,7 +133,8 @@ public:
 				return;
 			}
 			const auto request_id = ++next_preview_id;
-			StagedPreviewJob job{.source	  = std::move(source),
+			StagedPreviewJob job{.paths		  = *session.paths,
+								 .source	  = std::move(source),
 								 .target_size = target_size,
 								 .identity	  = identity,
 								 .priority	  = priority,
@@ -287,6 +290,7 @@ private:
 	};
 
 	struct StagedPreviewJob final {
+		platform::AppPrivatePaths paths;
 		PendingPhotoSource source;
 		ImagePreviewSize target_size;
 		ImagePreviewRequestIdentity identity;
@@ -476,7 +480,8 @@ private:
 			.maximum_pixel_bytes =
 				preview_cache.settings().maximum_pixel_bytes}};
 		StagedPhotoPreviewLoadResult loaded = load_staged_photo_preview(
-			StagedPhotoPreviewLoadRequest{.source	   = job.source,
+			StagedPhotoPreviewLoadRequest{.paths	   = job.paths,
+										  .source	   = job.source,
 										  .identifiers = identifiers,
 										  .target_size = job.target_size},
 			worker_cache, source_decode_service, progress, cancellation);

@@ -107,7 +107,7 @@ fingerprint_service() {
 	shuba::ui::CatalogSessionState session,
 	shuba::platform::ScriptedIdentifierSource& identifiers,
 	shuba::core::OperationGate& gate,
-	shuba::platform::LinuxFakeContentStagingService& staging,
+	shuba::platform::ContentStagingService& staging,
 	std::vector<shuba::platform::ContentSourceDescriptor> sources) {
 	return shuba::ui::PendingPhotoStagingRequest{
 		.current_session	 = std::move(session),
@@ -343,7 +343,7 @@ TEST_CASE(
 	write_text(blocked_path / "child" / "marker.txt", "blocked");
 
 	shuba::ui::PendingPhotoCleanupResult cleanup =
-		shuba::ui::cleanup_pending_photo_sources(staged.sources);
+		shuba::ui::cleanup_pending_photo_sources(staged.sources, session);
 
 	REQUIRE(cleanup.failed());
 	REQUIRE(cleanup.cleanup_attempt_count == 2U);
@@ -1105,4 +1105,95 @@ TEST_CASE(
 	CHECK_FALSE(reader.staged.empty());
 	CHECK_FALSE(std::filesystem::exists(reader.staged));
 	CHECK(read_text(original) == "original");
+}
+
+TEST_CASE("A draft cannot take cleanup ownership of the original photo",
+		  "[b21][staging][integrity]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	TemporaryDirectory temp{"shuba-b21-no-ownership"};
+	platform::LinuxFakePathProvider provider{temp.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	core::ManualClock clock{core::EpochMilliseconds{10000}};
+	const auto session = load_session(provider, identifiers, clock);
+	const auto source  = temp.path() / "keep.jpg";
+	write_text(source, "selected-source");
+	struct WrongSource final : platform::ContentStagingService {
+		platform::PlatformValueResult<platform::StagedContent> stage_content(
+			const platform::ContentStagingRequest& request,
+			const platform::PlatformOperationContext&, platform::ProgressSink&,
+			platform::CancellationToken&) override {
+			return platform::platform_value_success(platform::StagedContent{
+				.staged_path = request.source.local_path});
+		}
+	} service;
+	core::OperationGate gate;
+	platform::ProgressCollector progress;
+	platform::ManualCancellationToken token;
+	auto staged = ui::stage_pending_photos_for_session(
+		staging_request(session, identifiers, gate, service,
+						{platform::make_local_file_source(source)}),
+		progress, token);
+	CHECK(staged.failure_count == 1);
+	REQUIRE(staged.sources.size() == 1);
+	CHECK_FALSE(staged.sources.front().ready_for_import());
+	CHECK_FALSE(staged.sources.front().staged_path);
+	const auto cleanup =
+		ui::cleanup_pending_photo_sources(staged.sources, session);
+	CHECK(cleanup.cleanup_attempt_count == 0);
+	REQUIRE(fs::exists(source));
+	CHECK(read_text(source) == "selected-source");
+}
+
+TEST_CASE("Draft cleanup rejects a redirected or replaced selection",
+		  "[b21][staging][integrity]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	TemporaryDirectory temp{"shuba-b21-late-redirect"};
+	platform::LinuxFakePathProvider provider{temp.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	core::ManualClock clock{core::EpochMilliseconds{10000}};
+	const auto session = load_session(provider, identifiers, clock);
+	const auto source  = temp.path() / "keep.jpg";
+	write_text(source, "selected-source");
+	platform::LinuxFakeContentStagingService service;
+	core::OperationGate gate;
+	platform::ProgressCollector progress;
+	platform::ManualCancellationToken token;
+	auto staged = ui::stage_pending_photos_for_session(
+		staging_request(session, identifiers, gate, service,
+						{platform::make_local_file_source(source)}),
+		progress, token);
+	REQUIRE(staged.succeeded());
+	auto& pending	   = staged.sources.front();
+	const auto path	   = *pending.staged_path;
+	const auto outside = temp.path() / "elsewhere";
+	SECTION("an earlier operation's cleanup path was changed") {
+		pending.staged_path = source;
+	}
+	SECTION("the staging folder was redirected since selection") {
+		fs::rename(path.parent_path(), outside);
+		fs::create_directory_symlink(outside, path.parent_path());
+	}
+	SECTION("an ancestor changed after selection") {
+		const auto& operations = session.paths->operation_tmp_root;
+		fs::rename(operations, outside);
+		fs::create_directory_symlink(outside, operations);
+	}
+	SECTION("a symlink replaced the staged file") {
+		fs::remove(path);
+		fs::create_symlink(source, path);
+	}
+	SECTION("an empty directory replaced the staged file") {
+		fs::remove(path);
+		fs::create_directory(path);
+	}
+	const auto cleanup =
+		ui::cleanup_pending_photo_sources(staged.sources, session);
+	CHECK(cleanup.failure_count == 1);
+	CHECK(cleanup.removed_count == 0);
+	CHECK(pending.staged_path.has_value());
+	CHECK(fs::exists(path));
+	REQUIRE(fs::exists(source));
+	CHECK(read_text(source) == "selected-source");
 }

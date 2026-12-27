@@ -599,6 +599,7 @@ TEST_CASE("JI.4 preview completion burst coalesces one delayed content rebuild",
 	write_text(second_staged_path, "ji4-second-source");
 	harness.source_decoder.set_decoded_pixels(make_pixels(4U, 2U));
 	shuba::ui::CatalogSessionState session;
+	session.paths = harness.paths;
 	shuba::ui::PhotoDisplayState photo_display;
 	shuba::ui::ImagePreviewCache cache{shuba::ui::ImagePreviewCacheSettings{
 		.maximum_entries = 4U, .maximum_pixel_bytes = 1024U}};
@@ -649,6 +650,7 @@ TEST_CASE(
 	write_text(staged_path, "ji4-stale-source");
 	BlockingSourceImageDecodeService source_decoder{make_pixels(4U, 2U)};
 	shuba::ui::CatalogSessionState session;
+	session.paths = harness.paths;
 	shuba::ui::PhotoDisplayState photo_display;
 	shuba::ui::ImagePreviewCache cache;
 	shuba::localization::Localization localization =
@@ -704,6 +706,7 @@ TEST_CASE(
 	write_text(staged_path, "ji9-lifecycle-source");
 	BlockingSourceImageDecodeService source_decoder{make_pixels(4U, 2U)};
 	shuba::ui::CatalogSessionState session;
+	session.paths = harness.paths;
 	shuba::ui::PhotoDisplayState photo_display{
 		.result =
 			shuba::catalog::PhotoDisplayResult{
@@ -817,6 +820,7 @@ TEST_CASE(
 	write_text(staged_path, "ji9-fresh-source");
 	BlockingSourceImageDecodeService source_decoder{make_pixels(4U, 2U)};
 	shuba::ui::CatalogSessionState session;
+	session.paths = harness.paths;
 	shuba::ui::PhotoDisplayState photo_display;
 	shuba::ui::ImagePreviewCache cache;
 	shuba::localization::Localization localization =
@@ -1084,6 +1088,7 @@ TEST_CASE("B22 staged photo preview load scales and caches source pixels",
 	shuba::ui::StagedPhotoPreviewLoadResult loaded =
 		shuba::ui::load_staged_photo_preview(
 			shuba::ui::StagedPhotoPreviewLoadRequest{
+				.paths		 = harness.paths,
 				.source		 = pending,
 				.identifiers = harness.identifiers,
 				.target_size = shuba::ui::ImagePreviewSize{.max_width  = 3U,
@@ -1116,6 +1121,7 @@ TEST_CASE("B22 staged photo preview load scales and caches source pixels",
 	shuba::ui::StagedPhotoPreviewLoadResult cached =
 		shuba::ui::load_staged_photo_preview(
 			shuba::ui::StagedPhotoPreviewLoadRequest{
+				.paths		 = harness.paths,
 				.source		 = pending,
 				.identifiers = harness.identifiers,
 				.target_size = shuba::ui::ImagePreviewSize{.max_width  = 3U,
@@ -1168,6 +1174,7 @@ TEST_CASE(
 		const shuba::ui::StagedPhotoPreviewLoadResult loaded =
 			shuba::ui::load_staged_photo_preview(
 				shuba::ui::StagedPhotoPreviewLoadRequest{
+					.paths	= harness.paths,
 					.source = make_pending_source(
 						staged_path, "ji10-preview.jpg", std::uint64_t{18}),
 					.identifiers = harness.identifiers,
@@ -1211,6 +1218,7 @@ TEST_CASE(
 	shuba::ui::StagedPhotoPreviewLoadResult broken =
 		shuba::ui::load_staged_photo_preview(
 			shuba::ui::StagedPhotoPreviewLoadRequest{
+				.paths		 = harness.paths,
 				.source		 = pending,
 				.identifiers = harness.identifiers,
 				.target_size = shuba::ui::ImagePreviewSize{.max_width  = 64U,
@@ -1252,6 +1260,7 @@ TEST_CASE(
 		auto loc = localization::make_localization(
 			localization::Language::English, {});
 		ui::CatalogSessionState session;
+		session.paths = harness.paths;
 		ui::PhotoDisplayState display;
 		ui::ImagePreviewCache cache;
 		int applied{};
@@ -1348,6 +1357,7 @@ TEST_CASE(
 	auto loc =
 		localization::make_localization(localization::Language::English, {});
 	ui::CatalogSessionState session;
+	session.paths = harness.paths;
 	ui::PhotoDisplayState display;
 	ui::ImagePreviewCache cache{
 		{.maximum_entries = 1, .maximum_pixel_bytes = 1}};
@@ -1372,4 +1382,41 @@ TEST_CASE(
 	CHECK(scheduler.failure_message(identity).has_value());
 	scheduler.invalidate_staged_photo(source);
 	CHECK_FALSE(scheduler.failure_message(identity));
+}
+
+TEST_CASE("A staged thumbnail cannot be decoded from a redirected private path",
+		  "[b22][image-preview][staging]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	PreviewHarness harness;
+	const auto path = harness.paths.staged_content_root / "shown.jpg";
+	write_text(path, "example");
+	auto pending	   = make_pending_source(path, "shown.jpg", 7U);
+	const auto outside = harness.temporary.path() / "elsewhere";
+	SECTION("an image was replaced by a link after selection") {
+		fs::rename(path, outside);
+		fs::create_symlink(outside, path);
+	}
+	SECTION("the operation directory changed") {
+		fs::rename(harness.paths.operation_tmp_root, outside);
+		fs::create_directory_symlink(outside, harness.paths.operation_tmp_root);
+	}
+	SECTION("a mismatched source descriptor") {
+		pending.staged_source->local_path = outside;
+	}
+	SECTION("a genuine file in a different directory") {
+		fs::rename(path, outside);
+		pending = make_pending_source(outside, "shown.jpg", 7U);
+	}
+	harness.source_decoder.set_decoded_pixels(make_pixels(3U, 2U));
+	ui::ImagePreviewCache cache;
+	const auto preview = ui::load_staged_photo_preview(
+		{.paths		  = harness.paths,
+		 .source	  = pending,
+		 .identifiers = harness.identifiers,
+		 .target_size = {.max_width = 10, .max_height = 10}},
+		cache, harness.source_decoder, harness.progress, harness.cancellation);
+	CHECK_FALSE(preview.succeeded());
+	CHECK_FALSE(harness.source_decoder.last_requested_sizing());
+	CHECK(cache.stats().entry_count == 0);
 }

@@ -393,13 +393,28 @@ void apply_pending_main_photo_selection(
 }
 
 [[nodiscard]] ReadyPendingPhotoImportSources ready_pending_photo_import_sources(
-	std::span<const PendingPhotoSource> pending_sources) {
+	std::span<PendingPhotoSource> pending_sources,
+	const CatalogSessionState& session) {
 	ReadyPendingPhotoImportSources result;
 	for (std::size_t index = 0; index < pending_sources.size(); ++index) {
-		const PendingPhotoSource& pending_source = pending_sources[index];
+		auto& pending_source = pending_sources[index];
 		if (!pending_source.ready_for_import())
 			continue;
 
+		if (!session.paths || !pending_source.staged_path
+			|| pending_source.staged_source->kind
+				   != platform::PlatformContentHandleKind::LocalFile
+			|| pending_source.staged_source->local_path
+				   != *pending_source.staged_path
+			|| !catalog::is_staged_photo(*session.paths,
+										 *pending_source.staged_path)) {
+			pending_source.status = PendingPhotoStatus::Failed;
+			pending_source.diagnostics.push_back(make_diagnostic(
+				DiagnosticSeverity::RecoverableWarning,
+				"pending_photo_source_changed",
+				"The private copy of this photo is missing or unsafe."));
+			continue;
+		}
 		result.sources.push_back(*pending_source.staged_source);
 		result.pending_source_indexes.push_back(index);
 	}
@@ -849,8 +864,8 @@ void finish_photo_save(SaveResult& result, const SaveRequest& request,
 		result.import_result.session = result.session;
 		return;
 	}
-	auto pending_import_sources =
-		ready_pending_photo_import_sources(result.pending_sources);
+	auto pending_import_sources = ready_pending_photo_import_sources(
+		result.pending_sources, request.current_session);
 	if (pending_import_sources.sources.empty()) {
 		result.session				 = result.save_result.session;
 		result.import_result.session = result.session;
@@ -858,8 +873,8 @@ void finish_photo_save(SaveResult& result, const SaveRequest& request,
 			return source.staged_path.has_value();
 		})) {
 			result.cleanup_attempted = true;
-			result.cleanup_result =
-				cleanup_pending_photo_sources(result.pending_sources);
+			result.cleanup_result	 = cleanup_pending_photo_sources(
+				   result.pending_sources, request.current_session);
 		}
 		return;
 	}
@@ -897,8 +912,8 @@ void finish_photo_save(SaveResult& result, const SaveRequest& request,
 	mark_pending_photo_sources_consumed(
 		result.pending_sources, pending_import_sources.pending_source_indexes);
 	result.cleanup_attempted = true;
-	result.cleanup_result =
-		cleanup_pending_photo_sources(result.pending_sources);
+	result.cleanup_result	 = cleanup_pending_photo_sources(
+		   result.pending_sources, request.current_session);
 }
 }	 // namespace
 
@@ -1014,15 +1029,10 @@ PendingPhotoStagingResult stage_pending_photos_for_session(
 		const std::string staged_name = platform::make_staged_content_file_name(
 			"pending-photo-source", operation.context().operation_id,
 			index + 1U, pending_source.display_name);
-		platform::PlatformValueResult<platform::StagedContent> staged =
-			request.staging_service.stage_content(
-				platform::ContentStagingRequest{
-					.source = source,
-					.target_directory =
-						request.current_session.paths->staged_content_root,
-					.target_file_name			= staged_name,
-					.allow_no_copy_optimization = false},
-				operation.context(), progress_sink, cancellation_token);
+		auto staged = catalog::stage_photo_copy(
+			*request.current_session.paths, request.staging_service, source,
+			staged_name, operation.context(), progress_sink,
+			cancellation_token);
 		if (!staged.succeeded()) {
 			if (staged.was_user_cancelled()) {
 				pending_source.status = PendingPhotoStatus::Cancelled;
@@ -1049,7 +1059,8 @@ PendingPhotoStagingResult stage_pending_photos_for_session(
 					.source_path = staged.value->staged_path},
 				operation.context(), progress_sink, cancellation_token);
 		if (fingerprint.was_user_cancelled()) {
-			auto cleanup = cleanup_pending_photo_sources({&pending_source, 1});
+			auto cleanup = cleanup_pending_photo_sources(
+				{&pending_source, 1}, request.current_session);
 			result.diagnostics.insert(result.diagnostics.end(),
 									  cleanup.diagnostics.begin(),
 									  cleanup.diagnostics.end());
@@ -1096,15 +1107,23 @@ PendingPhotoStagingResult stage_pending_photos_for_session(
 }
 
 PendingPhotoCleanupResult cleanup_pending_photo_sources(
-	std::span<PendingPhotoSource> pending_sources) {
+	std::span<PendingPhotoSource> pending_sources,
+	const CatalogSessionState& session) {
 	PendingPhotoCleanupResult result;
 	for (PendingPhotoSource& pending_source : pending_sources) {
 		if (!pending_source.staged_path.has_value())
 			continue;
 
 		++result.cleanup_attempt_count;
-		std::error_code error;
-		std::filesystem::remove(*pending_source.staged_path, error);
+		const auto error =
+			session.paths && pending_source.staged_source
+					&& pending_source.staged_source->kind
+						   == platform::PlatformContentHandleKind::LocalFile
+					&& pending_source.staged_source->local_path
+						   == *pending_source.staged_path
+				? catalog::remove_staged_photo(*session.paths,
+											   *pending_source.staged_path)
+				: std::make_error_code(std::errc::invalid_argument);
 		if (error) {
 			++result.failure_count;
 			append_cleanup_diagnostic(

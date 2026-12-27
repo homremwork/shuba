@@ -679,7 +679,8 @@ TEST_CASE("R13 runner executes every supported photo mutation from snapshots",
 	}
 
 	const std::filesystem::path item_pending =
-		temporary.path() / "item-pending.jpg";
+		session.paths->staged_content_root / "item-pending.jpg";
+	std::filesystem::create_directories(session.paths->staged_content_root);
 	{
 		std::ofstream output{item_pending, std::ios::binary | std::ios::trunc};
 		output << "item-pending-source";
@@ -723,7 +724,7 @@ TEST_CASE("R13 runner executes every supported photo mutation from snapshots",
 	session = item_result->session;
 
 	const std::filesystem::path storage_pending =
-		temporary.path() / "storage-pending.jpg";
+		session.paths->staged_content_root / "storage-pending.jpg";
 	{
 		std::ofstream output{storage_pending,
 							 std::ios::binary | std::ios::trunc};

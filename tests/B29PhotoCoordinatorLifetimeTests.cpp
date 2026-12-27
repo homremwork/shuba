@@ -425,15 +425,14 @@ TEST_CASE("R13 picker completion submits shallow sources before worker staging",
 		  "[r13][photo-coordinator][picker][responsiveness]") {
 	juce::ScopedJuceInitialiser_GUI juce_initialiser;
 	CoordinatorHarness harness;
-	const std::filesystem::path staging_root =
-		std::filesystem::temp_directory_path() / "shuba-r13-picker-boundary";
-	harness.session.paths = shuba::platform::AppPrivatePaths{
-		.app_private_root	 = staging_root,
-		.active_catalog_root = staging_root / "active",
-		.operation_tmp_root	 = staging_root / "operations",
-		.staged_content_root = staging_root / "staged",
-		.export_tmp_root	 = staging_root / "exports",
-		.media_root			 = staging_root / "active" / "media"};
+	auto temp =
+		shuba::test_support::b02::FakePathProvider::create_under_system_temp(
+			"shuba-r13-picker-boundary-"
+			+ juce::Uuid{}.toString().toStdString());
+	harness.session.paths = shuba::platform::LinuxFakePathProvider{temp.root()}
+								.resolve_app_private_paths()
+								.value;
+	REQUIRE(harness.session.paths);
 	std::shared_ptr<BlockingPoint> point = std::make_shared<BlockingPoint>();
 	BlockingShellOperationWorkerServiceFactory factory{point};
 	shuba::core::OperationGate gate;
@@ -520,22 +519,20 @@ TEST_CASE(
 	juce::ScopedJuceInitialiser_GUI juce_initialiser;
 	for (const bool item_target : {true, false}) {
 		CoordinatorHarness harness;
-		const std::filesystem::path root =
-			std::filesystem::temp_directory_path()
-			/ (item_target ? "shuba-r13-item-form" : "shuba-r13-storage-form");
+		auto temp = shuba::test_support::b02::FakePathProvider::
+			create_under_system_temp("shuba-r13-form-"
+									 + juce::Uuid{}.toString().toStdString());
+		const auto& root = temp.root();
 		std::filesystem::create_directories(root / "source");
 		const std::filesystem::path source = root / "source" / "photo.jpg";
 		{
 			std::ofstream output{source, std::ios::binary | std::ios::trunc};
 			output << "r13-form-source";
 		}
-		harness.session.paths = shuba::platform::AppPrivatePaths{
-			.app_private_root	 = root,
-			.active_catalog_root = root / "active",
-			.operation_tmp_root	 = root / "operations",
-			.staged_content_root = root / "staged",
-			.export_tmp_root	 = root / "exports",
-			.media_root			 = root / "active" / "media"};
+		harness.session.paths = shuba::platform::LinuxFakePathProvider{root}
+									.resolve_app_private_paths()
+									.value;
+		REQUIRE(harness.session.paths);
 		shuba::ui::OperationState& operation_state =
 			harness.shell_operation_state;
 		std::atomic_bool completed{};
@@ -597,8 +594,6 @@ TEST_CASE(
 		CHECK(std::filesystem::exists(source));
 		CHECK(invalidated == std::vector{copy});
 		CHECK(invalidation_count.load(std::memory_order_acquire) == 0U);
-		std::error_code ignored;
-		std::filesystem::remove_all(root, ignored);
 	}
 }
 

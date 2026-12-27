@@ -184,14 +184,15 @@ void append_diagnostics(PhotoImportSummary& summary,
 		.media	  = scan_photo_media_files(active_catalog_root).media});
 }
 
-void cleanup_staged_source(PhotoImportSummary& summary,
+void cleanup_staged_source(const platform::AppPrivatePaths& paths,
+						   PhotoImportSummary& summary,
 						   PhotoImportPhotoResult& photo_result) {
 	if (!photo_result.staged_source_path.has_value())
 		return;
 
 	photo_result.staged_source_cleanup_attempted = true;
-	std::error_code error;
-	std::filesystem::remove(*photo_result.staged_source_path, error);
+	const auto error =
+		remove_staged_photo(paths, *photo_result.staged_source_path);
 	if (error) {
 		append_diagnostic(
 			summary, photo_result,
@@ -465,14 +466,9 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 		const std::string staged_name = platform::make_staged_content_file_name(
 			"photo-source", operation.context().operation_id, index + 1U,
 			photo_result.source_display_name);
-		platform::PlatformValueResult<platform::StagedContent> staged =
-			staging.stage_content(
-				platform::ContentStagingRequest{
-					.source			  = source,
-					.target_directory = request.paths.staged_content_root,
-					.target_file_name = staged_name,
-					.allow_no_copy_optimization = false},
-				operation.context(), progress_sink, cancellation_token);
+		auto staged = stage_photo_copy(request.paths, staging, source,
+									   staged_name, operation.context(),
+									   progress_sink, cancellation_token);
 		if (!staged.succeeded()) {
 			if (staged.was_user_cancelled()) {
 				mark_cancelled(photo_result);
@@ -498,7 +494,7 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 					.source_path = staged.value->staged_path},
 				operation.context(), progress_sink, cancellation_token);
 		if (fingerprint.was_user_cancelled()) {
-			cleanup_staged_source(summary, photo_result);
+			cleanup_staged_source(request.paths, summary, photo_result);
 			mark_cancelled(photo_result);
 			summary.photos.push_back(std::move(photo_result));
 			break;
@@ -532,7 +528,7 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 						default_durable_photo_source_image_decode_sizing()},
 				operation.context(), progress_sink, cancellation_token);
 		if (!decoded.succeeded()) {
-			cleanup_staged_source(summary, photo_result);
+			cleanup_staged_source(request.paths, summary, photo_result);
 			if (decoded.was_user_cancelled()) {
 				mark_cancelled(photo_result);
 			} else {
@@ -550,7 +546,7 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 		const platform::ImagePixelsValidation pixel_validation =
 			platform::validate_image_pixels(*decoded.value);
 		if (!pixel_validation.valid()) {
-			cleanup_staged_source(summary, photo_result);
+			cleanup_staged_source(request.paths, summary, photo_result);
 			mark_failed(photo_result,
 						core::OperationResultCategory::CodecFailure);
 			append_diagnostic(
@@ -575,7 +571,7 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 						platform::default_internal_photo_encode_settings()},
 				operation.context(), progress_sink, cancellation_token);
 		if (!encoded.succeeded()) {
-			cleanup_staged_source(summary, photo_result);
+			cleanup_staged_source(request.paths, summary, photo_result);
 			if (encoded.was_user_cancelled()) {
 				mark_cancelled(photo_result);
 			} else {
@@ -595,7 +591,7 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 		if (operation.cancellation_requested()) {
 			cleanup_media_file(request.paths.active_catalog_root, summary,
 							   photo_result);
-			cleanup_staged_source(summary, photo_result);
+			cleanup_staged_source(request.paths, summary, photo_result);
 			mark_cancelled(photo_result);
 			summary.photos.push_back(std::move(photo_result));
 			break;
@@ -616,7 +612,7 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 		if (!photos_jsonl.succeeded()) {
 			cleanup_media_file(request.paths.active_catalog_root, summary,
 							   photo_result);
-			cleanup_staged_source(summary, photo_result);
+			cleanup_staged_source(request.paths, summary, photo_result);
 			mark_failed(photo_result,
 						core::OperationResultCategory::InternalError);
 			for (const persistence::JsonlDiagnostic& diagnostic :
@@ -656,7 +652,7 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 		if (committed.failed()) {
 			cleanup_media_file(request.paths.active_catalog_root, summary,
 							   photo_result);
-			cleanup_staged_source(summary, photo_result);
+			cleanup_staged_source(request.paths, summary, photo_result);
 			mark_failed(photo_result, committed.category);
 			summary.photos.push_back(std::move(photo_result));
 			continue;
@@ -664,7 +660,7 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 
 		committed_photos		 = std::move(candidate_photos);
 		summary.metadata_changed = true;
-		cleanup_staged_source(summary, photo_result);
+		cleanup_staged_source(request.paths, summary, photo_result);
 		mark_imported(photo_result);
 		summary.photos.push_back(std::move(photo_result));
 	}

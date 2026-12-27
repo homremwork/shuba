@@ -10,7 +10,8 @@ namespace shuba::ui {
 	platform::ProgressSink& progress_sink,
 	platform::CancellationToken& cancellation_token);
 [[nodiscard]] PendingPhotoCleanupResult cleanup_pending_photo_sources(
-	std::span<PendingPhotoSource> pending_sources);
+	std::span<PendingPhotoSource> pending_sources,
+	const CatalogSessionState& session);
 [[nodiscard]] ItemSaveWithPendingPhotosResult
 save_item_draft_and_import_pending_photos(
 	const ItemSaveWithPendingPhotosRequest& request,
