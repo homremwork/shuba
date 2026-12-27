@@ -17,7 +17,7 @@ namespace {
 void copy_entity_diagnostics_to_photo_feedback(
 	FeedbackState& feedback,
 	const std::vector<EntityEditDiagnostic>& diagnostics) {
-	feedback.photo_diagnostics.clear();
+	feedback.clear_photo();
 	for (const EntityEditDiagnostic& diagnostic : diagnostics) {
 		feedback.photo_diagnostics.push_back(core::Diagnostic{
 			.severity		   = diagnostic.severity,
@@ -106,7 +106,7 @@ void PhotoCoordinator::request_add_photos(
 		apply_busy_result();
 		return;
 	}
-	feedback.photo_diagnostics.clear();
+	feedback.clear_photo();
 	feedback.photo_message =
 		localization.text(localization::MessageId::PhotosSelectImport);
 	const std::weak_ptr<CallbackLifetimeToken> lifetime = lifetime_token;
@@ -195,7 +195,7 @@ void PhotoCoordinator::request_add_pending_photos(
 		apply_busy_result();
 		return;
 	}
-	feedback.photo_diagnostics.clear();
+	feedback.clear_photo();
 	feedback.photo_message =
 		target == PendingPhotoDraftTarget::Item
 			? localization.text(
@@ -313,7 +313,7 @@ PhotoCoordinator::owner_for_pending_target(
 
 void PhotoCoordinator::request_export_photo(
 	const core::StableIdentifier& photo_id) {
-	feedback.photo_diagnostics.clear();
+	feedback.clear_photo();
 	const std::string suggested_name =
 		catalog::suggested_jpeg_export_file_name(session.repository, photo_id);
 	const std::weak_ptr<CallbackLifetimeToken> lifetime = lifetime_token;
@@ -624,6 +624,7 @@ void PhotoCoordinator::cleanup_pending_photos(
 
 	PendingPhotoCleanupResult cleanup =
 		cleanup_pending_photo_sources(pending_photos);
+	feedback.clear_photo();
 	feedback.photo_diagnostics = cleanup.diagnostics;
 	// Cleanup leaves failed paths in place. Invalidate only removed copies.
 	for (std::size_t i = 0; i < paths.size(); ++i) {
@@ -682,6 +683,7 @@ void PhotoCoordinator::remove_pending_photo(
 	cleanup_sources.push_back(pending_photos[pending_photo_index]);
 	PendingPhotoCleanupResult cleanup =
 		cleanup_pending_photo_sources(cleanup_sources);
+	feedback.clear_photo();
 	feedback.photo_diagnostics = cleanup.diagnostics;
 	if (cleanup.failed()) {
 		PendingPhotoSource& source = pending_photos[pending_photo_index];

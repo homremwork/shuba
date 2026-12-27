@@ -296,6 +296,9 @@ private:
 					 .staged_source = platform::ContentSourceDescriptor{},
 					 .staged_path	= "guide-detail.jpg"});
 				item.photo_deck.staged_selected = true;
+				feedback.photo_message =
+					localization.pending_photo_staging_completed(
+						{.staged_count = item.pending_photos.size()});
 				cache.put(make_staged_photo_preview_identity(
 							  item.pending_photos.front(), detail_preview_size),
 						  jacket_pixels());

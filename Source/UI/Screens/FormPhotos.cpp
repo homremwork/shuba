@@ -44,6 +44,7 @@ void ScreenRenderer::add_photo_management_deck(
 	const auto new_count = pending.size();
 	if (saved_count == 0 && new_count == 0) {
 		deck = {};
+		add_photo_feedback();
 		button(Message::PhotoAdd, Icon::Camera, std::move(add));
 		content->mark_last_row(GuideTarget::AddPhotos);
 		return;
@@ -75,6 +76,9 @@ void ScreenRenderer::add_photo_management_deck(
 		 .handler = enabled && !confirming ? std::move(add) : nullptr});
 	if (!confirming)
 		content->mark_last_row(GuideTarget::AddPhotos);
+
+	if (!confirming)
+		add_photo_feedback();
 
 	const auto select = [this, &deck](bool use_staged, std::size_t position) {
 		if (shell_operation_state.active())
@@ -204,6 +208,29 @@ void ScreenRenderer::add_photo_management_deck(
 		return;
 	}
 	if (staged) {
+		const auto& source = pending[index];
+		if (!source.ready_for_import() && !source.display_name.empty())
+			content->add_label(juce_text(source.display_name), 44,
+							   warning_panel_colour(), true);
+		if (source.ready_for_import() && !source.source_md5.empty()) {
+			const auto matches_pending = [&](const PendingPhotoSource& other) {
+				return &other != &source && other.ready_for_import()
+					   && source.source_md5 == other.source_md5;
+			};
+			const auto matches_saved = [&](const auto& id) {
+				const auto* photo =
+					catalog::find_photo_envelope(session.repository, id);
+				return photo && photo->record.source_md5 == source.source_md5;
+			};
+			if (projection
+				&& std::ranges::any_of(projection->ordered_photo_ids,
+									   matches_saved))
+				content->add_label(text(Message::PhotosDuplicateSaved), 54,
+								   warning_panel_colour());
+			else if (std::ranges::any_of(pending, matches_pending))
+				content->add_label(text(Message::PhotosDuplicatePending), 54,
+								   warning_panel_colour());
+		}
 		std::vector<Action> actions;
 		if (main)
 			actions.push_back({.label	= text(Message::DeckCancelMain),

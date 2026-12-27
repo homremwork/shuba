@@ -130,6 +130,8 @@ constexpr std::array photos_steps{
 			  Message::GuideTextStartWithPhotos},
 	GuideStep{Page::ItemForm, Target::AddPhotos, Message::GuideTitlePhotoPick,
 			  Message::GuideTextPhotoPick},
+	GuideStep{Page::Pending, Target::PhotoResult,
+			  Message::GuideTitlePhotoResult, Message::GuideTextPhotoResult},
 	GuideStep{Page::Pending, Target::Pending, Message::GuideTitlePhotoDraft,
 			  Message::GuideTextPhotoDraft},
 	GuideStep{Page::Pending, Target::DraftMain, Message::GuideTitleDraftMain,

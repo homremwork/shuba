@@ -408,6 +408,7 @@ void EditCoordinator::set_pending_photo_as_main(
 	ManagedPhotoDeckState& photo_deck,
 	std::vector<PendingPhotoSource>& pending_photos,
 	std::size_t pending_photo_index) {
+	feedback.clear_photo();
 	if (pending_photo_index >= pending_photos.size()
 		|| !pending_photos[pending_photo_index].ready_for_import()) {
 		photo_deck.staged_main_index.reset();
@@ -551,7 +552,7 @@ void EditCoordinator::apply_pending_save(Form& form, SaveResult result) {
 	if (report_save_issue(result.save_result))
 		return;
 	std::optional<core::StableIdentifier> imported_photo_id;
-	feedback.photo_diagnostics.clear();
+	feedback.clear_photo();
 	if (result.import_attempted) {
 		append_entity_diagnostics_to_core_feedback(
 			feedback.photo_diagnostics, result.import_result.diagnostics);

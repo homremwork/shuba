@@ -791,12 +791,30 @@ void Component::begin_shell_operation(ShellOperationJobType job_type,
 }
 
 void Component::complete_shell_operation() {
+	const auto completed  = shell_operation.job_type;
 	shell_operation.state = ShellOperationState::Idle;
 	shell_operation.job_type.reset();
 	shell_operation.operation_id.reset();
 	shell_operation.latest_progress.reset();
 	update_shell_operation_progress_surface();
 	refresh_all();
+	// A photo-first draft can start above the album. Bring the outcome
+	// into view only when the user would otherwise miss it.
+	if (content
+		&& (completed == ShellOperationJobType::PendingItemStaging
+			|| completed == ShellOperationJobType::PendingStorageStaging
+			|| completed == ShellOperationJobType::PhotoSetMain
+			|| completed == ShellOperationJobType::PhotoDelete
+			|| completed == ShellOperationJobType::DirectImport
+			|| completed == ShellOperationJobType::JpegExport)) {
+		if (auto* outcome =
+				find_guide_target(*content, GuideTarget::PhotoResult)) {
+			const auto row =
+				content->getLocalArea(outcome, outcome->getLocalBounds());
+			if (!viewport.getViewArea().contains(row))
+				viewport.setViewPosition(0, std::max(0, row.getY() - 54));
+		}
+	}
 }
 
 void Component::apply_shell_operation_failure(
@@ -823,6 +841,7 @@ void Component::apply_shell_operation_failure(
 		|| job_type == ShellOperationJobType::PendingStorageStaging
 		|| job_type == ShellOperationJobType::ItemSaveWithPendingPhotos
 		|| job_type == ShellOperationJobType::StorageSaveWithPendingPhotos) {
+		feedback.clear_photo();
 		feedback.photo_diagnostics = {diagnostic};
 		feedback.photo_message	   = message;
 	} else {
@@ -1046,11 +1065,9 @@ void Component::refresh_content() {
 		if (screen_renderer)
 			screen_renderer->build_screen();
 	} else if (!session.ready_for_browsing()) {
-		content->add_label(
-			"Catalog could not be loaded and app-private paths are "
-			"unavailable. "
-			"Review technical diagnostics before retrying.",
-			86, warning_panel_colour(), true);
+		content->add_label(juce_text(localization.text(
+							   localization::MessageId::FeedbackNoCatalog)),
+						   86, warning_panel_colour(), true);
 	} else {
 		if (!feedback.edit_message.empty()) {
 			const bool review =
@@ -1058,17 +1075,6 @@ void Component::refresh_content() {
 			content->add_label(
 				juce_text(feedback.edit_message), review ? 84 : 46,
 				review ? warning_panel_colour() : selected_colour(), true);
-		}
-		if (route.destination != RootDestination::PhotoViewer
-			&& !feedback.photo_message.empty()) {
-			content->add_label(juce_text(feedback.photo_message), 54,
-							   accent_colour().withAlpha(0.34f), true);
-		}
-		if (route.destination != RootDestination::PhotoViewer
-			&& !feedback.photo_diagnostics.empty()) {
-			content->add_label(
-				juce_text(core_diagnostic_summary(feedback.photo_diagnostics)),
-				76, warning_panel_colour(), true);
 		}
 		if (route.destination != RootDestination::BackupRecovery
 			&& !feedback.backup_message.empty()) {

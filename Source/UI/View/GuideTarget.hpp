@@ -42,6 +42,7 @@ enum class GuideTarget : std::uint8_t {
 	Notes,
 	Cancel,
 	Pending,
+	PhotoResult,
 	DraftMain,
 	DraftRemove,
 	DraftClear,

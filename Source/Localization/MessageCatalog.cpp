@@ -1442,6 +1442,30 @@ constexpr std::array static_message_table{
 				  "No photo was deleted."},
 	StaticMessage{MessageId::PhotosUnusedFile, "workflow.photo.unused_file",
 				  "The image file may still take up space on this device."},
+	StaticMessage{MessageId::PhotosDuplicatePending, "photos.duplicate_pending",
+				  "This looks like another photo in this draft. Remove one if "
+				  "you only need one copy."},
+	StaticMessage{
+		MessageId::PhotosDuplicateSaved, "photos.duplicate_saved",
+		"This looks like a photo already saved here. You can still add it."},
+	StaticMessage{
+		MessageId::PhotosDuplicateAdded, "photos.duplicate_added",
+		"Some photos may be duplicates. Check the album before adding more."},
+	StaticMessage{MessageId::PhotosFeedbackReview, "photos.feedback_review",
+				  "Some photos need attention."},
+	StaticMessage{MessageId::FeedbackShowDetails, "feedback.show_details",
+				  "Show technical details"},
+	StaticMessage{MessageId::FeedbackHideDetails, "feedback.hide_details",
+				  "Hide technical details"},
+	StaticMessage{MessageId::FeedbackNoCatalog, "feedback.no_catalog",
+				  "Shuba can’t open its files. Restart the app and check the "
+				  "available space on this device."},
+	StaticMessage{MessageId::GuideTitlePhotoResult, "guide.title.photo_result",
+				  "Check what’s ready"},
+	StaticMessage{
+		MessageId::GuideTextPhotoResult, "guide.text.photo_result",
+		"This count is for the last selection. Check any files that couldn’t "
+		"be read. Remove extra copies and pick another file if needed."},
 	StaticMessage{MessageId::ShellOperationBusy, "shell.operation.busy",
 				  "An operation is already in progress."},
 	StaticMessage{MessageId::ShellOperationHeading, "shell.operation.heading",

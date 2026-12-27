@@ -2557,6 +2557,42 @@ msgctxt "workflow.photo.unused_file"
 msgid "The image file may still take up space on this device."
 msgstr "Файл снимка может по-прежнему занимать место на устройстве."
 
+msgctxt "photos.duplicate_pending"
+msgid "This looks like another photo in this draft. Remove one if you only need one copy."
+msgstr "В черновике уже есть похожее фото. Уберите один снимок, если нужна только одна копия."
+
+msgctxt "photos.duplicate_saved"
+msgid "This looks like a photo already saved here. You can still add it."
+msgstr "Похожее фото уже сохранено в этой карточке. Вы всё равно можете добавить снимок."
+
+msgctxt "photos.duplicate_added"
+msgid "Some photos may be duplicates. Check the album before adding more."
+msgstr "Среди снимков могут быть повторы. Проверьте фото в карточке, прежде чем добавлять новые."
+
+msgctxt "photos.feedback_review"
+msgid "Some photos need attention."
+msgstr "Проверьте фотографии."
+
+msgctxt "feedback.show_details"
+msgid "Show technical details"
+msgstr "Показать технические сведения"
+
+msgctxt "feedback.hide_details"
+msgid "Hide technical details"
+msgstr "Скрыть технические сведения"
+
+msgctxt "feedback.no_catalog"
+msgid "Shuba can’t open its files. Restart the app and check the available space on this device."
+msgstr "Shuba не может открыть свои файлы. Перезапустите приложение и проверьте свободное место на устройстве."
+
+msgctxt "guide.title.photo_result"
+msgid "Check what’s ready"
+msgstr "Проверьте выбранные фото"
+
+msgctxt "guide.text.photo_result"
+msgid "This count is for the last selection. Check any files that couldn’t be read. Remove extra copies and pick another file if needed."
+msgstr "Здесь указано, сколько фото из последней подборки готово к сохранению. Если снимок не открылся, замените его. Проверьте, нет ли повторов."
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr "Операция уже выполняется."

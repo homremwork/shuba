@@ -236,8 +236,7 @@ void Component::reset_catalog_navigation() {
 	item_form	  = ItemFormState{};
 	storage_form  = StorageFormState{};
 	photo_display = PhotoDisplayState{};
-	feedback.photo_message.clear();
-	feedback.photo_diagnostics.clear();
+	feedback.clear_photo();
 	feedback.clear_edit();
 	editors.load_item(item_form.draft);
 	editors.load_storage(storage_form.draft);

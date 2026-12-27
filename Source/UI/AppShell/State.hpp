@@ -179,7 +179,9 @@ struct FeedbackState final {
 	}
 	std::string photo_message;
 	std::vector<core::Diagnostic> photo_diagnostics;
+	bool photo_details_expanded{};
 	void clear_photo() {
+		photo_details_expanded = false;
 		photo_message.clear();
 		photo_diagnostics.clear();
 	}

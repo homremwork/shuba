@@ -59,14 +59,6 @@ void ScreenRenderer::build_photo_viewer_content() {
 		if (target)
 			mark_guide_target(control, *target);
 	};
-	const auto feedback_message = [&] {
-		if (!feedback.photo_message.empty())
-			content->add_label(juce_text(feedback.photo_message), 46,
-							   feedback.photo_diagnostics.empty()
-								   ? selected_colour()
-								   : warning_panel_colour(),
-							   true);
-	};
 
 	if (!route.selected_photo_owner) {
 		content->add_label(text(Message::FormsPhotoOwnerNone), 54,
@@ -77,7 +69,7 @@ void ScreenRenderer::build_photo_viewer_content() {
 	const auto* projection = owner_photo_projection(session.repository, owner);
 	const auto selected	   = selected_photo_id_for_owner(owner);
 	if (!projection || !selected) {
-		feedback_message();
+		add_photo_feedback();
 		content->add_empty_state(Icon::Photo,
 								 text(Message::PreviewPlaceholderEmpty),
 								 text(Message::ViewerEmptyHint));
@@ -188,7 +180,7 @@ void ScreenRenderer::build_photo_viewer_content() {
 			   [this, id] { confirm_delete_photo(id); });
 		return;
 	}
-	feedback_message();
+	add_photo_feedback();
 	if (broken)
 		button(Message::ViewerRetry, Icon::Retry, [this] {
 			feedback.clear_photo();

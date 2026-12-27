@@ -30,6 +30,104 @@ void draw_item(ScreenHarness& screen) {
 	screen.draw(&ui::ScreenRenderer::build_item_form_content);
 }
 
+[[nodiscard]] ui::TextRowComponent* row_containing(ScreenHarness& screen,
+												   const juce::String& text) {
+	for (auto* row : screen.children<ui::TextRowComponent>())
+		if (row->getTitle().contains(text))
+			return row;
+	return nullptr;
+}
+
+TEST_CASE(
+	"A draft explains mixed photo results near the album with technical "
+	"details hidden until requested",
+	"[ui][photo-deck][feedback]") {
+	for (auto language :
+		 {localization::Language::English, localization::Language::Russian}) {
+		ScreenHarness screen(language, 264);
+		screen.item.pending_photos = {
+			staged(0),
+			{.display_name = "lost.jpg",
+			 .status	   = ui::PendingPhotoStatus::Failed}};
+		screen.feedback.photo_message =
+			screen.loc.pending_photo_staging_completed(
+				{.staged_count = 1, .failed_count = 1});
+		screen.feedback.photo_diagnostics = {
+			{.code	  = "technical-source-problem",
+			 .message = "source unavailable"}};
+		draw_item(screen);
+		auto* outcome =
+			ui::find_guide_target(screen.content, ui::GuideTarget::PhotoResult);
+		const auto* album =
+			ui::find_guide_target(screen.content, ui::GuideTarget::Pending);
+		REQUIRE(outcome);
+		REQUIRE(album);
+		CHECK(outcome->getTitle()
+			  == ui::juce_text(screen.feedback.photo_message));
+		CHECK(outcome->getBottom() <= album->getY());
+		CHECK(outcome->getY() > 100);
+		CHECK_FALSE(row_containing(screen, "technical-source-problem"));
+		screen.press(Message::FeedbackShowDetails);
+		draw_item(screen);
+		CHECK(row_containing(screen, "technical-source-problem"));
+		screen.press(Message::FeedbackHideDetails);
+		draw_item(screen);
+		CHECK_FALSE(row_containing(screen, "technical-source-problem"));
+		screen.press(Message::Next);
+		draw_item(screen);
+		CHECK(row_containing(screen, "lost.jpg"));
+		screen.press(Message::FeedbackShowDetails);
+		screen.feedback.clear_photo();
+		draw_item(screen);
+		CHECK_FALSE(screen.find(Message::FeedbackHideDetails));
+		CHECK_FALSE(screen.feedback.photo_details_expanded);
+		CHECK_FALSE(ui::find_guide_target(screen.content,
+										  ui::GuideTarget::PhotoResult));
+	}
+}
+
+TEST_CASE(
+	"A duplicate hint follows the selected photo and disappears when the match "
+	"is removed",
+	"[ui][photo-deck][feedback]") {
+	ScreenHarness screen;
+	screen.item.pending_photos = {staged(0), staged(1), staged(2)};
+	auto& photos			   = screen.item.pending_photos;
+	const auto warning		   = [&](Message message) {
+		return row_containing(screen, ui::juce_text(screen.loc.text(message)));
+	};
+	draw_item(screen);
+	CHECK_FALSE(warning(Message::PhotosDuplicatePending));
+	photos[0].source_md5 = "same";
+	photos[1].source_md5 = "same";
+	draw_item(screen);
+	CHECK(warning(Message::PhotosDuplicatePending));
+	CHECK(screen.find(Message::DeckChangeMain));
+	screen.press(Message::Next);
+	draw_item(screen);
+	CHECK(warning(Message::PhotosDuplicatePending));
+	screen.press(Message::Next);
+	draw_item(screen);
+	CHECK_FALSE(warning(Message::PhotosDuplicatePending));
+	photos.erase(photos.begin());
+	screen.item.photo_deck.selected_index = 0;
+	draw_item(screen);
+	CHECK_FALSE(warning(Message::PhotosDuplicatePending));
+	screen.load(
+		{.items	 = {{.record = {.id = id("coat"), .display_name = "Coat"}}},
+		 .photos = {{.record = {.id			= id("stored"),
+								.owner_id	= id("coat"),
+								.source_md5 = "same"}}}});
+	screen.item.mode			  = ui::FormMode::Edit;
+	screen.item.draft.existing_id = id("coat");
+	draw_item(screen);
+	CHECK(warning(Message::PhotosDuplicateSaved));
+	CHECK_FALSE(warning(Message::PhotosDuplicatePending));
+	screen.load({});
+	draw_item(screen);
+	CHECK_FALSE(warning(Message::PhotosDuplicateSaved));
+}
+
 TEST_CASE(
 	"A new item or storage can select a staged main photo and undo the choice",
 	"[ui][photo-deck]") {

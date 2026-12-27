@@ -211,6 +211,7 @@ private:
 	void add_storage_selector(domain::PhotoOwnerType owner);
 	void add_tag_fields(domain::PhotoOwnerType owner);
 	void add_listing_and_finance_fields();
+	void add_photo_feedback();
 	void add_photo_management_deck(
 		std::optional<domain::PhotoOwner> owner,
 		std::span<const PendingPhotoSource> pending_sources,

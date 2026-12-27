@@ -207,8 +207,47 @@ juce::String ScreenRenderer::screen_title() const {
 	return juce_text(localization.text(message));
 }
 
+void ScreenRenderer::add_photo_feedback() {
+	using Message	   = localization::MessageId;
+	const auto& issues = feedback.photo_diagnostics;
+	if (feedback.photo_message.empty() && issues.empty())
+		return;
+	auto summary =
+		juce_text(feedback.photo_message.empty()
+					  ? localization.text(Message::PhotosFeedbackReview)
+					  : feedback.photo_message);
+	if (std::ranges::any_of(issues, [](const auto& issue) {
+		return issue.code == "photo_import_duplicate_source_warning";
+	}))
+		summary +=
+			" " + juce_text(localization.text(Message::PhotosDuplicateAdded));
+	auto& result = content->add_label(
+		summary, 46,
+		issues.empty() ? selected_colour() : warning_panel_colour(), true);
+	mark_guide_target(result, GuideTarget::PhotoResult);
+	if (issues.empty())
+		return;
+
+	auto& toggle = content->add_button(
+		juce_text(localization.text(feedback.photo_details_expanded
+										? Message::FeedbackHideDetails
+										: Message::FeedbackShowDetails)),
+		48, feedback.photo_details_expanded ? Icon::Up : Icon::Down);
+	toggle.setEnabled(!shell_operation_state.active());
+	toggle.onClick = [this] {
+		feedback.photo_details_expanded = !feedback.photo_details_expanded;
+		refresh_content();
+	};
+	if (feedback.photo_details_expanded)
+		content->add_label(juce_text(core_diagnostic_summary(issues)), 54,
+						   panel_colour());
+}
+
 void ScreenRenderer::build_screen() {
 	using D = RootDestination;
+	if (route.destination == D::ItemDetail
+		|| route.destination == D::StorageDetail)
+		add_photo_feedback();
 	switch (route.destination) {
 		case D::Catalog:
 			return build_catalog_content();
