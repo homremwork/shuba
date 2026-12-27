@@ -114,6 +114,11 @@ struct StorageSaveJob final {
 	bool create_previous_copy{true};
 };
 
+struct PhotoEditJob final {
+	CatalogSessionState session;
+	core::StableIdentifier photo_id;
+};
+
 struct JpegExportJob final {
 	catalog::PhotoExportRequest request;
 };
@@ -225,6 +230,17 @@ public:
 				.completion = std::move(completion)});
 	}
 
+	[[nodiscard]] Submission submit_photo_edit(
+		ShellOperationJobType type, const CatalogSessionState& session,
+		core::StableIdentifier photo_id, Completion completion) {
+		if (type != ShellOperationJobType::PhotoSetMain
+			&& type != ShellOperationJobType::PhotoDelete)
+			return {};
+		return submit(Job{.type	 = type,
+						  .value = PhotoEditJob{session, std::move(photo_id)},
+						  .completion = std::move(completion)});
+	}
+
 	[[nodiscard]] Submission submit_jpeg_export(
 		catalog::PhotoExportRequest&& request, Completion completion) {
 		return submit(Job{.type	 = ShellOperationJobType::JpegExport,
@@ -314,8 +330,9 @@ private:
 		ShellOperationJobType type{ShellOperationJobType::DirectImport};
 		std::uint64_t generation{};
 		std::variant<PendingStagingJob, DirectImportJob, ItemSaveJob,
-					 StorageSaveJob, JpegExportJob, BackupExportJob,
-					 BackupImportStagingJob, BackupImportReplacementJob>
+					 StorageSaveJob, PhotoEditJob, JpegExportJob,
+					 BackupExportJob, BackupImportStagingJob,
+					 BackupImportReplacementJob>
 			value;
 		Completion completion;
 	};
@@ -389,8 +406,8 @@ private:
 		// A worker creates only the services required by its job. A ZIP
 		// failure must not block a photo save, or the reverse.
 		return std::visit(
-			[this, &identifiers, &clock,
-			 &progress](auto&& concrete_job) -> Result {
+			[this, &identifiers, &clock, &progress,
+			 type = job.type](auto&& concrete_job) -> Result {
 			using JobType = std::decay_t<decltype(concrete_job)>;
 			if constexpr (std::same_as<JobType, PendingStagingJob>) {
 				auto staging = require_service(
@@ -498,6 +515,32 @@ private:
 						.create_previous_copy =
 							concrete_job.create_previous_copy},
 					progress, cancellation);
+			} else if constexpr (std::same_as<JobType, PhotoEditJob>) {
+				// A main-photo change and a deletion both commit metadata.
+				// Neither transaction can be interrupted once it starts.
+				const auto lease = operation_gate.try_acquire(
+					core::OperationKind::MetadataWrite,
+					identifiers.next_operation_identifier());
+				if (!lease)
+					return EntityEditResult{
+						.category =
+							core::OperationResultCategory::ValidationFailure,
+						.diagnostics =
+							{{.severity =
+								  core::DiagnosticSeverity::WriteBlockingError,
+							  .code = "operation_busy",
+							  .message =
+								  "Another catalog operation is in progress."}},
+						.session = std::move(concrete_job.session)};
+				const EntityEditRequest request{
+					.current_session = std::move(concrete_job.session),
+					.identifiers	 = identifiers,
+					.clock			 = clock};
+				return type == ShellOperationJobType::PhotoDelete
+						   ? delete_photo_in_session(request,
+													 concrete_job.photo_id)
+						   : set_main_photo_in_session(request,
+													   concrete_job.photo_id);
 			} else if constexpr (std::same_as<JobType, JpegExportJob>) {
 				auto codec = require_service(
 					worker_service_factory.make_internal_photo_codec());
@@ -738,6 +781,13 @@ OperationRunner::Submission OperationRunner::submit_item_save(
 OperationRunner::Submission OperationRunner::submit_storage_save(
 	StorageSaveWithPendingPhotosRequest request, Completion completion) {
 	return impl->submit_storage_save(std::move(request), std::move(completion));
+}
+
+OperationRunner::Submission OperationRunner::submit_photo_edit(
+	ShellOperationJobType type, const CatalogSessionState& session,
+	core::StableIdentifier photo_id, Completion completion) {
+	return impl->submit_photo_edit(type, session, std::move(photo_id),
+								   std::move(completion));
 }
 
 OperationRunner::Submission OperationRunner::submit_jpeg_export(

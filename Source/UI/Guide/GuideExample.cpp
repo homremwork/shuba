@@ -146,8 +146,6 @@ public:
 								 backup,
 								 display,
 								 cache,
-								 ids,
-								 clock,
 								 operation,
 								 localization,
 								 content,
@@ -344,8 +342,6 @@ private:
 	BackupState backup;
 	PhotoDisplayState display;
 	ImagePreviewCache cache;
-	core::RandomIdentifierSource ids;
-	core::ManualClock clock;
 	OperationState operation;
 	FormEditors editors;
 	ChromeComponent chrome;

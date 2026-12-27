@@ -47,8 +47,6 @@ struct ScreenHarness final {
 			backup,
 			display,
 			cache,
-			ids,
-			clock,
 			operation,
 			loc,
 			content,
@@ -96,8 +94,6 @@ struct ScreenHarness final {
 	juce::ScopedJuceInitialiser_GUI gui;
 	localization::Localization loc;
 	ui::Theme theme;
-	platform::ScriptedIdentifierSource ids;
-	core::ManualClock clock{core::EpochMilliseconds{10000}};
 	ui::CatalogSessionState session;
 	ui::RouteState route;
 	ui::CatalogFilterState filters;

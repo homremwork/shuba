@@ -18,6 +18,8 @@ enum class ShellOperationJobType : std::uint8_t {
 	PendingItemStaging,
 	PendingStorageStaging,
 	DirectImport,
+	PhotoSetMain,
+	PhotoDelete,
 	ItemSaveWithPendingPhotos,
 	StorageSaveWithPendingPhotos,
 	JpegExport,
@@ -83,7 +85,7 @@ public:
 class OperationRunner final {
 public:
 	using Result = std::variant<
-		PendingPhotoStagingResult, PhotoImportSessionResult,
+		PendingPhotoStagingResult, PhotoImportSessionResult, EntityEditResult,
 		ItemSaveWithPendingPhotosResult, StorageSaveWithPendingPhotosResult,
 		catalog::PhotoExportResult, BackupExportSessionResult,
 		BackupImportStagingSessionResult, BackupImportReplacementSessionResult>;
@@ -126,6 +128,9 @@ public:
 		ItemSaveWithPendingPhotosRequest request, Completion completion);
 	[[nodiscard]] Submission submit_storage_save(
 		StorageSaveWithPendingPhotosRequest request, Completion completion);
+	[[nodiscard]] Submission submit_photo_edit(
+		ShellOperationJobType type, const CatalogSessionState& session,
+		core::StableIdentifier photo_id, Completion completion);
 	[[nodiscard]] Submission submit_jpeg_export(
 		catalog::PhotoExportRequest request, Completion completion);
 	[[nodiscard]] Submission submit_backup_export(

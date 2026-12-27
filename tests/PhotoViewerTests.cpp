@@ -119,11 +119,18 @@ TEST_CASE(
 	decoded(screen, 1);
 	draw(screen);
 	CHECK(screen.find(Message::SetMain));
+	std::optional<core::StableIdentifier> selected;
+	screen.actions.request_set_main_photo = [&](auto value) {
+		selected = value;
+	};
 	std::optional<core::StableIdentifier> exported;
 	screen.actions.request_export_photo = [&](const auto& value) {
 		exported = value;
 	};
 	draw(screen);
+	screen.press(Message::SetMain);
+	CHECK(selected == id("photo-1"));
+	CHECK_FALSE(screen.session.repository.photos.back().record.is_main);
 	screen.press(Message::DetailsExportPhoto);
 	CHECK(exported == id("photo-1"));
 	screen.press(Message::Previous);

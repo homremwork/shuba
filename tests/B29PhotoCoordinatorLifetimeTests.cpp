@@ -665,8 +665,51 @@ TEST_CASE(
 		CHECK(route.selected_photo_owner == owner);
 		CHECK(global_invalidations == 0);
 		invalidated.clear();
-		coordinator.request_delete_photo_confirmation(selected);
+		// The worker never writes through the UI's session. While active, a
+		// repeated action cannot queue a second edit or supersede the first.
+		const auto finish = [&] {
+			for (int i = 0; !done && i < 1000; ++i)
+				REQUIRE(
+					juce::MessageManager::getInstance()->runDispatchLoopUntil(
+						1));
+			REQUIRE(done);
+			REQUIRE_FALSE(operation.active());
+			REQUIRE_FALSE(harness.operation_gate.is_busy());
+		};
+		auto& display								   = harness.photo_display;
+		display.displayed_photo_id					   = selected;
+		display.viewer_transform_photo_id			   = selected;
+		display.viewer_zoom							   = 2.0f;
+		display.viewer_rotation_quarter_turns		   = 1;
+		harness.item_form.photo_deck.staged_main_index = 1;
+		done										   = false;
+		coordinator.request_set_main_photo(selected);
+		REQUIRE(operation.active());
+		CHECK(operation.job_type == ui::ShellOperationJobType::PhotoSetMain);
+		const auto generation = operation.generation;
+		coordinator.request_set_main_photo(selected);
+		CHECK(operation.generation == generation);
+		finish();
+		const auto* main =
+			catalog::find_photo_envelope(harness.session.repository, selected);
+		REQUIRE(main);
+		CHECK(main->record.is_main);
+		CHECK(display.displayed_photo_id == selected);
+		CHECK(display.viewer_rotation_quarter_turns == 1);
+		CHECK(display.viewer_zoom == 2.0f);
+		CHECK(invalidated.empty());
+		CHECK(harness.item_form.photo_deck.staged_main_index == 1);
+
+		done = false;
 		coordinator.confirm_delete_photo(selected);
+		REQUIRE_FALSE(operation.active());
+		REQUIRE(display.pending_delete_photo_id == selected);
+		coordinator.confirm_delete_photo(selected);
+		REQUIRE(operation.active());
+		CHECK(operation.job_type == ui::ShellOperationJobType::PhotoDelete);
+		REQUIRE(
+			catalog::find_photo_envelope(harness.session.repository, selected));
+		finish();
 		CHECK(catalog::find_photo_envelope(harness.session.repository, selected)
 			  == nullptr);
 		CHECK(invalidated == std::vector{selected});

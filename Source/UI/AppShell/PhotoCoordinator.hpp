@@ -78,9 +78,7 @@ public:
 		const core::StableIdentifier& photo_id);
 	void confirm_delete_photo(const core::StableIdentifier& photo_id);
 	void cancel_delete_photo_confirmation();
-	void apply_photo_edit_result(
-		EntityEditResult result,
-		const core::StableIdentifier& selected_photo_id);
+	void request_set_main_photo(const core::StableIdentifier& photo_id);
 	void cleanup_item_pending_photos();
 	void cleanup_storage_pending_photos();
 	void remove_item_pending_photo(std::size_t pending_photo_index);
@@ -92,6 +90,12 @@ private:
 		Storage,
 	};
 
+	void submit_photo_edit(
+		ShellOperationJobType type, const core::StableIdentifier& photo_id,
+		std::optional<core::StableIdentifier> next_photo_id = {});
+	void apply_photo_edit_result(
+		EntityEditResult result,
+		const core::StableIdentifier& selected_photo_id);
 	void request_add_pending_photos(PendingPhotoDraftTarget target);
 	void apply_pending_photo_staging_result(PendingPhotoStagingResult result,
 											PendingPhotoDraftTarget target);

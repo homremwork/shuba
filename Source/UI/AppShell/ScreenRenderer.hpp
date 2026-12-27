@@ -92,8 +92,8 @@ public:
 		std::function<void()> cancel_delete_photo;
 		std::function<void()> show_catalog_storages;
 		std::function<void()> reset_search;
-		std::function<void(EntityEditResult, const core::StableIdentifier&)>
-			apply_photo_edit_result;
+		std::function<void(const core::StableIdentifier&)>
+			request_set_main_photo;
 		std::function<void(core::StableIdentifier, ImagePreviewSize,
 						   ImagePreviewRequestPriority)>
 			request_internal_preview;
@@ -118,8 +118,6 @@ public:
 		BackupState& backup;
 		PhotoDisplayState& photo_display;
 		ImagePreviewCache& preview_cache;
-		core::IdentifierSource& edit_identifiers;
-		core::Clock& edit_clock;
 		OperationState& shell_operation_state;
 		localization::Localization& localization;
 		ContentComponent& content;
@@ -256,8 +254,7 @@ private:
 	void cancel_delete_photo();
 	void show_catalog_storages();
 	void reset_search();
-	void apply_photo_edit_result(
-		EntityEditResult result,
+	void request_set_main_photo(
 		const core::StableIdentifier& selected_photo_id);
 	void refresh_all();
 	void refresh_content();
@@ -271,8 +268,6 @@ private:
 	BackupState& backup;
 	PhotoDisplayState& photo_display;
 	ImagePreviewCache& preview_cache;
-	core::IdentifierSource& edit_identifiers;
-	core::Clock& edit_clock;
 	OperationState& shell_operation_state;
 	localization::Localization& localization;
 	ContentComponent* content{};
@@ -316,8 +311,8 @@ private:
 	std::function<void()> cancel_delete_photo_handler;
 	std::function<void()> show_catalog_storages_handler;
 	std::function<void()> reset_search_handler;
-	std::function<void(EntityEditResult, const core::StableIdentifier&)>
-		apply_photo_edit_result_handler;
+	std::function<void(const core::StableIdentifier&)>
+		request_set_main_photo_handler;
 	std::function<void(core::StableIdentifier, ImagePreviewSize,
 					   ImagePreviewRequestPriority)>
 		request_internal_preview_handler;

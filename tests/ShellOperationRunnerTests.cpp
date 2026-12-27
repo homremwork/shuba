@@ -641,6 +641,36 @@ TEST_CASE("R13 runner executes every supported photo mutation from snapshots",
 	REQUIRE(direct_result->session.repository.photos.size() == 1U);
 	session = direct_result->session;
 
+	// Metadata jobs validate the operation type and respect the shared write
+	// gate.
+	{
+		using namespace shuba;
+		const auto current = session.repository.photos.front().record.id;
+		CHECK_FALSE(
+			runner
+				.submit_photo_edit(ui::ShellOperationJobType::JpegExport,
+								   session, current, {})
+				.accepted);
+		core::RandomIdentifierSource source;
+		const auto held = gate.try_acquire(core::OperationKind::BackupExport,
+										   source.next_operation_identifier());
+		REQUIRE(held);
+		std::optional<ui::EntityEditResult> blocked;
+		const auto submit = runner.submit_photo_edit(
+			ui::ShellOperationJobType::PhotoDelete, session, current,
+			[&](ui::OperationRunner::CompletionResult completion) {
+			blocked =
+				std::get<ui::EntityEditResult>(std::move(completion.value));
+		});
+		REQUIRE(submit.accepted);
+		pump_messages_until([&] { return blocked.has_value(); });
+		REQUIRE(blocked->failed());
+		REQUIRE_FALSE(blocked->diagnostics.empty());
+		CHECK(blocked->diagnostics.front().code == "operation_busy");
+		CHECK(blocked->session.repository.photos.size() == 1);
+		CHECK(gate.is_busy());
+	}
+
 	const std::filesystem::path item_pending =
 		temporary.path() / "item-pending.jpg";
 	{

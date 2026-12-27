@@ -244,15 +244,8 @@ void ScreenRenderer::add_photo_management_deck(
 		}
 	} else {
 		if (selectable)
-			button(Message::SetMain, Icon::Star, [this, &deck, id = *saved_id] {
-				deck.staged_main_index.reset();
-				auto result = set_main_photo_in_session(
-					EntityEditRequest{.current_session = session,
-									  .identifiers	   = edit_identifiers,
-									  .clock		   = edit_clock},
-					id);
-				apply_photo_edit_result(std::move(result), id);
-			});
+			button(Message::SetMain, Icon::Star,
+				   [this, id = *saved_id] { request_set_main_photo(id); });
 		button(Message::PhotoDeleteCurrent, Icon::Delete,
 			   [this, id = *saved_id] { request_delete_photo(id); });
 	}

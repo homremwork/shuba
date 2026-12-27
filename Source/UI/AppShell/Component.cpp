@@ -291,8 +291,6 @@ Component::Component(CatalogSessionState session_state,
 			.backup = backup,
 			.photo_display = photo_display,
 			.preview_cache = preview_cache,
-			.edit_identifiers = edit_identifiers,
-			.edit_clock = edit_clock,
 			.shell_operation_state = shell_operation,
 			.localization = localization,
 			.content = *content,
@@ -402,13 +400,10 @@ Component::Component(CatalogSessionState session_state,
 				},
 				.show_catalog_storages = [this] { show_catalog_storages(); },
 				.reset_search = [this] { reset_search(); },
-				.apply_photo_edit_result =
-					[this](EntityEditResult result,
-						   const core::StableIdentifier& selected_photo_id) {
-						apply_photo_edit_result(std::move(result),
-											selected_photo_id);
-					},
-				.request_internal_preview =
+				.request_set_main_photo=[this](const auto& id){
+                    if(photo_coordinator)photo_coordinator->request_set_main_photo(id);
+                },
+                .request_internal_preview =
 					[this](core::StableIdentifier photo_id,
 						   ImagePreviewSize target_size,
 						   ImagePreviewRequestPriority priority) {
@@ -652,15 +647,6 @@ void Component::cancel_delete_photo_confirmation() {
 		photo_coordinator->cancel_delete_photo_confirmation();
 }
 
-void Component::apply_photo_edit_result(
-	EntityEditResult result,
-	const core::StableIdentifier& selected_photo_id_value) {
-	if (photo_coordinator != nullptr) {
-		photo_coordinator->apply_photo_edit_result(std::move(result),
-												   selected_photo_id_value);
-	}
-}
-
 void Component::cleanup_item_pending_photos() {
 	if (!shell_operation.active() && photo_coordinator != nullptr)
 		photo_coordinator->cleanup_item_pending_photos();
@@ -823,7 +809,9 @@ void Component::apply_shell_operation_failure(
 		.technical_details = std::move(details)};
 	const std::string message =
 		localization.text(localization::MessageId::ShellOperationFailed);
-	if (job_type == ShellOperationJobType::JpegExport
+	if (job_type == ShellOperationJobType::PhotoSetMain
+		|| job_type == ShellOperationJobType::PhotoDelete
+		|| job_type == ShellOperationJobType::JpegExport
 		|| job_type == ShellOperationJobType::DirectImport
 		|| job_type == ShellOperationJobType::PendingItemStaging
 		|| job_type == ShellOperationJobType::PendingStorageStaging

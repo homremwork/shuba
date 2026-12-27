@@ -198,12 +198,7 @@ void ScreenRenderer::build_photo_viewer_content() {
 	if (ready) {
 		if (!photo->record.is_main)
 			button(Message::SetMain, Icon::Star, [this, id] {
-				auto result = set_main_photo_in_session(
-					EntityEditRequest{.current_session = session,
-									  .identifiers	   = edit_identifiers,
-									  .clock		   = edit_clock},
-					id);
-				apply_photo_edit_result(std::move(result), id);
+				request_set_main_photo(id);
 			}, GuideTarget::SetMain);
 		button(Message::DetailsExportPhoto, Icon::Export, [this, id] {
 			request_export_photo(id);

@@ -131,9 +131,6 @@ private:
 	void confirm_staged_backup_import();
 	void apply_backup_import_replacement_result(
 		BackupImportReplacementSessionResult result);
-	void apply_photo_edit_result(
-		EntityEditResult result,
-		const core::StableIdentifier& selected_photo_id);
 	void cleanup_item_pending_photos();
 	void cleanup_storage_pending_photos();
 	void remove_item_pending_photo(std::size_t pending_photo_index);

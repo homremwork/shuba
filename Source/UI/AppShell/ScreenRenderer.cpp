@@ -102,8 +102,6 @@ ScreenRenderer::ScreenRenderer(Dependencies dependencies)
 	, backup(dependencies.backup)
 	, photo_display(dependencies.photo_display)
 	, preview_cache(dependencies.preview_cache)
-	, edit_identifiers(dependencies.edit_identifiers)
-	, edit_clock(dependencies.edit_clock)
 	, shell_operation_state(dependencies.shell_operation_state)
 	, localization(dependencies.localization)
 	, content(&dependencies.content)
@@ -164,8 +162,8 @@ ScreenRenderer::ScreenRenderer(Dependencies dependencies)
 	, show_catalog_storages_handler(
 		  std::move(dependencies.actions.show_catalog_storages))
 	, reset_search_handler(std::move(dependencies.actions.reset_search))
-	, apply_photo_edit_result_handler(
-		  std::move(dependencies.actions.apply_photo_edit_result))
+	, request_set_main_photo_handler(
+		  std::move(dependencies.actions.request_set_main_photo))
 	, request_internal_preview_handler(
 		  std::move(dependencies.actions.request_internal_preview))
 	, request_staged_preview_handler(
@@ -753,10 +751,9 @@ void ScreenRenderer::reset_search() {
 		reset_search_handler();
 }
 
-void ScreenRenderer::apply_photo_edit_result(
-	EntityEditResult result, const core::StableIdentifier& selected_photo_id) {
-	if (apply_photo_edit_result_handler)
-		apply_photo_edit_result_handler(std::move(result), selected_photo_id);
+void ScreenRenderer::request_set_main_photo(const core::StableIdentifier& id) {
+	if (request_set_main_photo_handler)
+		request_set_main_photo_handler(id);
 }
 
 void ScreenRenderer::refresh_all() {
