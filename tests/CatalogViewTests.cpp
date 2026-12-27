@@ -415,3 +415,171 @@ TEST_CASE("Storages with only archived records have an immediate way back",
 	screen.draw(&ui::ScreenRenderer::build_storages_content);
 	CHECK(screen.children<ui::PreviewCardButtonComponent>().size() == 2);
 }
+
+namespace {
+void check_filter_buttons(ScreenHarness& screen, int count) {
+	const auto groups = screen.children<ui::ActiveFiltersComponent>();
+	if (count == 0) {
+		CHECK(groups.empty());
+		return;
+	}
+	REQUIRE(groups.size() == 1);
+	auto& group = *groups.front();
+	CHECK(group.getTitle().isNotEmpty());
+	REQUIRE(group.getNumChildComponents() == count);
+	const auto measured = group.preferred_height(group.getWidth());
+	CHECK(group.getChildComponent(count - 1)->getBottom() == measured);
+	CHECK(group.getHeight() >= measured);
+	CHECK(group.getHeight() < measured + 44);
+	for (auto* child : group.getChildren()) {
+		auto* button = dynamic_cast<juce::TextButton*>(child);
+		REQUIRE(button);
+		REQUIRE(button->onClick);
+		CHECK(button->getTitle().isNotEmpty());
+		CHECK(button->getDescription().isNotEmpty());
+		CHECK(button->getWidth() >= 44);
+		CHECK(button->getHeight() >= 44);
+		CHECK(group.getLocalBounds().contains(button->getBounds()));
+		for (auto* other : group.getChildren())
+			if (other != button)
+				CHECK_FALSE(other->getBounds().intersects(button->getBounds()));
+	}
+}
+
+void clear_filter(ScreenHarness& screen, Message description) {
+	const auto groups = screen.children<ui::ActiveFiltersComponent>();
+	REQUIRE(groups.size() == 1);
+	const auto label = ui::juce_text(screen.loc.text(description));
+	for (auto* child : groups.front()->getChildren()) {
+		if (child->getDescription() == label) {
+			auto* button = dynamic_cast<juce::TextButton*>(child);
+			REQUIRE(button);
+			const auto press = button->onClick;
+			REQUIRE(press);
+			press();
+			return;
+		}
+	}
+	FAIL("Missing filter button " << label.toStdString());
+}
+}	 // namespace
+
+TEST_CASE(
+	"Catalog filters wrap and can be removed without disturbing search or "
+	"sorting",
+	"[ui][catalog][filters]") {
+	using Photo	 = catalog::SearchPhotoPresenceFilter;
+	using Status = domain::ItemStatus;
+	for (auto language :
+		 {localization::Language::English, localization::Language::Russian}) {
+		ScreenHarness screen(language, 286);
+		screen.load(many_records(4));
+		screen.query					= "Coat";
+		auto& state						= screen.filters;
+		state.order						= catalog::SearchOrder::Name;
+		state.catalog_list.visible		= 96;
+		state.storage_filters.root_only = true;
+		auto& items						= state.applied;
+		items = {.categories = {"clothing", std::string(220, 'W'), "boots"},
+				 .statuses	 = {Status::Draft, Status::Planned},
+				 .storage_id = record_id(4),
+				 .include_nested_storage = false,
+				 .photo_presence		 = Photo::NoPhotos};
+		int changes				   = 0;
+		screen.actions.refresh_all = [&] { ++changes; };
+		const auto show			   = [&](int expected) {
+			   screen.draw(&ui::ScreenRenderer::build_catalog_content);
+			   check_filter_buttons(screen, expected);
+			   CHECK(screen.query == "Coat");
+			   CHECK(state.order == catalog::SearchOrder::Name);
+			   CHECK(state.storage_filters.root_only);
+			   CHECK_FALSE(state.panel_visible);
+		};
+		show(6);
+		auto* group = screen.children<ui::ActiveFiltersComponent>().front();
+		CHECK(group->preferred_height(group->getWidth())
+			  > group->preferred_height(760));
+		clear_filter(screen, Message::FilterClearStatus);
+		CHECK(items.statuses == std::vector<Status>{Status::Planned});
+		CHECK(state.draft == items);
+		CHECK(items.categories.size() == 3);
+		CHECK(state.catalog_list.visible == ui::ResultListState::page_size);
+		show(5);
+		clear_filter(screen, Message::CatalogStorageIncludeNested);
+		CHECK(items.include_nested_storage);
+		CHECK(items.storage_id == record_id(4));
+		show(4);
+		clear_filter(screen, Message::FilterClearCategory);
+		CHECK(items.categories.empty());
+		CHECK(items.photo_presence == Photo::NoPhotos);
+		show(3);
+		clear_filter(screen, Message::FilterClearPhoto);
+		CHECK(items.photo_presence == Photo::Any);
+		show(2);
+		clear_filter(screen, Message::FilterClearLocation);
+		CHECK_FALSE(items.storage_id);
+		show(1);
+		clear_filter(screen, Message::FilterClearStatus);
+		show(0);
+		CHECK(changes == 6);
+		CHECK(screen.children<ui::PreviewCardButtonComponent>().size() == 4);
+		items = {.include_archived = true, .storage_unassigned_only = true};
+		show(2);
+		clear_filter(screen, Message::FilterExcludeArchive);
+		CHECK_FALSE(items.include_archived);
+		show(1);
+		clear_filter(screen, Message::FilterClearLocation);
+		CHECK_FALSE(ui::has_catalog_filters(items));
+		items = {.storage_id = record_id(4), .include_nested_storage = false};
+		show(2);
+		clear_filter(screen, Message::FilterClearLocation);
+		CHECK(items.include_nested_storage);
+		show(0);
+	}
+}
+
+TEST_CASE(
+	"Storage filter buttons leave the two immediate toggles and catalog intact",
+	"[ui][storage][filters]") {
+	for (auto language :
+		 {localization::Language::English, localization::Language::Russian}) {
+		ScreenHarness screen(language, 286);
+		screen.load(many_records(4));
+		screen.route.destination			  = ui::RootDestination::Storages;
+		screen.query						  = "Box";
+		auto& state							  = screen.filters;
+		state.applied.storage_unassigned_only = true;
+		state.storage_list.visible			  = 72;
+		auto& places						  = state.storage_filters;
+		places								  = {
+										   .storage_types	  = {"shelf", "box", "cabinet"},
+										   .parent_storage_id = record_id(4),
+										   .include_archived  = true,
+										   .photo_presence = catalog::SearchPhotoPresenceFilter::BrokenPhotos,
+										   .order		   = catalog::SearchOrder::OldestUpdated};
+		const auto show = [&](int expected) {
+			screen.draw(&ui::ScreenRenderer::build_storages_content);
+			check_filter_buttons(screen, expected);
+			CHECK(screen.query == "Box");
+			CHECK(places.order == catalog::SearchOrder::OldestUpdated);
+			CHECK(places.include_archived);
+			CHECK(state.applied.storage_unassigned_only);
+			CHECK(screen.find(Message::CatalogRootOnly));
+			CHECK(screen.find(Message::CatalogIncludeArchived));
+		};
+		show(3);
+		clear_filter(screen, Message::StorageFilterClearParent);
+		CHECK(state.storage_list.visible == ui::ResultListState::page_size);
+		CHECK_FALSE(places.parent_storage_id);
+		CHECK(places.storage_types.size() == 3);
+		CHECK(state.storage_draft == places);
+		show(2);
+		clear_filter(screen, Message::StorageFilterClearTypes);
+		CHECK(places.storage_types.empty());
+		show(1);
+		clear_filter(screen, Message::FilterClearPhoto);
+		CHECK(places.photo_presence == catalog::SearchPhotoPresenceFilter::Any);
+		show(0);
+		CHECK(screen.children<ui::PreviewCardButtonComponent>().size() == 4);
+	}
+}

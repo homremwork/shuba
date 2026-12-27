@@ -89,6 +89,8 @@ constexpr std::array find_steps{
 			  Message::GuideTitleFilterPhotos, Message::GuideTextFilterPhotos},
 	GuideStep{Page::Filters, Target::Apply, Message::GuideTitleApply,
 			  Message::GuideTextApply},
+	GuideStep{Page::Catalog, Target::AppliedFilters,
+			  Message::GuideTitleFilterRemove, Message::GuideTextFilterRemove},
 	GuideStep{Page::Catalog, Target::ResetSearch,
 			  Message::GuideTitleCatalogReset, Message::GuideTextCatalogReset},
 };
@@ -332,6 +334,8 @@ constexpr std::array storage_find_steps{
 			  Message::GuideTitlePlaceClear, Message::GuideTextPlaceClear},
 	GuideStep{Page::StorageFilters, Target::Apply,
 			  Message::GuideTitlePlaceApply, Message::GuideTextPlaceApply},
+	GuideStep{Page::Storages, Target::AppliedFilters,
+			  Message::GuideTitlePlaceRemove, Message::GuideTextPlaceRemove},
 	GuideStep{Page::Storages, Target::Sort, Message::GuideTitlePlaceOrder,
 			  Message::GuideTextPlaceOrder},
 	GuideStep{Page::Storages, Target::ResetSearch,
@@ -507,14 +511,18 @@ std::vector<GuidePosition> find_guide_steps(
 
 GuidePosition guide_entry(GuidePage page,
 						  const std::function<bool(GuideTarget)>& available) {
-	if (available && (page == Page::Catalog || page == Page::Storages)
-		&& available(Target::ResetSearch)) {
+	if (available && (page == Page::Catalog || page == Page::Storages)) {
 		const auto topic =
 			page == Page::Catalog ? Topic::Find : Topic::StorageFind;
 		const auto steps = guide_chapter(topic).steps;
-		for (std::size_t index = 0; index < steps.size(); ++index)
-			if (steps[index].target == Target::ResetSearch)
-				return {topic, index};
+		for (const auto target :
+			 {Target::ResetSearch, Target::AppliedFilters}) {
+			if (!available(target))
+				continue;
+			for (std::size_t index = 0; index < steps.size(); ++index)
+				if (steps[index].target == target)
+					return {topic, index};
+		}
 	}
 	const auto topic = [page] {
 		switch (page) {

@@ -60,6 +60,8 @@ public:
 					 juce::String title,
 					 std::vector<ChipGridComponent::Action> options,
 					 int columns);
+	void add_active_filters(std::vector<ActiveFilter> filters,
+							const juce::String& summary);
 	ChipGridComponent& add_chip_grid(
 		juce::String title, std::vector<ChipGridComponent::Action> actions,
 		int column_count, int height);

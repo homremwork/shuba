@@ -263,6 +263,8 @@ TEST_CASE(
 		  std::pair{Page::Filters, GuideTarget::Statuses},
 		  std::pair{Page::PendingStorage, GuideTarget::DraftRemove},
 		  std::pair{Page::Pending, GuideTarget::DraftRemove},
+		  std::pair{Page::Catalog, GuideTarget::AppliedFilters},
+		  std::pair{Page::Storages, GuideTarget::AppliedFilters},
 		  std::pair{Page::Catalog, GuideTarget::ResetSearch},
 		  std::pair{Page::Storages, GuideTarget::ResetSearch}}) {
 		const auto position = guide_entry(

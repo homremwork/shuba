@@ -393,6 +393,21 @@ TEST_CASE(
 	CHECK_FALSE(ui::find_guide_target(shell, Target::ResetSearch));
 	fixture.press(shell, Message::Filters);
 	count(4);
+	press_choice(Target::StorageParents, "Home");
+	count(2);
+	fixture.press(shell, Message::ApplyFilters);
+	fixture.press(shell, Message::GuideOpen);
+	help = active_guide(shell);
+	REQUIRE(help);
+	const auto current = help->position();
+	CHECK(ui::guide_chapter(current.topic).steps[current.step].target
+		  == Target::AppliedFilters);
+	CHECK_FALSE(help->current_layout().example);
+	REQUIRE(shell.handle_system_back());
+	press_choice(Target::AppliedFilters, "Home");
+	CHECK_FALSE(ui::find_guide_target(shell, Target::AppliedFilters));
+	fixture.press(shell, Message::Filters);
+	count(4);
 	CHECK(fixture.snapshot() == original);
 }
 

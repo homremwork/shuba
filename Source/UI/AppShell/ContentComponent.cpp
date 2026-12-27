@@ -171,6 +171,15 @@ void ContentComponent::add_choices(
 	add_measured_row(std::move(choices));
 }
 
+void ContentComponent::add_active_filters(std::vector<ActiveFilter> filters,
+										  const juce::String& summary) {
+	if (filters.empty())
+		return;
+	add_measured_row(
+		std::make_unique<ActiveFiltersComponent>(std::move(filters), summary));
+	mark_last_row(GuideTarget::AppliedFilters);
+}
+
 ChipGridComponent& ContentComponent::add_chip_grid(
 	juce::String title, std::vector<ChipGridComponent::Action> actions,
 	int column_count, int height) {

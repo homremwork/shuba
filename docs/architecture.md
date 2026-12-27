@@ -140,6 +140,8 @@ A normal backup contains raw canonical catalog metadata and reachable internal m
 
 Catalog and Storages each keep their own search text, draft and applied filters, sorting, page size and scroll position. Draft counts and displayed results share [matching logic](../Source/Catalog/Search.cpp). Counts skip scoring, formatting and sorting. Catalog can scope items to a storage and its descendants. Storages can instead match immediate children of a single parent, locations without a parent or all levels. Choosing a parent clears the top-level constraint and vice versa. A photo condition always applies to the records being searched.
 
+Removing an applied filter immediately updates its list and resets that list to the first page. Status filters can be removed individually. Category and storage type selections are grouped to keep the list usable with many selections. Clearing an item's storage filter also resets the nested search preference for the next location.
+
 ZIP imports accept single-volume, unencrypted classic ZIPs with UTF-8 paths, stored or DEFLATE data, and optional data descriptors. The platform reader checks local and central records, paths, non-overlapping data ranges, available space, exact sizes, and CRC-32 while streaming to the private review directory. It uses the zlib implementation already bundled with JUCE. These checks detect accidental damage. They do not authenticate the sender. ZIP64 and archives with more than 32 MiB of combined entry names are unsupported. Importing or exporting a ZIP uses a fresh operation directory and leaves the active catalog untouched until the user confirms a reviewed replacement.
 
 ## UI and platform boundary

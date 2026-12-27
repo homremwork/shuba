@@ -37,6 +37,7 @@ enum class GuideTarget : std::uint8_t {
 	StorageTypes,
 	StorageParents,
 	ClearFilters,
+	AppliedFilters,
 	ResetSearch,
 	Record,
 	AddHere,

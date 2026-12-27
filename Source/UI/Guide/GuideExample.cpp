@@ -191,7 +191,9 @@ public:
 				 juce_text(localization.result_count(draft_count)),
 			 .session_fatal			 = session.fatal(),
 			 .shell_operation_active = operation.active(),
-			 .catalog_filters_active = step.target == GuideTarget::ResetSearch,
+			 .catalog_filters_active =
+				 step.target == GuideTarget::ResetSearch
+				 || step.target == GuideTarget::AppliedFilters,
 			 .catalog_filter_panel_visible = filters.panel_visible,
 			 .reviewing_discard			   = route.reviewing_discard,
 			 .save_warning				   = feedback.edit_warning,
@@ -336,6 +338,15 @@ private:
 		if (page == Page::StorageFilters) {
 			filters.storage_draft.storage_types = {storage.draft.storage_type};
 			filters.storage_draft.parent_storage_id = home;
+		}
+		if (step.target == GuideTarget::AppliedFilters) {
+			filters.applied.categories = {item.draft.category};
+			filters.applied.statuses   = {domain::ItemStatus::Listed};
+			filters.storage_filters.storage_types = {
+				storage.draft.storage_type};
+			filters.storage_filters.parent_storage_id = home;
+			filters.storage_filters.photo_presence =
+				catalog::SearchPhotoPresenceFilter::NoPhotos;
 		}
 		if (step.target == GuideTarget::ResetSearch) {
 			filters.applied.photo_presence =

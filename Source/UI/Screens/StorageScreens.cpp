@@ -118,46 +118,7 @@ void ScreenRenderer::build_storages_content() {
 	}}},
 		2, ChipGridComponent::preferred_height(2, 2, false));
 	content->mark_last_row(GuideTarget::StorageFilters);
-	if (!filters.storage_types.empty()) {
-		juce::StringArray labels;
-		for (const auto& type : std::span(filters.storage_types)
-									.first(std::min<std::size_t>(
-										filters.storage_types.size(), 2))) {
-			labels.add(juce_text(type));
-		}
-		auto label = labels.joinIntoString(", ");
-		if (filters.storage_types.size() > 2)
-			label += " +"
-					 + juce::String(static_cast<juce::int64>(
-						 filters.storage_types.size() - 2));
-		auto& types = content->add_button(
-			label, 48, Icon::Close,
-			juce_text(localization.text(MessageId::StorageFilterClearTypes)));
-		types.onClick = [&filters, changed] {
-			filters.storage_types.clear();
-			changed();
-		};
-	}
-	if (filters.parent_storage_id) {
-		auto& parent = content->add_button(
-			storage_path(session.repository, *filters.parent_storage_id,
-						 localization),
-			48, Icon::Close,
-			juce_text(localization.text(MessageId::StorageFilterClearParent)));
-		parent.onClick = [&filters, changed] {
-			filters.parent_storage_id.reset();
-			changed();
-		};
-	}
-	if (filters.photo_presence != catalog::SearchPhotoPresenceFilter::Any) {
-		auto& clear = content->add_button(
-			juce_text(localization.photo_filter_label(filters.photo_presence)),
-			48, Icon::Close);
-		clear.onClick = [&filters, changed] {
-			filters.photo_presence = catalog::SearchPhotoPresenceFilter::Any;
-			changed();
-		};
-	}
+	add_active_filters(true);
 
 	auto& list		   = catalog_filter_state.storage_list;
 	const auto results = catalog::search_storages(session.search_index,

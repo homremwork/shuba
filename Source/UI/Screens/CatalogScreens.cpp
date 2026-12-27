@@ -145,6 +145,100 @@ void ScreenRenderer::add_empty_results(bool storages, bool new_catalog) {
 	add_storage.setEnabled(!shell_operation_state.active());
 }
 
+void ScreenRenderer::add_active_filters(bool storages) {
+	using Message	= localization::MessageId;
+	using Photo		= catalog::SearchPhotoPresenceFilter;
+	auto& items		= catalog_filter_state.applied;
+	auto& places	= catalog_filter_state.storage_filters;
+	const auto text = [this](Message id) {
+		return juce_text(localization.text(id));
+	};
+	std::vector<ActiveFilter> chips;
+	const auto add = [&](Icon icon, juce::String label, Message description,
+						 auto remove) {
+		chips.push_back({icon, std::move(label), text(description),
+						 [this, storages, remove] {
+			remove();
+			if (storages) {
+				catalog_filter_state.storage_list = {};
+				catalog_filter_state.storage_draft =
+					catalog_filter_state.storage_filters;
+			} else {
+				catalog_filter_state.catalog_list = {};
+				catalog_filter_state.draft = catalog_filter_state.applied;
+			}
+			refresh_all();
+		}});
+	};
+
+	auto& names = storages ? places.storage_types : items.categories;
+	if (!names.empty()) {
+		juce::StringArray labels;
+		for (const auto& name :
+			 std::span(names).first(std::min<std::size_t>(names.size(), 2)))
+			labels.add(juce_text(name));
+		auto label = labels.joinIntoString(", ");
+		if (names.size() > 2)
+			label +=
+				" +" + juce::String(static_cast<juce::int64>(names.size() - 2));
+		add(Icon::Tag, std::move(label),
+			storages ? Message::StorageFilterClearTypes
+					 : Message::FilterClearCategory,
+			[&names] { names.clear(); });
+	}
+
+	if (storages) {
+		if (places.parent_storage_id)
+			add(Icon::Location,
+				storage_path(session.repository, *places.parent_storage_id,
+							 localization),
+				Message::StorageFilterClearParent,
+				[&places] { places.parent_storage_id.reset(); });
+	} else {
+		for (const auto status : items.statuses)
+			add(Icon::Item, juce_text(localization.item_status_label(status)),
+				Message::FilterClearStatus,
+				[&items, status] { std::erase(items.statuses, status); });
+		if (items.listed_only)
+			add(Icon::Item, text(Message::CatalogShortcutListed),
+				Message::FilterClearStatus,
+				[&items] { items.listed_only = false; });
+		if (items.sold_only)
+			add(Icon::Item, text(Message::CatalogShortcutSold),
+				Message::FilterClearStatus,
+				[&items] { items.sold_only = false; });
+		if (items.storage_id || items.storage_unassigned_only)
+			add(Icon::Location,
+				items.storage_id ? storage_path(session.repository,
+												*items.storage_id, localization)
+								 : text(Message::CatalogStorageUnassigned),
+				Message::FilterClearLocation, [&items] {
+				items.storage_id.reset();
+				items.storage_unassigned_only = false;
+				items.include_nested_storage  = true;
+			});
+		if (items.storage_id && !items.include_nested_storage)
+			add(Icon::Storage, text(Message::FilterDirectOnly),
+				Message::CatalogStorageIncludeNested,
+				[&items] { items.include_nested_storage = true; });
+		if (items.include_archived)
+			add(Icon::Archive, text(Message::CatalogIncludeArchived),
+				Message::FilterExcludeArchive,
+				[&items] { items.include_archived = false; });
+	}
+
+	auto& photo = storages ? places.photo_presence : items.photo_presence;
+	if (photo != Photo::Any)
+		add(Icon::Photo, juce_text(localization.photo_filter_label(photo)),
+			Message::FilterClearPhoto, [&photo] { photo = Photo::Any; });
+	if (!chips.empty())
+		content->add_active_filters(
+			std::move(chips),
+			storages ? text(Message::Filters)
+					 : juce_text(active_filter_summary(
+						   items, session.repository, localization)));
+}
+
 void ScreenRenderer::build_catalog_content() {
 	using localization::MessageId;
 	if (catalog_filter_state.panel_visible) {
@@ -164,16 +258,7 @@ void ScreenRenderer::build_catalog_content() {
 	}
 	const auto& applied = catalog_filter_state.applied;
 	auto& list			= catalog_filter_state.catalog_list;
-	if (has_catalog_filters(applied)) {
-		auto& filters =
-			content->add_button(juce_text(active_filter_summary(
-									applied, session.repository, localization)),
-								58, Icon::Filters);
-		filters.onClick = [this] {
-			catalog_filter_state.open_panel(RootDestination::Catalog);
-			refresh_all();
-		};
-	}
+	add_active_filters(false);
 	const auto results = catalog::search_catalog(
 		session.search_index, catalog_query(), applied,
 		{.include_storage_results_for_empty_query = true,

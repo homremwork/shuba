@@ -3,9 +3,101 @@
 #include "UI/View/Primitives/Palette.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace shuba::ui {
+namespace {
+constexpr int chip_height = 44;
+constexpr int chip_gap	  = 6;
+
+class FilterButton : public juce::TextButton {
+public:
+	explicit FilterButton(ActiveFilter filter)
+		: juce::TextButton(filter.label), icon(filter.icon) {
+		setTitle(filter.label);
+		setDescription(filter.remove_description);
+		setTooltip(filter.label);
+		onClick = std::move(filter.remove);
+	}
+
+	[[nodiscard]] int ideal_width() const {
+		return 2 * inset + leading + trailing
+			   + juce::roundToInt(
+				   std::ceil(shaped_text_width(getButtonText(), font)))
+			   + 2;
+	}
+
+	void paintButton(juce::Graphics& g, bool hover, bool pressed) override {
+		const auto plate = getLocalBounds().toFloat().reduced(1, 3);
+		const auto fill	 = pressed ? selected_colour().brighter(0.1f)
+						   : hover ? selected_colour()
+								   : surface_colour();
+		g.setColour(fill);
+		g.fillRoundedRectangle(plate, 17);
+		if (hasKeyboardFocus(false)) {
+			g.setColour(accent_colour());
+			g.drawRoundedRectangle(plate, 17, 1.5f);
+		}
+		auto area		= getLocalBounds().reduced(inset, 1);
+		const auto tint = isEnabled() ? accent_colour() : muted_text_colour();
+		draw_icon(g, icon,
+				  area.removeFromLeft(leading).removeFromLeft(17).toFloat(),
+				  tint);
+		draw_icon(g, Icon::Close,
+				  area.removeFromRight(trailing).removeFromRight(16).toFloat(),
+				  tint);
+		g.setFont(font);
+		g.setColour(isEnabled() ? text_colour() : muted_text_colour());
+		g.drawText(getButtonText(), area, juce::Justification::centredLeft,
+				   true);
+	}
+
+private:
+	static constexpr int inset	  = 12;
+	static constexpr int leading  = 23;
+	static constexpr int trailing = 22;
+	const juce::FontOptions font{15.0f, juce::Font::bold};
+	Icon icon;
+};
+}	 // namespace
+
+ActiveFiltersComponent::ActiveFiltersComponent(
+	std::vector<ActiveFilter> filters, const juce::String& summary) {
+	setTitle(summary);
+	for (auto& filter : filters) {
+		auto button =
+			std::make_unique<TouchSafeButton<FilterButton>>(std::move(filter));
+		const auto width = button->ideal_width();
+		addAndMakeVisible(*button);
+		chips.push_back({std::move(button), width});
+	}
+}
+
+int ActiveFiltersComponent::layout(int width, bool place) {
+	int x = 0;
+	int y = 0;
+	for (auto& chip : chips) {
+		const int w = std::min(width, chip.width);
+		if (x > 0 && x + w > width) {
+			x = 0;
+			y += chip_height;
+		}
+		if (place)
+			chip.button->setBounds(x, y, w, chip_height);
+		x += w + chip_gap;
+	}
+	return chips.empty() ? 0 : y + chip_height;
+}
+
+int ActiveFiltersComponent::preferred_height(int width) {
+	return layout(width, false);
+}
+
+void ActiveFiltersComponent::resized() {
+	layout(getWidth(), true);
+}
+
 EmptyStateComponent::EmptyStateComponent(Icon icon_value,
 										 juce::String title_value,
 										 juce::String hint_value)
@@ -154,7 +246,8 @@ void RowButtonComponent::paintButton(juce::Graphics& graphics, bool highlighted,
 		return;
 	}
 	const auto arrow = text_bounds.removeFromRight(18);
-	if (isEnabled() && icon != Icon::Back && icon != Icon::Forward)
+	if (isEnabled() && icon != Icon::Back && icon != Icon::Forward
+		&& icon != Icon::Close)
 		draw_icon(graphics, disclosure ? icon : Icon::Forward, arrow.toFloat(),
 				  disclosure ? highlight : muted_text_colour());
 

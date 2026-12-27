@@ -92,7 +92,9 @@ Search for a task such as **delete a photo** and select a step. During a walkthr
 
 The guide highlights controls without activating them. **Example** marks a screen that uses sample data. Tap **×** or use Android Back to return to your work. In a debug build with the demo catalog, start the walkthrough with **?**.
 
-### Finding a storage
+### Filtering search results
+
+In **Catalog** or **Storages**, tap an applied filter marked **×** to remove it. Your search and sort order stay in place. The category and storage type buttons each clear their whole group. Open **Filters** to change individual selections within a group.
 
 In **Storages**, tap **Filters** to choose one or more types, a direct parent, a photo condition or archived records. **Top level** shows locations with no parent. The count at the top previews your results as you choose. Tap **Apply** to update the list or use Back to discard your changes.
 

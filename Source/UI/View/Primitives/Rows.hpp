@@ -6,9 +6,34 @@
 #include "UI/View/Primitives/TouchGuards.hpp"
 
 #include <functional>
+#include <memory>
 #include <optional>
+#include <vector>
 
 namespace shuba::ui {
+struct ActiveFilter final {
+	Icon icon;
+	juce::String label;
+	juce::String remove_description;
+	std::function<void()> remove;
+};
+
+class ActiveFiltersComponent final : public juce::Component {
+public:
+	ActiveFiltersComponent(std::vector<ActiveFilter> filters,
+						   const juce::String& summary);
+	[[nodiscard]] int preferred_height(int width);
+	void resized() override;
+
+private:
+	struct Chip final {
+		std::unique_ptr<juce::TextButton> button;
+		int width;
+	};
+	int layout(int width, bool place);
+	std::vector<Chip> chips;
+};
+
 class EmptyStateComponent final : public juce::Component {
 public:
 	EmptyStateComponent(Icon icon_value, juce::String title_value,
