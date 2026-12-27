@@ -127,7 +127,7 @@ void draw_carousel_indicator(juce::Graphics& graphics,
 	if (count == 0U)
 		return;
 
-	if (count <= 7U) {
+	if (count <= 7U && static_cast<int>(count) * 14 <= bounds.getWidth()) {
 		const int dot_count = static_cast<int>(count);
 		const int dot_size	= 7;
 		const int dot_gap	= 7;
@@ -295,119 +295,81 @@ void ImagePanelComponent::paint(juce::Graphics& graphics) {
 }
 
 PhotoCarouselComponent::PhotoCarouselComponent(
-	std::vector<PhotoCarouselSlide> slides_value,
-	std::size_t selected_index_value,
+	PhotoCarouselSlide slide_value,
 	localization::Localization& localization_value,
 	std::function<void(std::size_t)> select_handler,
 	std::function<void()> activate_handler)
-	: slides(std::move(slides_value))
+	: juce::Button(juce_text(localization_value.text(
+		  localization::MessageId::PhotoActionOpenViewer)))
+	, slide(std::move(slide_value))
 	, localization(localization_value)
-	, on_select(std::move(select_handler))
-	, on_activate(std::move(activate_handler)) {
+	, on_select(std::move(select_handler)) {
 	setOpaque(true);
-	setBufferedToImage(true);
-	if (!slides.empty())
-		selected_slide_index =
-			std::min(selected_index_value, slides.size() - 1U);
-	style_text_button(previous_button);
-	style_text_button(next_button);
-	style_text_button(slide_action_button);
-	previous_button.setButtonText(
-		juce_text(localization.text(localization::MessageId::Previous)));
-	next_button.setButtonText(
-		juce_text(localization.text(localization::MessageId::Next)));
-	previous_button.onClick		= [this] { move_selection(-1); };
-	next_button.onClick			= [this] { move_selection(1); };
-	slide_action_button.onClick = [this] {
-		const PhotoCarouselSlide* slide = selected_slide();
-		if (slide != nullptr && slide->action_handler)
-			slide->action_handler();
-	};
-	addAndMakeVisible(previous_button);
-	addAndMakeVisible(next_button);
-	addAndMakeVisible(slide_action_button);
-	refresh_controls();
-}
-
-std::size_t PhotoCarouselComponent::selected_index() const noexcept {
-	return selected_slide_index;
-}
-
-std::size_t PhotoCarouselComponent::slide_count() const noexcept {
-	return slides.size();
+	setTitle(getButtonText());
+	setDescription(juce_text(localization.photo_count(slide.count)));
+	onClick = std::move(activate_handler);
+	if (slide.count > 1) {
+		style_text_button(previous_button);
+		style_text_button(next_button);
+		previous_button.setButtonText(
+			juce_text(localization.text(localization::MessageId::Previous)));
+		next_button.setButtonText(
+			juce_text(localization.text(localization::MessageId::Next)));
+		previous_button.onClick = [this] { move_selection(-1); };
+		next_button.onClick		= [this] { move_selection(1); };
+		addAndMakeVisible(previous_button);
+		addAndMakeVisible(next_button);
+	}
 }
 
 void PhotoCarouselComponent::resized() {
-	juce::Rectangle<int> area	  = getLocalBounds().reduced(12, 10);
-	juce::Rectangle<int> controls = area.removeFromBottom(38);
-	const int side_width = std::max(1, std::min(112, controls.getWidth() / 3));
-	previous_button.setBounds(controls.removeFromLeft(side_width).reduced(2));
-	next_button.setBounds(controls.removeFromRight(side_width).reduced(2));
-	if (slide_action_button.isVisible()) {
-		const int action_width =
-			std::max(1, std::min(136, controls.getWidth()));
-		slide_action_button.setBounds(
-			controls
-				.withSizeKeepingCentre(action_width,
-									   std::max(1, controls.getHeight()))
-				.reduced(2));
-	} else {
-		slide_action_button.setBounds(0, 0, 0, 0);
-	}
+	if (slide.count <= 1)
+		return;
+	auto controls	= getLocalBounds().reduced(8).removeFromBottom(46);
+	const auto side = std::min(124, controls.getWidth() * 32 / 100);
+	previous_button.setBounds(controls.removeFromLeft(side));
+	next_button.setBounds(controls.removeFromRight(side));
+	page_indicator = controls;
 }
 
-void PhotoCarouselComponent::paint(juce::Graphics& graphics) {
+void PhotoCarouselComponent::paintButton(juce::Graphics& graphics,
+										 bool highlighted, bool down) {
+	using localization::MessageId;
 	graphics.fillAll(background_colour());
-	draw_card_background(graphics, getLocalBounds(), surface_colour(), false);
-
-	juce::Rectangle<int> area	  = getLocalBounds().reduced(12, 10);
-	juce::Rectangle<int> controls = area.removeFromBottom(38);
-	area.removeFromBottom(4);
-	juce::Rectangle<int> caption_area = area.removeFromBottom(44);
-	juce::Rectangle<int> image_area	  = area;
-
-	const PhotoCarouselSlide* slide = selected_slide();
-	if (slide == nullptr) {
-		draw_preview_image_slot(graphics, image_area, {}, {},
-								PreviewImageVisualState::Empty, false,
-								localization);
-		graphics.setColour(text_colour());
+	draw_card_background(graphics, getLocalBounds(), panel_colour(),
+						 highlighted || down || hasKeyboardFocus(false));
+	auto area = getLocalBounds().reduced(8);
+	if (slide.count > 1) {
+		area.removeFromBottom(54);
+		draw_carousel_indicator(graphics, page_indicator, slide.count,
+								slide.index);
+	}
+	if (slide.image.isValid()) {
+		graphics.setColour(background_colour().withAlpha(0.65f));
+		graphics.fillRoundedRectangle(area.toFloat(), 10.0f);
+		draw_image_within_full_opacity(graphics, slide.image, area);
+		const auto zoom =
+			area.removeFromRight(40).removeFromBottom(40).reduced(3).toFloat();
+		graphics.setColour(background_colour().withAlpha(0.84f));
+		graphics.fillEllipse(zoom);
+		draw_icon(graphics, Icon::ZoomIn, zoom.reduced(7), text_colour());
+	} else {
+		const auto broken = slide.state == PreviewImageVisualState::Broken;
+		const auto colour = broken ? warning_colour() : muted_text_colour();
+		auto line		  = area.reduced(6, 0).withSizeKeepingCentre(
+			std::min(area.getWidth() - 12, 340), 66);
+		draw_icon(graphics, broken ? Icon::BrokenPhoto : Icon::Photo,
+				  line.removeFromLeft(33).toFloat(), colour);
+		draw_icon(graphics, Icon::Forward, line.removeFromRight(18).toFloat(),
+				  muted_text_colour());
+		graphics.setColour(colour);
 		graphics.setFont(juce::FontOptions(15.5f, juce::Font::bold));
 		graphics.drawFittedText(
-			localization.text(localization::MessageId::PreviewStateEmpty),
-			caption_area, juce::Justification::centredLeft, 1, 0.90f);
-		return;
+			juce_text(localization.text(broken
+											? MessageId::DetailsBrokenPhoto
+											: MessageId::DetailsLoadingPhoto)),
+			line.reduced(10, 0), juce::Justification::centredLeft, 3);
 	}
-
-	draw_preview_image_slot(graphics, image_area, slide->image,
-							slide->placeholder, slide->state, false,
-							localization);
-
-	juce::Rectangle<int> title_line = caption_area.removeFromTop(22);
-	juce::Rectangle<int> count_area = title_line.removeFromRight(82);
-	juce::String title = slide->title.isEmpty()
-							 ? juce_text(localization.text(
-								   localization::MessageId::PreviewViewerTitle))
-							 : slide->title;
-	graphics.setColour(text_colour());
-	graphics.setFont(juce::FontOptions(15.5f, juce::Font::bold));
-	graphics.drawFittedText(title, title_line, juce::Justification::centredLeft,
-							1, 0.90f);
-	graphics.setColour(muted_text_colour());
-	graphics.setFont(juce::FontOptions(13.0f, juce::Font::plain));
-	graphics.drawFittedText(
-		juce::String(static_cast<int>(selected_slide_index + 1U)) + " / "
-			+ juce::String(static_cast<int>(slides.size())),
-		count_area, juce::Justification::centredRight, 1, 0.90f);
-	graphics.drawFittedText(slide->caption, caption_area,
-							juce::Justification::centredLeft, 2, 0.88f);
-
-	const int side_width = std::max(1, std::min(112, controls.getWidth() / 3));
-	controls.removeFromLeft(side_width);
-	controls.removeFromRight(side_width);
-	if (!slide_action_button.isVisible())
-		draw_carousel_indicator(graphics, controls, slides.size(),
-								selected_slide_index);
 }
 
 void PhotoCarouselComponent::mouseDown(const juce::MouseEvent&) {
@@ -434,7 +396,7 @@ void PhotoCarouselComponent::mouseDrag(const juce::MouseEvent& event) {
 }
 
 void PhotoCarouselComponent::mouseUp(const juce::MouseEvent& event) {
-	if (!tracking_pointer)
+	if (!tracking_pointer || !isEnabled())
 		return;
 
 	tracking_pointer	 = false;
@@ -447,55 +409,21 @@ void PhotoCarouselComponent::mouseUp(const juce::MouseEvent& event) {
 	}
 
 	if (!vertical_gesture && std::abs(distance_x) <= tap_tolerance_pixels
-		&& std::abs(distance_y) <= tap_tolerance_pixels && on_activate) {
-		std::function<void()> handler = on_activate;
+		&& std::abs(distance_y) <= tap_tolerance_pixels && onClick) {
+		std::function<void()> handler = onClick;
 		handler();
 	}
 }
 
-const PhotoCarouselSlide* PhotoCarouselComponent::selected_slide()
-	const noexcept {
-	if (slides.empty() || selected_slide_index >= slides.size())
-		return nullptr;
-	return &slides[selected_slide_index];
-}
-
 void PhotoCarouselComponent::move_selection(int direction) {
-	if (slides.size() <= 1U)
+	if (slide.count <= 1 || !on_select)
 		return;
-
-	const std::size_t next_index =
-		direction < 0 ? (selected_slide_index == 0U ? slides.size() - 1U
-													: selected_slide_index - 1U)
-					  : (selected_slide_index + 1U) % slides.size();
-	select_slide(next_index);
-}
-
-void PhotoCarouselComponent::select_slide(std::size_t slide_index) {
-	if (slide_index >= slides.size() || slide_index == selected_slide_index)
-		return;
-
-	selected_slide_index = slide_index;
-	refresh_controls();
-	resized();
-	repaint();
-	std::function<void(std::size_t)> handler = on_select;
-	if (handler)
-		handler(selected_slide_index);
-}
-
-void PhotoCarouselComponent::refresh_controls() {
-	const bool multiple_slides = slides.size() > 1U;
-	previous_button.setEnabled(multiple_slides);
-	next_button.setEnabled(multiple_slides);
-	const PhotoCarouselSlide* slide = selected_slide();
-	const bool has_action = slide != nullptr && !slide->action_label.isEmpty()
-							&& static_cast<bool>(slide->action_handler);
-	slide_action_button.setVisible(has_action);
-	if (has_action) {
-		slide_action_button.setButtonText(slide->action_label);
-		slide_action_button.setEnabled(slide->action_enabled);
-	}
+	const auto next =
+		direction < 0 ? (slide.index == 0 ? slide.count - 1 : slide.index - 1)
+					  : (slide.index + 1) % slide.count;
+	// The callback can synchronously replace this component.
+	auto select = on_select;
+	select(next);
 }
 
 PhotoViewerImageComponent::PhotoViewerImageComponent(

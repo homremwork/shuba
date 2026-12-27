@@ -20,31 +20,15 @@ constexpr ImagePreviewSize detail_preview_target_size{.max_width  = 640U,
 													  .max_height = 420U};
 constexpr ImagePreviewSize edit_photo_deck_preview_target_size{
 	.max_width = 640U, .max_height = 420U};
-constexpr int detail_carousel_height						   = 312;
 constexpr int compact_photo_deck_height						   = 86;
 constexpr int populated_photo_deck_height					   = 410;
 constexpr std::size_t maximum_immediate_current_photo_previews = 3U;
-[[nodiscard]] juce::Colour status_colour(domain::ItemStatus status) {
-	switch (status) {
-		case domain::ItemStatus::Planned:
-			return warning_colour();
-		case domain::ItemStatus::Listed:
-			return accent_colour();
-		case domain::ItemStatus::Sold:
-			return success_colour();
-		case domain::ItemStatus::Archived:
-		case domain::ItemStatus::Draft:
-			return muted_text_colour();
-	}
-	return muted_text_colour();
-}
-
 void set_item_summary(PreviewCardContent& card, const domain::ItemRecord& item,
 					  const catalog::ItemProjection& projection,
 					  const localization::Localization& localization) {
 	using localization::MessageId;
 	card.metadata	  = juce_text(localization.item_status_label(item.status));
-	card.badge_colour = status_colour(item.status);
+	card.badge_colour = item_status_colour(item.status);
 	card.location_warning =
 		projection.broken_storage_reference || projection.storage_archived;
 	card.media_warning =
@@ -270,25 +254,6 @@ ScreenRenderer::build_storage_result_compact_card(
 	card.warning = result.warnings.broken_parent_reference
 				   || result.warnings.broken_photos;
 	apply_representative_preview(result, preview_priority, card);
-	return card;
-}
-
-ScreenRenderer::PreviewCardBuildResult
-ScreenRenderer::build_item_preview_card(
-	const persistence::ItemEnvelope& item,
-	const catalog::ItemProjection& projection,
-	ImagePreviewRequestPriority preview_priority) {
-	PreviewCardBuildResult card;
-	card.content.title =
-		item.record.display_name.empty()
-			? juce_text(localization.text(
-				  localization::MessageId::CatalogPreviewUntitledItem))
-			: juce_text(item.record.display_name);
-
-	set_item_summary(card.content, item.record, projection, localization);
-	apply_representative_preview(
-		projection.photo_presence, projection.representative_photo_id,
-		projection.representative_usable_photo_id, preview_priority, card);
 	return card;
 }
 
@@ -724,134 +689,77 @@ ScreenRenderer::selected_photo_id_for_owner(
 	return first_viewable_photo_id(session.repository, owner);
 }
 
-std::optional<core::StableIdentifier>
-ScreenRenderer::selected_usable_photo_id_for_owner(
-	const domain::PhotoOwner& owner) const {
-	const catalog::OwnerPhotoProjection* projection =
-		owner_photo_projection(session.repository, owner);
-	if (projection == nullptr)
-		return std::nullopt;
-
-	std::optional<core::StableIdentifier> selected_photo_id =
-		selected_photo_id_for_owner(owner);
-	if (selected_photo_id.has_value()
-		&& std::ranges::find(projection->usable_photo_ids, *selected_photo_id)
-			   != projection->usable_photo_ids.end()) {
-		return selected_photo_id;
-	}
-
-	return projection->representative_usable_photo_id;
-}
-
-void ScreenRenderer::add_owner_photo_carousel(
-	const domain::PhotoOwner& owner, catalog::PhotoPresenceState photo_presence,
-	juce::String empty_title, juce::String empty_caption) {
-	const catalog::OwnerPhotoProjection* projection =
-		owner_photo_projection(session.repository, owner);
-	if (projection == nullptr || projection->ordered_photo_ids.empty()) {
-		PhotoCarouselSlide slide;
-		slide.title	  = std::move(empty_title);
-		slide.caption = std::move(empty_caption);
-		slide.placeholder =
-			localization.text(localization::MessageId::PreviewPlaceholderEmpty);
-		slide.state = PreviewImageVisualState::Empty;
-		slide.action_label =
-			juce_text(localization.text(localization::MessageId::PhotoAdd));
-		slide.action_handler = [this, owner] { request_add_photos(owner); };
-		std::vector<PhotoCarouselSlide> slides;
-		slides.push_back(std::move(slide));
-		content->add_photo_carousel(std::move(slides), 0U, localization, {},
-									[this, owner] {
-			request_add_photos(owner);
-		}, detail_carousel_height);
-		return;
-	}
-
-	const std::optional<core::StableIdentifier> selected_photo_id =
-		selected_photo_id_for_owner(owner);
-	const std::optional<std::size_t> selected_index =
-		selected_photo_id.has_value()
-			? find_photo_index_in_order(projection->ordered_photo_ids,
-										*selected_photo_id)
-			: std::nullopt;
-	const std::size_t carousel_index = selected_index.value_or(0U);
-	std::vector<PhotoCarouselSlide> slides;
-	slides.reserve(projection->ordered_photo_ids.size());
-	const std::string owner_text = owner_caption(session.repository, owner);
-	for (std::size_t slide_index = 0U;
-		 slide_index < projection->ordered_photo_ids.size(); ++slide_index) {
-		const core::StableIdentifier& photo_id =
-			projection->ordered_photo_ids[slide_index];
-		const persistence::PhotoEnvelope* photo =
-			catalog::find_photo_envelope(session.repository, photo_id);
-		PhotoCarouselSlide slide;
-		if (photo != nullptr) {
-			slide.title =
-				juce_text(photo_summary(*photo, slide_index + 1U,
-										projection->ordered_photo_ids.size()));
-		} else {
-			slide.title = "Missing photo record";
-		}
-		slide.caption =
-			juce_text(owner_text
-					  + " · Tap preview to open viewer. Swipe or use buttons.");
-		slide.placeholder = "Preview loads when this photo is selected.";
-		slide.state		  = PreviewImageVisualState::Loading;
-		const bool usable_photo =
-			std::ranges::find(projection->usable_photo_ids, photo_id)
-			!= projection->usable_photo_ids.end();
-		if (!usable_photo) {
-			slide.state = PreviewImageVisualState::Broken;
-			slide.placeholder =
-				representative_broken_placeholder(photo_presence);
-		} else if (slide_index == carousel_index) {
-			ImagePreviewRenderState preview = load_internal_preview_image(
-				photo_id, detail_preview_target_size,
+void ScreenRenderer::add_owner_photos(const domain::PhotoOwner& owner) {
+	using Message		   = localization::MessageId;
+	const auto enabled	   = !shell_operation_state.active();
+	const auto* projection = owner_photo_projection(session.repository, owner);
+	if (const auto selected = selected_photo_id_for_owner(owner);
+		selected && projection) {
+		const auto& ids = projection->ordered_photo_ids;
+		const auto index =
+			find_photo_index_in_order(ids, *selected).value_or(0);
+		const auto is_usable = [projection](const core::StableIdentifier& id) {
+			return std::ranges::find(projection->usable_photo_ids, id)
+				   != projection->usable_photo_ids.end();
+		};
+		const auto usable = is_usable(*selected);
+		PhotoCarouselSlide slide{.state = PreviewImageVisualState::Broken,
+								 .index = index,
+								 .count = ids.size()};
+		if (usable) {
+			const auto preview = load_internal_preview_image(
+				*selected, detail_preview_target_size,
 				ImagePreviewRequestPriority::High);
-			slide.image		  = preview.image;
-			slide.placeholder = preview.placeholder;
-			slide.state		  = preview.state;
-		} else {
-			const bool adjacent =
-				projection->ordered_photo_ids.size() > 1U
-				&& (slide_index + 1U == carousel_index
-					|| slide_index == carousel_index + 1U
-					|| (carousel_index == 0U
-						&& slide_index + 1U
-							   == projection->ordered_photo_ids.size())
-					|| (slide_index == 0U
-						&& carousel_index + 1U
-							   == projection->ordered_photo_ids.size()));
-			if (adjacent) {
-				ImagePreviewRenderState preview = load_internal_preview_image(
-					photo_id, detail_preview_target_size,
+			slide.image = preview.image;
+			slide.state = preview.state;
+		}
+		// Only the neighbours can be reached by the next swipe. Avoid
+		// allocating slides or inspecting media for the rest of the album.
+		const auto prefetch = [this,
+							   is_usable](const core::StableIdentifier& id) {
+			if (is_usable(id))
+				(void)load_internal_preview_image(
+					id, detail_preview_target_size,
 					ImagePreviewRequestPriority::Normal);
-				slide.image		  = preview.image;
-				slide.placeholder = preview.placeholder;
-				slide.state		  = preview.state;
-			}
+		};
+		if (ids.size() > 1)
+			prefetch(ids[(index + 1) % ids.size()]);
+		if (ids.size() > 2)
+			prefetch(ids[index == 0 ? ids.size() - 1 : index - 1]);
+		auto select = [this, owner](std::size_t selected_index) {
+			const auto* current =
+				owner_photo_projection(session.repository, owner);
+			if (!current || selected_index >= current->ordered_photo_ids.size())
+				return;
+			route.selected_photo_owner = owner;
+			route.selected_photo_id =
+				current->ordered_photo_ids[selected_index];
+			photo_display.displayed_photo_id.reset();
+			refresh_content();
+		};
+		const bool failed = slide.state == PreviewImageVisualState::Broken;
+		const auto height =
+			ids.size() == 1 && failed
+				? 92
+				: std::clamp(content->viewport_height_hint() * 4 / 10, 170, 336)
+					  + (ids.size() > 1 ? 54 : 0);
+		auto& carousel = content->add_photo_carousel(
+			std::move(slide), localization, std::move(select),
+			[this, owner, selected] { open_photo_viewer(owner, selected); },
+			height);
+		carousel.setEnabled(enabled);
+		if (usable && !failed) {
+			auto& save = content->add_button(
+				juce_text(localization.text(Message::DetailsExportPhoto)), 52,
+				Icon::Export);
+			save.setEnabled(enabled);
+			save.onClick = [this, id = *selected] { request_export_photo(id); };
 		}
-		slides.push_back(std::move(slide));
 	}
-
-	content->add_photo_carousel(
-		std::move(slides), carousel_index, localization,
-		[this, owner](std::size_t selected_index_value) {
-		const catalog::OwnerPhotoProjection* current_projection =
-			owner_photo_projection(session.repository, owner);
-		if (current_projection == nullptr
-			|| selected_index_value
-				   >= current_projection->ordered_photo_ids.size()) {
-			return;
-		}
-		route.selected_photo_owner = owner;
-		route.selected_photo_id =
-			current_projection->ordered_photo_ids[selected_index_value];
-		photo_display.displayed_photo_id.reset();
-		refresh_all();
-	}, [this, owner] {
-		open_photo_viewer(owner, selected_photo_id_for_owner(owner));
-	}, detail_carousel_height);
+	auto& add = content->add_button(
+		juce_text(localization.text(Message::PhotoAdd)), 52, Icon::Camera);
+	add.onClick = [this, owner] { request_add_photos(owner); };
+	add.setEnabled(enabled);
 }
 
 void ScreenRenderer::select_root(RootDestination destination) {

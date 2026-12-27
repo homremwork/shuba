@@ -160,10 +160,6 @@ private:
 	[[nodiscard]] CompactStorageCardContent build_storage_result_compact_card(
 		const catalog::SearchResult& result,
 		ImagePreviewRequestPriority preview_priority);
-	[[nodiscard]] PreviewCardBuildResult build_item_preview_card(
-		const persistence::ItemEnvelope& item,
-		const catalog::ItemProjection& projection,
-		ImagePreviewRequestPriority preview_priority);
 	[[nodiscard]] PreviewCardBuildResult build_storage_preview_card(
 		const persistence::StorageEnvelope& storage,
 		const catalog::StorageProjection& projection,
@@ -211,6 +207,12 @@ private:
 		const domain::PhotoOwner& owner, ImagePreviewSize target_size,
 		std::optional<std::size_t> immediate_preview_index,
 		bool load_default_previews);
+	void add_item_results(juce::String title,
+						  std::span<const catalog::SearchResult> results,
+						  catalog::SearchOrder& order, ResultListState& list,
+						  std::size_t preview_candidate_count);
+	void add_storage_contents(const catalog::StorageProjection& projection);
+	void add_storage_link(const core::StableIdentifier& storage_id);
 	void add_list_heading(juce::String title, std::size_t count,
 						  catalog::SearchOrder& order, ResultListState& list);
 	void add_more_results(std::size_t count, ResultListState& list);
@@ -229,14 +231,9 @@ private:
 		std::function<void(std::size_t)> set_main_staged_handler);
 	[[nodiscard]] std::size_t current_photo_count_for_owner(
 		const std::optional<domain::PhotoOwner>& owner) const;
-	void add_owner_photo_carousel(const domain::PhotoOwner& owner,
-								  catalog::PhotoPresenceState photo_presence,
-								  juce::String empty_title,
-								  juce::String empty_caption);
+	void add_owner_photos(const domain::PhotoOwner& owner);
 	[[nodiscard]] std::optional<core::StableIdentifier>
 	selected_photo_id_for_owner(const domain::PhotoOwner& owner) const;
-	[[nodiscard]] std::optional<core::StableIdentifier>
-	selected_usable_photo_id_for_owner(const domain::PhotoOwner& owner) const;
 	void select_root(RootDestination destination);
 	void open_item_detail(core::StableIdentifier item_id);
 	void open_storage_detail(core::StableIdentifier storage_id);

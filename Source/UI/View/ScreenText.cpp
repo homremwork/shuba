@@ -5,6 +5,37 @@
 #include <algorithm>
 
 namespace shuba::ui {
+juce::Colour item_status_colour(domain::ItemStatus status) {
+	switch (status) {
+		case domain::ItemStatus::Planned:
+			return warning_colour();
+		case domain::ItemStatus::Listed:
+			return accent_colour();
+		case domain::ItemStatus::Sold:
+			return success_colour();
+		case domain::ItemStatus::Archived:
+		case domain::ItemStatus::Draft:
+			return muted_text_colour();
+	}
+	return muted_text_colour();
+}
+
+ProfitSummary profit_summary(const domain::AcquisitionData& acquisition,
+							 const domain::FinanceData& finance,
+							 const localization::Localization& localization) {
+	using Message = localization::MessageId;
+	if (!acquisition.cost || !finance.real_sale_price
+		|| !finance.expenses_total)
+		return {localization.text(Message::FormsProfitHint)};
+	if (const auto profit = domain::calculate_profit(acquisition, finance))
+		return {money_summary(profit), true};
+	const auto& currency = acquisition.cost->currency;
+	const bool mixed	 = currency != finance.real_sale_price->currency
+					   || currency != finance.expenses_total->currency;
+	return {localization.text(mixed ? Message::FormsProfitCurrency
+									: Message::FormsProfitOverflow)};
+}
+
 std::string status_text(domain::ItemStatus status,
 						const localization::Localization& localization) {
 	return localization.item_status_label(status);
@@ -689,25 +720,5 @@ std::vector<std::string> distinct_categories(
 		if (!item.category.empty())
 			category_set.insert(item.category);
 	return {category_set.begin(), category_set.end()};
-}
-
-std::set<std::string> storage_filter_id_set(
-	const catalog::CatalogRepositoryState& repository,
-	const core::StableIdentifier& selected_storage_id, bool include_nested) {
-	std::set<std::string> ids;
-	ids.insert(selected_storage_id.value());
-	if (!include_nested)
-		return ids;
-
-	const std::map<std::string, catalog::StorageProjection>::const_iterator
-		found =
-			repository.storage_projections.find(selected_storage_id.value());
-	if (found == repository.storage_projections.end())
-		return ids;
-	for (const core::StableIdentifier& descendant :
-		 found->second.nested_descendant_storage_ids) {
-		ids.insert(descendant.value());
-	}
-	return ids;
 }
 }	 // namespace shuba::ui

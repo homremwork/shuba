@@ -205,14 +205,21 @@ void ScreenRenderer::build_catalog_content() {
 			CompactStorageStripComponent::preferred_height());
 	}
 
-	const auto count = results.item_results.size();
+	add_item_results(
+		juce_text(localization.text(MessageId::CatalogHeadingItems)),
+		results.item_results, catalog_filter_state.order, list,
+		preview_candidate_count);
+}
+
+void ScreenRenderer::add_item_results(
+	juce::String title, std::span<const catalog::SearchResult> results,
+	catalog::SearchOrder& order, ResultListState& list,
+	std::size_t preview_candidate_count) {
+	const auto count = results.size();
 	if (count == 0)
 		return;
-	add_list_heading(
-		juce_text(localization.text(MessageId::CatalogHeadingItems)), count,
-		catalog_filter_state.order, list);
-	for (const auto& result :
-		 std::span(results.item_results).first(std::min(count, list.visible))) {
+	add_list_heading(std::move(title), count, order, list);
+	for (const auto& result : results.first(std::min(count, list.visible))) {
 		const auto priority = list_preview_priority(preview_candidate_count);
 		if (result.representative_usable_photo_id)
 			++preview_candidate_count;

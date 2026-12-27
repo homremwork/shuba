@@ -5,10 +5,9 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <map>
-#include <set>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -109,307 +108,307 @@ void ScreenRenderer::build_storages_content() {
 	add_more_results(count, list);
 }
 
-void ScreenRenderer::build_item_detail_content() {
-	const bool mutation_allowed = !shell_operation_state.active();
-	if (!route.selected_item_id) {
-		content->add_label(
-			juce_text(localization.text(
-				localization::MessageId::CatalogItemNoSelection)),
-			54, panel_colour(), true);
-		return;
-	}
-	const persistence::ItemEnvelope* item = catalog::find_item_envelope(
-		session.repository, *route.selected_item_id);
-	const std::map<std::string, catalog::ItemProjection>::const_iterator
-		projection = session.repository.item_projections.find(
-			route.selected_item_id->value());
-	if (item == nullptr
-		|| projection == session.repository.item_projections.end()) {
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::CatalogItemMissing)),
-						   64, warning_panel_colour(), true);
-		return;
-	}
-	domain::PhotoOwner owner{.type = domain::PhotoOwnerType::Item,
-							 .id   = item->record.id};
-	add_owner_photo_carousel(
-		owner, projection->second.photo_presence,
-		juce_text(localization.text(
-			localization::MessageId::CatalogItemNoPhotosTitle)),
-		juce_text(localization.text(
-			localization::MessageId::CatalogItemNoPhotosCaption)));
+namespace {
+using Message = localization::MessageId;
 
-	content->add_label(
-		juce_text(item_detail_header(*item, projection->second, localization)),
-		92, surface_colour(), true);
-
-	for (const ItemDetailAction& action :
-		 item_detail_actions(*item, projection->second, session.repository)) {
-		if (!action.destination_id)
-			continue;
-		if (action.kind == ItemDetailActionKind::EditItem) {
-			juce::Button& edit = content->add_button(
-				juce_text(localization.text(
-					localization::MessageId::EntityActionEditItem)),
-				42);
-			edit.onClick = [this, item_id = *action.destination_id] {
-				open_existing_item_form(item_id);
-			};
-			edit.setEnabled(mutation_allowed);
-		} else {
-			const persistence::StorageEnvelope* assigned_storage =
-				catalog::find_storage_envelope(session.repository,
-											   *action.destination_id);
-			if (assigned_storage == nullptr)
-				continue;
-			juce::Button& storage_button =
-				content->add_button(juce_text(localization.open_storage_action(
-										assigned_storage->record.display_name)),
-									42);
-			storage_button.onClick = [this,
-									  storage_id = *action.destination_id] {
-				open_storage_detail(storage_id);
-			};
-			storage_button.setEnabled(mutation_allowed);
-		}
+void add_tags_and_notes(ContentComponent& content,
+						const localization::Localization& localization,
+						std::span<const domain::TagRow> tags,
+						const std::string& notes) {
+	if (!tags.empty()) {
+		content.add_heading(
+			{.title = juce_text(localization.text(Message::FormsTagsTitle)),
+			 .count = juce::String(static_cast<juce::int64>(tags.size()))});
+		std::vector<Property> properties;
+		properties.reserve(tags.size());
+		for (const auto& tag : tags)
+			properties.push_back({juce_text(tag.key), juce_text(tag.value)});
+		content.add_properties(std::move(properties));
 	}
-	juce::Button& add_photo = content->add_button(
-		juce_text(localization.text(localization::MessageId::PhotoAdd)), 42);
-	add_photo.onClick = [this, owner] { request_add_photos(owner); };
-	add_photo.setEnabled(mutation_allowed);
-	juce::Button& viewer = content->add_button(
-		juce_text(
-			localization.text(localization::MessageId::PhotoActionOpenViewer)),
-		42);
-	viewer.setEnabled(
-		mutation_allowed
-		&& projection->second.representative_photo_id.has_value());
-	viewer.onClick = [this, owner] {
-		const std::optional<core::StableIdentifier> photo_id =
-			selected_photo_id_for_owner(owner);
-		open_photo_viewer(owner, photo_id);
-	};
-	juce::Button& export_current = content->add_button(
-		juce_text(localization.text(localization::MessageId::PhotoExportJpeg)),
-		42);
-	export_current.setEnabled(
-		mutation_allowed
-		&& selected_usable_photo_id_for_owner(owner).has_value());
-	export_current.onClick = [this, owner] {
-		const std::optional<core::StableIdentifier> photo_id =
-			selected_usable_photo_id_for_owner(owner);
-		if (photo_id)
-			request_export_photo(*photo_id);
-	};
-	content->add_label(
-		juce_text(field_value_summary(
-			localization.text(localization::MessageId::FormsNotes),
-			item->record.notes, localization)),
-		58, panel_colour());
-	content->add_label(juce_text(tags_summary(item->record.tags, localization)),
-					   58, panel_colour());
-	content->add_label(
-		juce_text(listing_summary(item->record.listing, localization)), 58,
-		panel_colour(), !item->record.listing.empty());
-	content->add_label(
-		juce_text(finance_summary(item->record.acquisition,
-								  item->record.finance, localization)),
-		58, panel_colour(),
-		!item->record.acquisition.empty() || !item->record.finance.empty());
-	if (projection->second.photo_presence
-		!= catalog::PhotoPresenceState::HasUsablePhotos) {
-		content->add_label(
-			juce_text(localization.text(
-				localization::MessageId::CatalogItemPhotoWarning)),
-			64, warning_panel_colour(), true);
+	if (!notes.empty()) {
+		content.add_heading(
+			{.title = juce_text(localization.text(Message::FormsNotes))});
+		content.add_label(juce_text(notes), 44);
 	}
 }
 
+void add_listing_and_finance(ContentComponent& content,
+							 const localization::Localization& localization,
+							 const domain::ItemRecord& item) {
+	const auto& listing		= item.listing;
+	const auto& acquisition = item.acquisition;
+	const auto& finance		= item.finance;
+	const auto text			= [&](Message message) {
+		return juce_text(localization.text(message));
+	};
+	std::vector<Property> rows;
+	const auto add = [&](Message label, std::string_view value,
+						 bool highlight = false) {
+		if (!value.empty())
+			rows.push_back({text(label), juce_text(value), highlight});
+	};
+	const auto money = [&](Message label,
+						   const std::optional<domain::MoneyAmount>& value) {
+		if (value)
+			add(label, money_summary(value));
+	};
+	if (!listing.empty()) {
+		add(Message::FormsListingMarketplace, listing.marketplace);
+		money(Message::FormsListingPrice, listing.price);
+		if (listing.listed_on)
+			add(Message::FormsListedOn, listing.listed_on->value);
+		add(Message::FormsListingUrl, listing.url);
+		add(Message::FormsListingNote, listing.note);
+		if (!rows.empty()) {
+			content.add_heading({.title = text(Message::DetailsListing)});
+			content.add_properties(std::move(rows));
+			rows.clear();
+		}
+	}
+	add(Message::FormsFinanceAcquisitionSource, acquisition.source);
+	if (acquisition.acquired_on)
+		add(Message::FormsAcquiredOn, acquisition.acquired_on->value);
+	money(Message::FormsAcquisitionCost, acquisition.cost);
+	money(Message::FormsOriginalPrice, finance.original_price);
+	money(Message::FormsSalePrice, finance.real_sale_price);
+	money(Message::FormsExpenses, finance.expenses_total);
+	if (acquisition.cost && finance.real_sale_price && finance.expenses_total) {
+		const auto profit = profit_summary(acquisition, finance, localization);
+		add(Message::FormsProfit, profit.value, profit.available);
+	}
+	if (!rows.empty()) {
+		content.add_heading({.title = text(Message::DetailsFinance)});
+		content.add_properties(std::move(rows));
+	}
+}
+}	 // namespace
+
+void ScreenRenderer::add_storage_link(
+	const core::StableIdentifier& storage_id) {
+	auto& link = content->add_button(
+		storage_path(session.repository, storage_id, localization), 52,
+		Icon::Storage);
+	link.onClick = [this, storage_id] { open_storage_detail(storage_id); };
+	link.setEnabled(!shell_operation_state.active());
+}
+
+void ScreenRenderer::build_item_detail_content() {
+	const auto text = [this](Message id) {
+		return juce_text(localization.text(id));
+	};
+	if (!route.selected_item_id) {
+		content->add_label(text(Message::CatalogItemNoSelection), 54,
+						   panel_colour(), true);
+		return;
+	}
+	const auto* item = catalog::find_item_envelope(session.repository,
+												   *route.selected_item_id);
+	const auto found = session.repository.item_projections.find(
+		route.selected_item_id->value());
+	if (!item || found == session.repository.item_projections.end()) {
+		content->add_label(text(Message::CatalogItemMissing), 64,
+						   warning_panel_colour(), true);
+		return;
+	}
+	const auto& record	   = item->record;
+	const auto& projection = found->second;
+	content->add_detail_heading(
+		{.name			 = juce_text(record.display_name),
+		 .classification = juce_text(record.category),
+		 .status = juce_text(localization.item_status_label(record.status)),
+		 .status_colour = item_status_colour(record.status)});
+	for (const auto& action :
+		 item_detail_actions(*item, projection, session.repository)) {
+		if (!action.destination_id)
+			continue;
+		if (action.kind == ItemDetailActionKind::EditItem) {
+			auto& edit = content->add_button(
+				text(Message::EntityActionEditItem), 52, Icon::Edit);
+			edit.onClick = [this, id = *action.destination_id] {
+				open_existing_item_form(id);
+			};
+			edit.setEnabled(!shell_operation_state.active());
+		} else {
+			add_storage_link(*action.destination_id);
+		}
+	}
+	if (projection.broken_storage_reference)
+		content->add_label(text(Message::DetailsMissingStorage), 52,
+						   warning_panel_colour(), true);
+	else if (!record.storage_id)
+		content->add_label(text(Message::CatalogUnassigned), 44);
+	add_owner_photos({.type = domain::PhotoOwnerType::Item, .id = record.id});
+	add_listing_and_finance(*content, localization, record);
+	add_tags_and_notes(*content, localization, record.tags, record.notes);
+}
+
 void ScreenRenderer::build_storage_detail_content() {
-	const bool mutation_allowed = !shell_operation_state.active();
+	const auto text = [this](Message id) {
+		return juce_text(localization.text(id));
+	};
 	if (!route.selected_storage_id) {
+		content->add_label(text(Message::CatalogStorageNoSelection), 54,
+						   panel_colour(), true);
+		return;
+	}
+	const auto* storage = catalog::find_storage_envelope(
+		session.repository, *route.selected_storage_id);
+	const auto found = session.repository.storage_projections.find(
+		route.selected_storage_id->value());
+	if (!storage || found == session.repository.storage_projections.end()) {
+		content->add_label(text(Message::CatalogStorageMissing), 64,
+						   warning_panel_colour(), true);
+		return;
+	}
+	const auto& record	   = storage->record;
+	const auto& projection = found->second;
+	const auto enabled	   = !shell_operation_state.active();
+	content->add_detail_heading(
+		{.name			 = juce_text(record.display_name),
+		 .classification = juce_text(record.storage_type),
+		 .status		 = juce_text(
+			 localization.storage_lifecycle_label(record.lifecycle_status)),
+		 .status_colour = domain::is_archived(record) ? muted_text_colour()
+													  : success_colour()});
+	auto& edit = content->add_button(text(Message::EntityActionEditStorage), 52,
+									 Icon::Edit);
+	edit.setEnabled(enabled);
+	edit.onClick = [this, id = record.id] { open_existing_storage_form(id); };
+
+	if (projection.has_parent_cycle
+		|| projection.parent_reference_state == domain::ReferenceState::Broken)
 		content->add_label(
-			juce_text(localization.text(
-				localization::MessageId::CatalogStorageNoSelection)),
-			54, panel_colour(), true);
-		return;
-	}
+			text(projection.has_parent_cycle ? Message::DetailsParentCycle
+											 : Message::DetailsMissingParent),
+			52, warning_panel_colour(), true);
+	else if (record.parent_storage_id)
+		add_storage_link(*record.parent_storage_id);
+	if (!record.location.empty())
+		content->add_properties({{text(Message::FormsStorageLocation),
+								  juce_text(record.location)}});
 
-	const persistence::StorageEnvelope* storage =
-		catalog::find_storage_envelope(session.repository,
-									   *route.selected_storage_id);
-	const std::map<std::string, catalog::StorageProjection>::const_iterator
-		projection = session.repository.storage_projections.find(
-			route.selected_storage_id->value());
-	if (storage == nullptr
-		|| projection == session.repository.storage_projections.end()) {
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::CatalogStorageMissing)),
-						   64, warning_panel_colour(), true);
-		return;
-	}
-	domain::PhotoOwner owner{.type = domain::PhotoOwnerType::Storage,
-							 .id   = *route.selected_storage_id};
-	add_owner_photo_carousel(
-		owner, projection->second.photo_presence,
-		juce_text(localization.text(
-			localization::MessageId::CatalogStorageNoPhotosTitle)),
-		juce_text(localization.text(
-			localization::MessageId::CatalogStorageNoPhotosCaption)));
+	add_owner_photos(
+		{.type = domain::PhotoOwnerType::Storage, .id = record.id});
+	auto& add_item	 = content->add_button(text(Message::CatalogStorageAddItem),
+										   52, Icon::Add);
+	add_item.onClick = [this, id = record.id] { open_new_item_form(id); };
+	add_item.setEnabled(enabled);
+	auto& add_storage = content->add_button(
+		text(Message::CatalogStorageAddNestedStorage), 52, Icon::Storage);
+	add_storage.onClick = [this, id = record.id] { open_new_storage_form(id); };
+	add_storage.setEnabled(enabled);
 
-	content->add_label(juce_text(storage_detail_header(
-						   *storage, projection->second, localization)),
-					   84, surface_colour(), true);
+	add_storage_contents(projection);
+	add_tags_and_notes(*content, localization, record.tags, record.notes);
+}
 
-	juce::ToggleButton& include_nested = content->add_toggle(
-		juce_text(localization.text(
-			localization::MessageId::CatalogStorageIncludeNested)),
-		route.storage_detail.include_nested, 34);
-	include_nested.onClick = [this] {
-		route.storage_detail.include_nested =
-			!route.storage_detail.include_nested;
+void ScreenRenderer::add_storage_contents(
+	const catalog::StorageProjection& projection) {
+	const auto text = [this](Message id) {
+		return juce_text(localization.text(id));
+	};
+	auto& state		  = route.storage_detail;
+	const auto toggle = [this, &state](bool& value) {
+		value				  = !value;
+		state.children		  = {};
+		state.items			  = {};
+		state.expand_children = false;
 		refresh_content();
 	};
-	include_nested.setEnabled(mutation_allowed);
-	content->add_label(
-		juce_text(localization.text(
-			route.storage_detail.include_nested
-				? localization::MessageId::CatalogStorageNestedDefault
-				: localization::MessageId::CatalogStorageDirectOnly)),
-		34, panel_colour());
+	content->add_chip_grid(
+		{},
+		{{.label	= text(Message::DetailsNested),
+		  .selected = state.include_nested,
+		  .handler	= [toggle, &state] { toggle(state.include_nested); }},
+		 {.label	= text(Message::CatalogIncludeArchived),
+		  .selected = state.include_archived,
+		  .handler	= [toggle, &state] { toggle(state.include_archived); }}},
+		2, ChipGridComponent::preferred_height(2, 2, false));
 
-	content->add_label(
-		juce_text(localization.text(
-			localization::MessageId::CatalogStorageChildStorages)),
-		36, panel_colour(), true);
-	std::vector<core::StableIdentifier> child_ids =
-		route.storage_detail.include_nested
-			? projection->second.nested_descendant_storage_ids
-			: projection->second.direct_child_storage_ids;
-	std::size_t preview_candidate_count{};
-	std::vector<CompactStorageCardContent> storage_cards;
-	storage_cards.reserve(child_ids.size());
-	for (const core::StableIdentifier& child_id : child_ids) {
-		const persistence::StorageEnvelope* child =
-			catalog::find_storage_envelope(session.repository, child_id);
-		if (child == nullptr)
-			continue;
-		const std::map<std::string, catalog::StorageProjection>::const_iterator
-			child_projection =
-				session.repository.storage_projections.find(child_id.value());
-		if (child_projection == session.repository.storage_projections.end())
-			continue;
-		const ImagePreviewRequestPriority preview_priority =
-			list_preview_priority(preview_candidate_count);
-		if (child_projection->second.representative_usable_photo_id.has_value())
-			++preview_candidate_count;
-		CompactStorageCardContent card = build_storage_compact_card(
-			*child, child_projection->second, preview_priority);
-		card.on_activate = [this, child_id] { open_storage_detail(child_id); };
-		storage_cards.push_back(std::move(card));
+	const auto& ids = state.include_nested
+						  ? projection.nested_descendant_storage_ids
+						  : projection.direct_child_storage_ids;
+	std::size_t preview_count{};
+	std::vector<const catalog::StorageProjection*> children;
+	children.reserve(ids.size());
+	for (const auto& id : ids) {
+		const auto found =
+			session.repository.storage_projections.find(id.value());
+		if (found != session.repository.storage_projections.end()
+			&& id != projection.id
+			&& (state.include_archived || found->second.visible_by_default))
+			children.push_back(&found->second);
 	}
-	if (storage_cards.empty()) {
-		content->add_label(
-			juce_text(localization.text(
-				localization::MessageId::CatalogStorageNoChildren)),
-			34);
-	} else {
-		content->add_compact_storage_strip(
-			std::move(storage_cards), localization,
-			CompactStorageStripComponent::preferred_height());
-	}
-
-	content->add_label(juce_text(localization.text(
-						   localization::MessageId::CatalogStorageItemsInside)),
-					   36, panel_colour(), true);
-	const std::set<std::string> accepted_storage_ids =
-		storage_filter_id_set(session.repository, *route.selected_storage_id,
-							  route.storage_detail.include_nested);
-	std::size_t item_count = 0;
-	for (const persistence::ItemEnvelope& item : session.repository.items) {
-		if (!item.record.storage_id
-			|| !accepted_storage_ids.contains(
-				item.record.storage_id->value())) {
-			continue;
+	if (!children.empty()) {
+		const auto count = children.size();
+		SectionHeading heading{
+			.title = text(Message::CatalogHeadingStorages),
+			.count = juce::String(static_cast<juce::int64>(count))};
+		if (count > 2) {
+			heading.action =
+				text(state.expand_children ? Message::DetailsCollapse
+										   : Message::CatalogViewAll);
+			heading.icon	= state.expand_children ? Icon::Up : Icon::Down;
+			heading.handler = [this, &state] {
+				state.expand_children = !state.expand_children;
+				state.children		  = {};
+				refresh_content();
+			};
 		}
-		const std::map<std::string, catalog::ItemProjection>::const_iterator
-			found = session.repository.item_projections.find(
-				item.record.id.value());
-		if (found == session.repository.item_projections.end())
-			continue;
-		++item_count;
-		const ImagePreviewRequestPriority preview_priority =
-			list_preview_priority(preview_candidate_count);
-		if (found->second.representative_usable_photo_id.has_value())
-			++preview_candidate_count;
-		PreviewCardBuildResult card =
-			build_item_preview_card(item, found->second, preview_priority);
-		PreviewCardButtonComponent& button = content->add_preview_card(
-			std::move(card.content), localization, preview_result_row_height);
-		core::StableIdentifier item_id = item.record.id;
-		button.onClick = [this, item_id] { open_item_detail(item_id); };
+		content->add_heading(std::move(heading));
+		const auto limit =
+			state.expand_children ? state.children.visible : std::size_t{12};
+		std::vector<CompactStorageCardContent> cards;
+		for (const auto* child :
+			 std::span(children).first(std::min(count, limit))) {
+			const auto* record =
+				catalog::find_storage_envelope(session.repository, child->id);
+			if (!record)
+				continue;
+			const auto priority = list_preview_priority(preview_count);
+			if (child->representative_usable_photo_id)
+				++preview_count;
+			auto open = [this, id = child->id] { open_storage_detail(id); };
+			if (state.expand_children) {
+				auto card =
+					build_storage_preview_card(*record, *child, priority);
+				auto& button = content->add_preview_card(
+					std::move(card.content), localization,
+					preview_result_row_height);
+				button.onClick = std::move(open);
+			} else {
+				auto card =
+					build_storage_compact_card(*record, *child, priority);
+				card.on_activate = std::move(open);
+				cards.push_back(std::move(card));
+			}
+		}
+		if (state.expand_children)
+			add_more_results(count, state.children);
+		else if (!cards.empty())
+			content->add_compact_storage_strip(
+				std::move(cards), localization,
+				CompactStorageStripComponent::preferred_height());
 	}
-	if (item_count == 0U)
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::CatalogStorageNoItems)),
-						   34);
 
-	content->add_label(juce_text(localization.text(
-						   localization::MessageId::CatalogStorageActions)),
-					   36, panel_colour(), true);
-	juce::Button& add_item = content->add_button(
-		juce_text(
-			localization.text(localization::MessageId::CatalogStorageAddItem)),
-		42);
-	add_item.onClick = [this, storage_id = *route.selected_storage_id] {
-		open_new_item_form(storage_id);
-	};
-	add_item.setEnabled(mutation_allowed);
-	juce::Button& add_storage = content->add_button(
-		juce_text(localization.text(
-			localization::MessageId::CatalogStorageAddNestedStorage)),
-		42);
-	add_storage.onClick = [this, storage_id = *route.selected_storage_id] {
-		open_new_storage_form(storage_id);
-	};
-	add_storage.setEnabled(mutation_allowed);
-	juce::Button& add_photo = content->add_button(
-		juce_text(localization.text(localization::MessageId::PhotoAdd)), 42);
-	add_photo.onClick = [this, owner] { request_add_photos(owner); };
-	add_photo.setEnabled(mutation_allowed);
-	juce::Button& viewer = content->add_button(
-		juce_text(localization.text(
-			localization::MessageId::PhotoActionOpenStorageViewer)),
-		42);
-	viewer.setEnabled(
-		mutation_allowed
-		&& projection->second.representative_photo_id.has_value());
-	viewer.onClick = [this, owner] {
-		const std::optional<core::StableIdentifier> photo_id =
-			selected_photo_id_for_owner(owner);
-		open_photo_viewer(owner, photo_id);
-	};
-	juce::Button& export_current = content->add_button(
-		juce_text(localization.text(
-			localization::MessageId::PhotoActionExportStorageJpeg)),
-		42);
-	export_current.setEnabled(
-		mutation_allowed
-		&& selected_usable_photo_id_for_owner(owner).has_value());
-	export_current.onClick = [this, owner] {
-		const std::optional<core::StableIdentifier> photo_id =
-			selected_usable_photo_id_for_owner(owner);
-		if (photo_id)
-			request_export_photo(*photo_id);
-	};
-	juce::Button& edit = content->add_button(
-		juce_text(localization.text(
-			localization::MessageId::EntityActionEditStorage)),
-		42);
-	edit.onClick = [this, storage_id = *route.selected_storage_id] {
-		open_existing_storage_form(storage_id);
-	};
-	edit.setEnabled(mutation_allowed);
+	const auto results = catalog::search_catalog(
+		session.search_index, {},
+		{.include_archived		 = state.include_archived,
+		 .storage_id			 = projection.id,
+		 .include_nested_storage = state.include_nested},
+		{.order = state.item_order});
+	if (results.item_results.empty()) {
+		const auto total = state.include_nested ? projection.nested_item_count
+												: projection.direct_item_count;
+		content->add_label(text(total > 0 && !state.include_archived
+									? Message::DetailsHiddenItems
+									: Message::DetailsNoItems),
+						   48);
+	} else {
+		add_item_results(text(Message::CatalogHeadingItems),
+						 results.item_results, state.item_order, state.items,
+						 preview_count);
+	}
 }
 
 }	 // namespace shuba::ui

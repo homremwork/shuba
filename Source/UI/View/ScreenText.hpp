@@ -28,6 +28,16 @@ struct TagKeyCandidateGroups final {
 	std::vector<std::string> storage_keys;
 };
 
+[[nodiscard]] juce::Colour item_status_colour(domain::ItemStatus status);
+
+struct ProfitSummary final {
+	std::string value;
+	bool available{};
+};
+[[nodiscard]] ProfitSummary profit_summary(
+	const domain::AcquisitionData& acquisition,
+	const domain::FinanceData& finance,
+	const localization::Localization& localization);
 [[nodiscard]] std::string status_text(
 	domain::ItemStatus status, const localization::Localization& localization);
 [[nodiscard]] std::string storage_lifecycle_text(
@@ -163,7 +173,4 @@ void toggle_status(std::vector<domain::ItemStatus>& values,
 	const localization::Localization& localization);
 [[nodiscard]] std::vector<std::string> distinct_categories(
 	const catalog::SearchIndex& index);
-[[nodiscard]] std::set<std::string> storage_filter_id_set(
-	const catalog::CatalogRepositoryState& repository,
-	const core::StableIdentifier& selected_storage_id, bool include_nested);
 }	 // namespace shuba::ui

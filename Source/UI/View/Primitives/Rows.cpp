@@ -34,39 +34,43 @@ void EmptyStateComponent::paint(juce::Graphics& graphics) {
 							0.94f);
 }
 
+namespace {
+WrappedText row_text(const juce::String& text, bool strong) {
+	return {text,
+			juce::FontOptions(strong ? 16.5f : 15.5f,
+							  strong ? juce::Font::bold : juce::Font::plain),
+			text_colour()};
+}
+}	 // namespace
+
 TextRowComponent::TextRowComponent(juce::String text_value,
 								   juce::Colour background_value,
 								   bool strong_value)
-	: text(std::move(text_value))
-	, background(background_value)
-	, strong(strong_value) {
-	setTitle(text);
+	: text(row_text(text_value, strong_value)), background(background_value) {
+	setTitle(text_value);
 	setOpaque(true);
-	setBufferedToImage(true);
 }
 
 void TextRowComponent::set_content(juce::String text_value,
 								   juce::Colour background_value,
 								   bool strong_value) {
-	text = std::move(text_value);
-	setTitle(text);
+	text = row_text(text_value, strong_value);
+	setTitle(text_value);
 	background = background_value;
-	strong	   = strong_value;
+	if (height_changed)
+		height_changed();
 	repaint();
+}
+
+int TextRowComponent::preferred_height(int width) {
+	return text.height(width - 28) + 16;
 }
 
 void TextRowComponent::paint(juce::Graphics& graphics) {
 	graphics.fillAll(background_colour());
 	draw_card_background(graphics, getLocalBounds(), background, false);
-
-	const float font_height			 = strong ? 16.5f : 14.8f;
-	juce::Rectangle<int> text_bounds = getLocalBounds().reduced(14, 7);
-	graphics.setColour(text_colour());
-	graphics.setFont(juce::FontOptions(
-		font_height, strong ? juce::Font::bold : juce::Font::plain));
-	graphics.drawFittedText(
-		text, text_bounds, juce::Justification::centredLeft,
-		fitted_line_count(getHeight(), 14, font_height + 2.0f), 0.92f);
+	const auto height = text.height(getWidth() - 28);
+	text.draw(graphics, 14, (getHeight() - height) / 2);
 }
 
 RowButtonComponent::RowButtonComponent(const juce::String& text_value,
@@ -75,9 +79,17 @@ RowButtonComponent::RowButtonComponent(const juce::String& text_value,
 	: juce::Button(text_value)
 	, background(background_value)
 	, icon(icon_value)
-	, link(link_value) {
+	, link(link_value)
+	, label(text_value, juce::FontOptions(16.0f, juce::Font::bold),
+			icon == Icon::Warning ? warning_colour() : text_colour()) {
 	setOpaque(true);
-	setBufferedToImage(true);
+	setTitle(text_value);
+}
+
+int RowButtonComponent::preferred_height(int width) {
+	const bool leading_icon =
+		icon != Icon::None && icon != Icon::Down && icon != Icon::Up;
+	return label.height(width - 24 - 18 - (leading_icon ? 32 : 0)) + 12;
 }
 
 void RowButtonComponent::paintButton(juce::Graphics& graphics, bool highlighted,
@@ -94,7 +106,6 @@ void RowButtonComponent::paintButton(juce::Graphics& graphics, bool highlighted,
 		icon == Icon::Warning ? warning_colour() : accent_colour();
 	const auto colour =
 		isEnabled() ? highlight : muted_text_colour().withAlpha(0.58f);
-	const float font_height = link ? 14.5f : 16.0f;
 	auto text_bounds		= getLocalBounds().reduced(link ? 4 : 12, 4);
 	const bool disclosure	= !link && (icon == Icon::Down || icon == Icon::Up);
 	if (icon != Icon::None && !disclosure) {
@@ -102,19 +113,24 @@ void RowButtonComponent::paintButton(juce::Graphics& graphics, bool highlighted,
 				  text_bounds.removeFromLeft(link ? 18 : 22).toFloat(), colour);
 		text_bounds.removeFromLeft(link ? 5 : 10);
 	}
-	if (!link && isEnabled())
-		draw_icon(graphics, disclosure ? icon : Icon::Forward,
-				  text_bounds.removeFromRight(18).toFloat(),
+	if (link) {
+		graphics.setColour(colour);
+		graphics.setFont(juce::FontOptions(14.5f, juce::Font::bold));
+		graphics.drawFittedText(getButtonText(), text_bounds,
+								juce::Justification::centredRight, 2, 0.92f);
+		return;
+	}
+	const auto arrow = text_bounds.removeFromRight(18);
+	if (isEnabled())
+		draw_icon(graphics, disclosure ? icon : Icon::Forward, arrow.toFloat(),
 				  disclosure ? highlight : muted_text_colour());
 
-	graphics.setColour(
-		link || !isEnabled() || icon == Icon::Warning ? colour : text_colour());
-	graphics.setFont(juce::FontOptions(font_height, juce::Font::bold));
-	graphics.drawFittedText(
-		getButtonText(), text_bounds,
-		link ? juce::Justification::centredRight
-			 : juce::Justification::centredLeft,
-		fitted_line_count(getHeight(), 8, font_height + 1.0f), 0.92f);
+	const auto height = label.height(text_bounds.getWidth());
+	label.draw(graphics, text_bounds.getX(), (getHeight() - height) / 2);
+	if (!isEnabled()) {
+		graphics.setColour(background.withAlpha(0.52f));
+		graphics.fillRect(text_bounds);
+	}
 }
 
 SectionHeadingComponent::SectionHeadingComponent(SectionHeading heading)

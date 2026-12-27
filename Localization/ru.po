@@ -1403,6 +1403,54 @@ msgctxt "choice.search"
 msgid "Search this list"
 msgstr "Поиск по списку"
 
+msgctxt "details.listing"
+msgid "Listing"
+msgstr "Объявление"
+
+msgctxt "details.finance"
+msgid "Finances"
+msgstr "Финансы"
+
+msgctxt "details.photos.broken"
+msgid "Photo unavailable. Open to manage it."
+msgstr "Фото недоступно. Нажмите для управления."
+
+msgctxt "details.photos.loading"
+msgid "Loading photo…"
+msgstr "Загрузка фото…"
+
+msgctxt "details.photos.export"
+msgid "Export photo as JPEG"
+msgstr "Экспорт фото в JPEG"
+
+msgctxt "details.storage.missing"
+msgid "Storage is missing. Edit the item to choose another one."
+msgstr "Хранилище не найдено. Выберите другое при редактировании предмета."
+
+msgctxt "details.parent.cycle"
+msgid "This storage is inside itself. Edit it to choose another parent."
+msgstr "Хранилище вложено само в себя. Выберите другое родительское хранилище."
+
+msgctxt "details.parent.missing"
+msgid "Parent storage is missing. Edit this storage to choose another one."
+msgstr "Родительское хранилище не найдено. Выберите другое при редактировании."
+
+msgctxt "details.nested"
+msgid "Include nested"
+msgstr "С вложенными"
+
+msgctxt "details.collapse"
+msgid "Collapse"
+msgstr "Свернуть"
+
+msgctxt "details.items.empty"
+msgid "No items here yet."
+msgstr "Здесь пока нет предметов."
+
+msgctxt "details.items.hidden"
+msgid "All items here are archived. Include archived to see them."
+msgstr "Все предметы в архиве. Включите показ архивных предметов."
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr "Операция уже выполняется."

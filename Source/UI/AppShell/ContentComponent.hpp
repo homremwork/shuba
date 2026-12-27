@@ -30,6 +30,8 @@ public:
 								juce::Colour colour = panel_colour(),
 								bool bold			= false);
 	void add_heading(SectionHeading heading);
+	void add_detail_heading(DetailHeading heading);
+	void add_properties(std::vector<Property> properties);
 	void add_empty_state(Icon icon, juce::String title, juce::String hint);
 	juce::Button& add_button(const juce::String& text, int height,
 							 Icon icon = Icon::None);
@@ -37,8 +39,7 @@ public:
 										 juce::String caption,
 										 juce::String placeholder, int height);
 	PhotoCarouselComponent& add_photo_carousel(
-		std::vector<PhotoCarouselSlide> slides, std::size_t selected_index,
-		localization::Localization& localization,
+		PhotoCarouselSlide slide, localization::Localization& localization,
 		std::function<void(std::size_t)> select_handler,
 		std::function<void()> activate_handler, int height);
 	PhotoViewerImageComponent& add_photo_viewer_image(
@@ -81,6 +82,14 @@ public:
 	[[nodiscard]] int viewport_height_hint() const noexcept;
 
 private:
+	template<typename T>
+	void add_measured_row(std::unique_ptr<T> component,
+						  int minimum_height = 0) {
+		auto* view = component.get();
+		add_row(std::move(component), minimum_height,
+				[view](int width) { return view->preferred_height(width); });
+	}
+
 	struct Row final {
 		std::unique_ptr<juce::Component> component;
 		int height{};

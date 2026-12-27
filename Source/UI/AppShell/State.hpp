@@ -41,9 +41,21 @@ struct ManagedPhotoDeckState final {
 	std::optional<std::size_t> staged_main_index;
 };
 
+struct ResultListState final {
+	static constexpr std::size_t page_size = 24;
+	std::size_t visible{page_size};
+	bool sort_expanded{};
+	friend bool operator==(const ResultListState&,
+						   const ResultListState&) = default;
+};
+
 struct StorageDetailState final {
 	bool include_nested{true};
-	std::size_t visible_items{24U};
+	bool include_archived{};
+	bool expand_children{};
+	ResultListState children;
+	ResultListState items;
+	catalog::SearchOrder item_order{catalog::SearchOrder::BestMatch};
 	friend bool operator==(const StorageDetailState&,
 						   const StorageDetailState&) = default;
 };
@@ -79,12 +91,6 @@ struct RouteState final {
 		const std::optional<core::StableIdentifier>& record_id, FormMode mode,
 		const std::optional<core::StableIdentifier>& imported_photo_id =
 			std::nullopt);
-};
-
-struct ResultListState final {
-	static constexpr std::size_t page_size = 24;
-	std::size_t visible{page_size};
-	bool sort_expanded{};
 };
 
 struct CatalogFilterState final {

@@ -277,6 +277,7 @@ add_library(shuba_juce_platform STATIC
 	Source/UI/View/Primitives/Previews.cpp
 	Source/UI/View/Primitives/ChoiceList.cpp
 	Source/UI/View/Primitives/Forms.cpp
+	Source/UI/View/Primitives/Details.cpp
 	Source/UI/View/Primitives/Field.cpp
 	Source/UI/View/Primitives/PhotoManagement.cpp
 	Source/UI/View/ScreenText.cpp)

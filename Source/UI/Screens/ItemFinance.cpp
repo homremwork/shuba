@@ -45,21 +45,15 @@ void update_profit(TextRowComponent& row, const FormEditors& editors,
 		return;
 	}
 	const auto profit =
-		domain::calculate_profit(preview.acquisition, preview.finance);
-	if (profit) {
-		row.set_content(juce_text(localization.field_value(
-							localization.text(Message::FormsProfit),
-							money_summary(profit))),
-						accent_colour().withAlpha(0.25f), true);
+		profit_summary(preview.acquisition, preview.finance, localization);
+	if (profit.available) {
+		row.set_content(
+			juce_text(localization.field_value(
+				localization.text(Message::FormsProfit), profit.value)),
+			accent_colour().withAlpha(0.25f), true);
 		return;
 	}
-	const auto& currency = preview.acquisition.cost->currency;
-	const bool mixed	 = currency != preview.finance.real_sale_price->currency
-					   || currency != preview.finance.expenses_total->currency;
-	row.set_content(
-		juce_text(localization.text(mixed ? Message::FormsProfitCurrency
-										  : Message::FormsProfitOverflow)),
-		warning_panel_colour(), false);
+	row.set_content(juce_text(profit.value), warning_panel_colour(), false);
 }
 }	 // namespace
 
@@ -147,7 +141,7 @@ void ScreenRenderer::add_listing_and_finance_fields() {
 	money(editors.sale_price, Field::SalePrice, Message::FormsSalePrice);
 	money(editors.expenses, Field::Expenses, Message::FormsExpenses);
 
-	auto& profit = content->add_label({}, 88);
+	auto& profit = content->add_label({}, 52);
 	update_profit(profit, editors, localization);
 	const auto refresh =
 		[this, row = juce::Component::SafePointer<TextRowComponent>{&profit}] {

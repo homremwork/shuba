@@ -373,7 +373,7 @@ TEST_CASE(
 		.type = shuba::domain::PhotoOwnerType::Storage, .id = parent};
 	fixture.coordinator.open_storage_detail(parent);
 	fixture.route.storage_detail.include_nested = false;
-	fixture.route.storage_detail.visible_items	= 72;
+	fixture.route.storage_detail.items.visible	= 72;
 	fixture.coordinator.open_photo_viewer(owner, photo);
 	REQUIRE(fixture.coordinator.handle_system_back(
 		{.action = BackAction::ReturnPhotoViewerToOwner}));
@@ -386,7 +386,7 @@ TEST_CASE(
 	CHECK(fixture.route.selected_photo_owner == owner);
 	CHECK(fixture.route.selected_photo_id == photo);
 	CHECK_FALSE(fixture.route.storage_detail.include_nested);
-	CHECK(fixture.route.storage_detail.visible_items == 72);
+	CHECK(fixture.route.storage_detail.items.visible == 72);
 }
 
 TEST_CASE(

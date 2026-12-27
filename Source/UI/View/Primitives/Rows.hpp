@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "UI/View/Primitives/Details.hpp"
 #include "UI/View/Primitives/Icons.hpp"
 #include "UI/View/Primitives/TouchGuards.hpp"
 
@@ -28,10 +29,12 @@ public:
 					 bool strong_value);
 	void paint(juce::Graphics& graphics) override;
 
+	[[nodiscard]] int preferred_height(int width);
+	std::function<void()> height_changed;
+
 private:
-	juce::String text;
+	WrappedText text;
 	juce::Colour background;
-	bool strong{};
 };
 
 class RowButtonComponent final : public juce::Button {
@@ -40,6 +43,7 @@ public:
 					   juce::Colour background_value,
 					   Icon icon_value = Icon::None, bool link_value = false);
 
+	[[nodiscard]] int preferred_height(int width);
 	void paintButton(juce::Graphics& graphics, bool highlighted,
 					 bool down) override;
 
@@ -51,6 +55,7 @@ private:
 	juce::Colour background;
 	Icon icon;
 	bool link;
+	WrappedText label;
 	TouchScrollActivationGuard touch_activation_guard;
 };
 

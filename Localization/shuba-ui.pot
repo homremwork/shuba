@@ -1266,6 +1266,54 @@ msgctxt "choice.search"
 msgid "Search this list"
 msgstr ""
 
+msgctxt "details.listing"
+msgid "Listing"
+msgstr ""
+
+msgctxt "details.finance"
+msgid "Finances"
+msgstr ""
+
+msgctxt "details.photos.broken"
+msgid "Photo unavailable. Open to manage it."
+msgstr ""
+
+msgctxt "details.photos.loading"
+msgid "Loading photo…"
+msgstr ""
+
+msgctxt "details.photos.export"
+msgid "Export photo as JPEG"
+msgstr ""
+
+msgctxt "details.storage.missing"
+msgid "Storage is missing. Edit the item to choose another one."
+msgstr ""
+
+msgctxt "details.parent.cycle"
+msgid "This storage is inside itself. Edit it to choose another parent."
+msgstr ""
+
+msgctxt "details.parent.missing"
+msgid "Parent storage is missing. Edit this storage to choose another one."
+msgstr ""
+
+msgctxt "details.nested"
+msgid "Include nested"
+msgstr ""
+
+msgctxt "details.collapse"
+msgid "Collapse"
+msgstr ""
+
+msgctxt "details.items.empty"
+msgid "No items here yet."
+msgstr ""
+
+msgctxt "details.items.hidden"
+msgid "All items here are archived. Include archived to see them."
+msgstr ""
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr ""

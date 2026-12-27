@@ -49,51 +49,44 @@ private:
 
 struct PhotoCarouselSlide final {
 	juce::Image image;
-	juce::String title;
-	juce::String caption;
-	juce::String placeholder;
 	PreviewImageVisualState state{PreviewImageVisualState::Loading};
-	juce::String action_label;
-	std::function<void()> action_handler;
-	bool action_enabled{true};
+	std::size_t index{};
+	std::size_t count{};
 };
 
-class PhotoCarouselComponent final : public juce::Component {
+class PhotoCarouselComponent final : public juce::Button {
 public:
-	PhotoCarouselComponent(std::vector<PhotoCarouselSlide> slides_value,
-						   std::size_t selected_index_value,
+	PhotoCarouselComponent(PhotoCarouselSlide slide_value,
 						   localization::Localization& localization_value,
 						   std::function<void(std::size_t)> select_handler,
 						   std::function<void()> activate_handler);
 
-	[[nodiscard]] std::size_t selected_index() const noexcept;
-	[[nodiscard]] std::size_t slide_count() const noexcept;
-
+	[[nodiscard]] std::size_t selected_index() const noexcept {
+		return slide.index;
+	}
+	[[nodiscard]] std::size_t slide_count() const noexcept {
+		return slide.count;
+	}
 	void resized() override;
-	void paint(juce::Graphics& graphics) override;
+	void paintButton(juce::Graphics& graphics, bool highlighted,
+					 bool down) override;
 
 private:
 	void mouseDown(const juce::MouseEvent& event) override;
 	void mouseDrag(const juce::MouseEvent& event) override;
 	void mouseUp(const juce::MouseEvent& event) override;
-
-	[[nodiscard]] const PhotoCarouselSlide* selected_slide() const noexcept;
 	void move_selection(int direction);
-	void select_slide(std::size_t slide_index);
-	void refresh_controls();
 
 	static constexpr int gesture_axis_threshold_pixels = 14;
 	static constexpr int swipe_threshold_pixels		   = 42;
 	static constexpr int tap_tolerance_pixels		   = 8;
 
-	std::vector<PhotoCarouselSlide> slides;
-	std::size_t selected_slide_index{};
+	PhotoCarouselSlide slide;
 	localization::Localization& localization;
 	std::function<void(std::size_t)> on_select;
-	std::function<void()> on_activate;
-	juce::TextButton previous_button;
-	juce::TextButton next_button;
-	juce::TextButton slide_action_button;
+	TouchSafeTextButton previous_button;
+	TouchSafeTextButton next_button;
+	juce::Rectangle<int> page_indicator;
 	bool tracking_pointer{};
 	bool horizontal_gesture{};
 	bool vertical_gesture{};

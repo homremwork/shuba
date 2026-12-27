@@ -35,8 +35,23 @@ TextRowComponent& ContentComponent::add_label(juce::String text,
 	std::unique_ptr<TextRowComponent> label =
 		std::make_unique<TextRowComponent>(std::move(text), colour, bold);
 	TextRowComponent& reference = *label;
-	add_row(std::move(label), height);
+	label->height_changed		= [this] {
+		  if (!rebuilding)
+			  resized();
+	};
+	add_measured_row(std::move(label), height);
 	return reference;
+}
+
+void ContentComponent::add_detail_heading(DetailHeading heading) {
+	add_measured_row(
+		std::make_unique<DetailHeadingComponent>(std::move(heading)));
+}
+
+void ContentComponent::add_properties(std::vector<Property> properties) {
+	if (!properties.empty())
+		add_measured_row(
+			std::make_unique<PropertyGroupComponent>(std::move(properties)));
 }
 
 void ContentComponent::add_heading(SectionHeading heading) {
@@ -60,7 +75,7 @@ juce::Button& ContentComponent::add_button(const juce::String& text, int height,
 			icon == Icon::Warning ? warning_panel_colour() : surface_colour(),
 			icon);
 	RowButtonComponent& reference = *button;
-	add_row(std::move(button), std::max(48, height));
+	add_measured_row(std::move(button), std::max(48, height));
 	return reference;
 }
 
@@ -76,14 +91,13 @@ ImagePanelComponent& ContentComponent::add_image_panel(
 }
 
 PhotoCarouselComponent& ContentComponent::add_photo_carousel(
-	std::vector<PhotoCarouselSlide> slides, std::size_t selected_index,
-	localization::Localization& localization,
+	PhotoCarouselSlide slide, localization::Localization& localization,
 	std::function<void(std::size_t)> select_handler,
 	std::function<void()> activate_handler, int height) {
 	std::unique_ptr<PhotoCarouselComponent> carousel =
-		std::make_unique<PhotoCarouselComponent>(
-			std::move(slides), selected_index, localization,
-			std::move(select_handler), std::move(activate_handler));
+		std::make_unique<PhotoCarouselComponent>(std::move(slide), localization,
+												 std::move(select_handler),
+												 std::move(activate_handler));
 	PhotoCarouselComponent& reference = *carousel;
 	add_row(std::move(carousel), height);
 	return reference;
@@ -165,9 +179,7 @@ void ContentComponent::add_choices(
 		if (!rebuilding)
 			resized();
 	};
-	const auto* view = choices.get();
-	add_row(std::move(choices), 0,
-			[view](int width) { return view->preferred_height(width); });
+	add_measured_row(std::move(choices));
 }
 
 ChipGridComponent& ContentComponent::add_chip_grid(
