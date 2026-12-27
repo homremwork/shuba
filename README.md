@@ -92,6 +92,12 @@ Search for a task such as **delete a photo** and select a step. During a walkthr
 
 The guide highlights controls without activating them. **Example** marks a screen that uses sample data. Tap **×** or use Android Back to return to your work. In a debug build with the demo catalog, start the walkthrough with **?**.
 
+### Finding a storage
+
+In **Storages**, tap **Filters** to choose one or more types, a direct parent, a photo condition or archived records. **Top level** shows locations with no parent. The count at the top previews your results as you choose. Tap **Apply** to update the list or use Back to discard your changes.
+
+**Clear filters** keeps your search text and sorting. If you have no matches, **Reset search and filters** clears both the search and filters. **View all** above the storage cards in Catalog carries your search, photo filter, archive choice and sorting to Storages.
+
 ### Following a task
 
 When adding several photos, **3 / 5** means Shuba is working on the third photo. A percentage shows how far the current step has progressed and can start over when the next step begins. Tap **Cancel** when available and wait for the result. Photos already saved in the catalog stay there. Keep Shuba open while it installs a restored catalog.

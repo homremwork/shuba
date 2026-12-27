@@ -3122,6 +3122,122 @@ msgctxt "guide.work.finish.body"
 msgid "While Shuba installs a catalog, Cancel is unavailable. Leave the app open. When saving finishes, check the records and any warnings."
 msgstr ""
 
+msgctxt "storage.filters.types"
+msgid "Storage types"
+msgstr ""
+
+msgctxt "storage.filters.parent"
+msgid "Direct parent"
+msgstr ""
+
+msgctxt "storage.filters.clear_types"
+msgid "Clear type selection"
+msgstr ""
+
+msgctxt "storage.filters.clear_parent"
+msgid "Show all levels"
+msgstr ""
+
+msgctxt "guide.topic.storage_find"
+msgid "Find and filter storages"
+msgstr ""
+
+msgctxt "guide.place_bridge.title"
+msgid "See every matching storage"
+msgstr ""
+
+msgctxt "guide.place_bridge.body"
+msgid "In Catalog, tap View all above the storage cards. The search, photo filter, archive choice and sort order follow you."
+msgstr ""
+
+msgctxt "guide.place_search.title"
+msgid "Search your places"
+msgstr ""
+
+msgctxt "guide.place_search.body"
+msgid "Type a name, type, tag or location. A parent’s name can also find the storages inside it."
+msgstr ""
+
+msgctxt "guide.place_filters.title"
+msgid "Narrow the list"
+msgstr ""
+
+msgctxt "guide.place_filters.body"
+msgid "Open Filters. Your search stays in effect, and the number at the top previews how many storages match."
+msgstr ""
+
+msgctxt "guide.place_types.title"
+msgid "Pick one or more types"
+msgstr ""
+
+msgctxt "guide.place_types.body"
+msgid "Choose the kinds of places to include. For example, select both boxes and shelves. Tap a selected type again to remove it."
+msgstr ""
+
+msgctxt "guide.place_parent.title"
+msgid "Look one level inside"
+msgstr ""
+
+msgctxt "guide.place_parent.body"
+msgid "Pick a parent to see only its immediate children. Top level shows places with no parent. Any searches every level."
+msgstr ""
+
+msgctxt "guide.place_photos.title"
+msgid "Check storage photos"
+msgstr ""
+
+msgctxt "guide.place_photos.body"
+msgid "These choices check the photos of each storage. To find items without photos, use the photo filter in Catalog."
+msgstr ""
+
+msgctxt "guide.place_archive.title"
+msgid "Include archived places"
+msgstr ""
+
+msgctxt "guide.place_archive.body"
+msgid "Turn this on to see archived storages alongside active ones. Opening an archived storage leaves it archived."
+msgstr ""
+
+msgctxt "guide.place_clear.title"
+msgid "Clear the draft filters"
+msgstr ""
+
+msgctxt "guide.place_clear.body"
+msgid "Clear filters resets these choices. It keeps the search and sorting. Use Back to keep the filters you had before."
+msgstr ""
+
+msgctxt "guide.place_apply.title"
+msgid "Show the matches"
+msgstr ""
+
+msgctxt "guide.place_apply.body"
+msgid "Apply updates your storage list. Tap the × by a type, parent or photo filter to clear just that choice."
+msgstr ""
+
+msgctxt "guide.place_order.title"
+msgid "Sort the storages"
+msgstr ""
+
+msgctxt "guide.place_order.body"
+msgid "Sort by name or by the time you last updated a storage. Open a storage and go back to return to the same part of the list."
+msgstr ""
+
+msgctxt "guide.place_reset.title"
+msgid "When nothing matches"
+msgstr ""
+
+msgctxt "guide.place_reset.body"
+msgid "Reset search and filters clears both the query and the filters. Your storages and sort order stay the same."
+msgstr ""
+
+msgctxt "guide.catalog_reset.title"
+msgid "Find your way back to all records"
+msgstr ""
+
+msgctxt "guide.catalog_reset.body"
+msgid "When a search has no matches, reset the search and filters in one tap. The sort order stays the same."
+msgstr ""
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr ""

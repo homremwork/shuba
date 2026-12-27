@@ -291,6 +291,103 @@ void check_form_help(ShellFixture& fixture, ui::Component& shell,
 }
 
 TEST_CASE(
+	"Storage search keeps its own draft, live count, guidance, and Back "
+	"behavior",
+	"[ui][shell][storage][filters]") {
+	ShellFixture fixture;
+	auto session  = fixture.load();
+	const auto id = [](std::string value) {
+		return core::StableIdentifier::try_create_file_safe(std::move(value))
+			.value();
+	};
+	session.repository = catalog::build_catalog_repository(
+		{.storages = {{.record = {.id			= id("home"),
+								  .display_name = "Home",
+								  .storage_type = "Room"}},
+					  {.record = {.id				 = id("red"),
+								  .display_name		 = "Red crate",
+								  .storage_type		 = "Box",
+								  .parent_storage_id = id("home")}},
+					  {.record = {.id				 = id("blue"),
+								  .display_name		 = "Blue crate",
+								  .storage_type		 = "Box",
+								  .parent_storage_id = id("red")}},
+					  {.record = {.id				 = id("door"),
+								  .display_name		 = "Hall closet",
+								  .storage_type		 = "Closet",
+								  .parent_storage_id = id("home")}}}});
+	session.search_index = catalog::build_search_index(session.repository);
+	ui::Component shell(std::move(session), fixture.services);
+	shell.setSize(360, 680);
+	const auto original		= fixture.snapshot();
+	const auto press_choice = [&](Target target, const juce::String& text) {
+		auto* group = ui::find_guide_target(shell, target);
+		REQUIRE(group);
+		for (auto* child : group->getChildren()) {
+			auto* button = dynamic_cast<juce::Button*>(child);
+			if (!button || button->getButtonText() != text)
+				continue;
+			const auto handler = button->onClick;
+			REQUIRE(handler);
+			handler();
+			return;
+		}
+		FAIL("Missing storage filter option");
+	};
+	const auto count = [&](std::uint64_t total) {
+		CAPTURE(total);
+		CHECK(has_title(shell, ui::juce_text(fixture.loc.result_count(total))));
+	};
+	const auto search = [&]() -> juce::TextEditor& {
+		auto* editor = dynamic_cast<juce::TextEditor*>(
+			ui::find_guide_target(shell, Target::Search));
+		REQUIRE(editor);
+		return *editor;
+	};
+	fixture.press(shell, Message::NavigationStorages);
+	check_form_help(fixture, shell, ui::GuidePage::Storages);
+	search().setText("crate", false);
+	fixture.press(shell, Message::Filters);
+	CHECK_FALSE(ui::find_guide_target(shell, Target::Search));
+	count(2);
+	check_form_help(fixture, shell, ui::GuidePage::StorageFilters);
+	press_choice(Target::StorageParents, "Home");
+	count(1);
+	press_choice(Target::StorageTypes, "Room");
+	count(0);
+	fixture.press(shell, Message::GuideOpen);
+	REQUIRE(active_guide(shell));
+	REQUIRE(shell.handle_system_back());
+	count(0);
+	REQUIRE(shell.handle_system_back());
+	CHECK(search().getText() == "crate");
+	CHECK_FALSE(ui::find_guide_target(shell, Target::ResetSearch));
+	fixture.press(shell, Message::Filters);
+	count(2);
+	press_choice(Target::StorageParents, "Home");
+	press_choice(Target::StorageTypes, "Room");
+	count(0);
+	fixture.press(shell, Message::ApplyFilters);
+	CHECK(ui::find_guide_target(shell, Target::ResetSearch));
+	fixture.press(shell, Message::Filters);
+	fixture.press(shell, Message::ClearFilters);
+	count(2);
+	fixture.press(shell, Message::Close);
+	CHECK(ui::find_guide_target(shell, Target::ResetSearch));
+	fixture.press(shell, Message::NavigationCatalog);
+	CHECK(search().isEmpty());
+	CHECK_FALSE(ui::find_guide_target(shell, Target::ResetSearch));
+	fixture.press(shell, Message::NavigationStorages);
+	CHECK(search().getText() == "crate");
+	fixture.press(shell, Message::CatalogResetSearch);
+	CHECK(search().isEmpty());
+	CHECK_FALSE(ui::find_guide_target(shell, Target::ResetSearch));
+	fixture.press(shell, Message::Filters);
+	count(4);
+	CHECK(fixture.snapshot() == original);
+}
+
+TEST_CASE(
 	"Help follows required fields, prices and warnings until a new item saves",
 	"[ui][shell][guide][validation]") {
 	using Page = ui::GuidePage;

@@ -42,47 +42,124 @@ std::vector<ItemDetailAction> item_detail_actions(
 	return actions;
 }
 
+void ScreenRenderer::build_storage_filter_panel() {
+	using localization::MessageId;
+	auto& draft = catalog_filter_state.storage_draft;
+	add_classification_filters(true);
+	std::vector<ChipGridComponent::Action> parents;
+	const auto add_parent =
+		[this, &draft, &parents](
+			juce::String label,
+			std::optional<core::StableIdentifier> parent = {},
+			bool top_level								 = false) {
+		parents.push_back({.label	 = std::move(label),
+						   .selected = draft.root_only == top_level
+									   && draft.parent_storage_id == parent,
+						   .handler = [this, &draft, parent, top_level] {
+			draft.root_only			= top_level;
+			draft.parent_storage_id = parent;
+			refresh_all();
+		}});
+	};
+	add_parent(juce_text(localization.text(MessageId::CatalogStorageAny)));
+	add_parent(juce_text(localization.text(MessageId::CatalogRootOnly)), {},
+			   true);
+	for (const auto& storage : session.search_index.storages) {
+		const auto& projection = storage.projection;
+		if (projection.direct_child_count == 0
+			&& draft.parent_storage_id != projection.id)
+			continue;
+		add_parent(
+			storage_path(session.repository, projection.id, localization),
+			projection.id);
+	}
+	content->add_choices(
+		catalog_filter_state.storage_choices, localization,
+		juce_text(localization.text(MessageId::StorageFilterParent)),
+		std::move(parents), 1);
+	content->mark_last_row(GuideTarget::StorageParents);
+	add_photo_filter(draft.photo_presence);
+	add_archive_filter(draft.include_archived);
+}
+
 void ScreenRenderer::build_storages_content() {
 	using localization::MessageId;
+	if (catalog_filter_state.panel_visible) {
+		build_storage_filter_panel();
+		return;
+	}
 	if (session.repository.storages.empty()) {
 		add_empty_results(true, true);
 		return;
 	}
 
 	auto& filters = catalog_filter_state.storage_filters;
-	auto& list	  = catalog_filter_state.storage_list;
+	const auto changed = [this] {
+		catalog_filter_state.storage_list = {};
+		refresh_all();
+	};
 	content->add_chip_grid(
 		{},
 		{{.label	= juce_text(localization.text(MessageId::CatalogRootOnly)),
 		  .selected = filters.root_only,
 		  .handler =
-			  [this, &filters, &list] {
+			  [&filters, changed] {
 		filters.root_only = !filters.root_only;
-		list			  = {};
-		refresh_content();
+		filters.parent_storage_id.reset();
+		changed();
 	}},
 		 {.label =
 			  juce_text(localization.text(MessageId::CatalogIncludeArchived)),
 		  .selected = filters.include_archived,
 		  .handler =
-			  [this, &filters, &list] {
+			  [&filters, changed] {
 		filters.include_archived = !filters.include_archived;
-		list					 = {};
-		refresh_content();
+		changed();
 	}}},
 		2, ChipGridComponent::preferred_height(2, 2, false));
 	content->mark_last_row(GuideTarget::StorageFilters);
+	if (!filters.storage_types.empty()) {
+		juce::StringArray labels;
+		for (const auto& type : std::span(filters.storage_types)
+									.first(std::min<std::size_t>(
+										filters.storage_types.size(), 2))) {
+			labels.add(juce_text(type));
+		}
+		auto label = labels.joinIntoString(", ");
+		if (filters.storage_types.size() > 2)
+			label += " +"
+					 + juce::String(static_cast<juce::int64>(
+						 filters.storage_types.size() - 2));
+		auto& types = content->add_button(
+			label, 48, Icon::Close,
+			juce_text(localization.text(MessageId::StorageFilterClearTypes)));
+		types.onClick = [&filters, changed] {
+			filters.storage_types.clear();
+			changed();
+		};
+	}
+	if (filters.parent_storage_id) {
+		auto& parent = content->add_button(
+			storage_path(session.repository, *filters.parent_storage_id,
+						 localization),
+			48, Icon::Close,
+			juce_text(localization.text(MessageId::StorageFilterClearParent)));
+		parent.onClick = [&filters, changed] {
+			filters.parent_storage_id.reset();
+			changed();
+		};
+	}
 	if (filters.photo_presence != catalog::SearchPhotoPresenceFilter::Any) {
 		auto& clear = content->add_button(
 			juce_text(localization.photo_filter_label(filters.photo_presence)),
 			48, Icon::Close);
-		clear.onClick = [this, &filters, &list] {
+		clear.onClick = [&filters, changed] {
 			filters.photo_presence = catalog::SearchPhotoPresenceFilter::Any;
-			list				   = {};
-			refresh_content();
+			changed();
 		};
 	}
 
+	auto& list		   = catalog_filter_state.storage_list;
 	const auto results = catalog::search_storages(session.search_index,
 												  storage_query(), filters);
 	const auto count   = results.storage_results.size();

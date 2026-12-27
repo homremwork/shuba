@@ -139,12 +139,15 @@ TEST_CASE(
 	"B30 Back policy preserves confirmation precedence and safe destination "
 	"actions",
 	"[b30][back-navigation]") {
-	SECTION("catalog filter discards its draft before root fallback") {
-		shuba::ui::BackNavigationState state =
-			make_state(shuba::ui::RootDestination::Catalog);
-		state.catalog_filter_panel_visible = true;
-		require_action(shuba::ui::decide_back_navigation(state),
-					   shuba::ui::BackAction::CloseCatalogFilterPanel);
+	SECTION("each filter panel discards its draft before root fallback") {
+		using namespace shuba::ui;
+		for (auto destination :
+			 {RootDestination::Catalog, RootDestination::Storages}) {
+			auto state						   = make_state(destination);
+			state.catalog_filter_panel_visible = true;
+			require_action(decide_back_navigation(state),
+						   BackAction::CloseCatalogFilterPanel);
+		}
 	}
 
 	SECTION("a photo confirmation takes precedence over leaving a dirty form") {
@@ -368,6 +371,9 @@ TEST_CASE(
 	CHECK(history.transition(route, false, 74) == 362);
 	route.destination = RootDestination::Storages;
 	CHECK(history.transition(route, false, 674) == 0);
+	CHECK(history.transition(route, true, 271) == 0);
+	CHECK_FALSE(history.transition(route, true, 300));
+	CHECK(history.transition(route, false, 300) == 271);
 	route.destination		  = RootDestination::StorageDetail;
 	route.selected_storage_id = make_identifier("parent");
 	CHECK(history.transition(route, false, 271) == 0);

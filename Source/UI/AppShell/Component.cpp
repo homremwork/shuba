@@ -132,12 +132,11 @@ Component::Component(CatalogSessionState session_state,
 		chrome->clear_catalog_query_without_notification();
 		refresh_content();
 	},
-			.catalog_filter		   = [this] { toggle_catalog_filters(); },
+			.catalog_filter		   = [this] { open_filters(); },
 			.catalog_apply_filters = [this] { apply_catalog_filters(); },
 			.catalog_clear_filters =
 				[this] {
-		catalog_filter_state.draft = {};
-		catalog_filter_state.reset_choice_searches();
+		catalog_filter_state.clear_draft(route.destination);
 		refresh_all();
 	},
 			.catalog_close_filters = [this] { close_catalog_filters(); },
@@ -647,8 +646,11 @@ void Component::handle_application_resumed() {
 }
 
 void Component::select_root(RootDestination destination_value) {
-	if (!shell_operation.active() && route_coordinator != nullptr)
-		route_coordinator->select_root(destination_value);
+	if (shell_operation.active() || route_coordinator == nullptr)
+		return;
+	if (catalog_filter_state.panel_visible)
+		catalog_filter_state.close_panel();
+	route_coordinator->select_root(destination_value);
 }
 
 void Component::open_item_detail(core::StableIdentifier item_id) {
@@ -756,31 +758,27 @@ void Component::show_catalog_storages() {
 	select_root(RootDestination::Storages);
 }
 
-void Component::toggle_catalog_filters() {
-	const bool opening_filters = !catalog_filter_state.panel_visible;
-	if (opening_filters) {
-		catalog_filter_state.reset_choice_searches();
-		schedule_catalog_search_focus_release();
-		catalog_filter_state.draft = catalog_filter_state.applied;
-	}
-	catalog_filter_state.panel_visible = !catalog_filter_state.panel_visible;
+void Component::open_filters() {
+	if (!supports_filters(route.destination)
+		|| catalog_filter_state.panel_visible)
+		return;
+	schedule_catalog_search_focus_release();
+	catalog_filter_state.open_panel(route.destination);
 	refresh_all();
-	if (!catalog_filter_state.panel_visible)
-		schedule_catalog_search_focus_release();
 }
 
 void Component::apply_catalog_filters() {
-	scroll_history.forget(RootDestination::Catalog);
-	catalog_filter_state.catalog_list  = {};
-	catalog_filter_state.applied	   = catalog_filter_state.draft;
-	catalog_filter_state.panel_visible = false;
+	if (!supports_filters(route.destination)
+		|| !catalog_filter_state.panel_visible)
+		return;
+	scroll_history.forget(route.destination);
+	catalog_filter_state.apply_draft(route.destination);
 	refresh_all();
 	schedule_catalog_search_focus_release();
 }
 
 void Component::close_catalog_filters() {
-	catalog_filter_state.draft		   = catalog_filter_state.applied;
-	catalog_filter_state.panel_visible = false;
+	catalog_filter_state.close_panel();
 	refresh_all();
 	schedule_catalog_search_focus_release();
 }
@@ -788,12 +786,9 @@ void Component::close_catalog_filters() {
 void Component::release_catalog_search_focus() {
 	// A delayed focus release can arrive after opening a guide or switching
 	// screens. Do not steal focus from the new layer or an editor.
-	if (route.destination != RootDestination::Catalog
-		|| (guide && guide->isVisible()))
+	if (!supports_filters(route.destination) || (guide && guide->isVisible()))
 		return;
-	if (chrome)
-		chrome->release_catalog_search_focus();
-	if (isShowing())
+	if (chrome && chrome->release_search_focus() && isShowing())
 		grabKeyboardFocus();
 }
 
@@ -807,6 +802,13 @@ void Component::schedule_catalog_search_focus_release() {
 }
 
 juce::String Component::catalog_draft_result_count_text() const {
+	if (route.destination == RootDestination::Storages) {
+		const auto count = catalog::count_storage_matches(
+			session.search_index,
+			chrome != nullptr ? chrome->storage_query() : std::string{},
+			catalog_filter_state.storage_draft);
+		return juce_text(localization.result_count(count));
+	}
 	catalog::CatalogSearchOptions options{
 		.include_storage_results_for_empty_query = true};
 	const auto count = catalog::count_catalog_matches(
@@ -1049,7 +1051,9 @@ void Component::refresh_controls() {
 			.session_fatal				= session.fatal(),
 			.shell_operation_active		= shell_operation.active(),
 			.catalog_filters_active =
-				has_catalog_filters(catalog_filter_state.applied),
+				route.destination == RootDestination::Storages
+					? has_storage_filters(catalog_filter_state.storage_filters)
+					: has_catalog_filters(catalog_filter_state.applied),
 			.catalog_filter_panel_visible = catalog_filter_state.panel_visible,
 			.reviewing_discard			  = route.reviewing_discard,
 			.save_warning				  = feedback.edit_warning,

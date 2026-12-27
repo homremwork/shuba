@@ -424,23 +424,6 @@ juce::Image juce_image_from_pixels(const platform::ImagePixels& pixels) {
 	return image;
 }
 
-bool contains_string(std::span<const std::string> values,
-					 std::string_view value) {
-	return std::ranges::any_of(values, [value](const std::string& candidate) {
-		return candidate == value;
-	});
-}
-
-void toggle_string(std::vector<std::string>& values, std::string value) {
-	std::vector<std::string>::iterator found = std::ranges::find(values, value);
-	if (found == values.end()) {
-		values.push_back(std::move(value));
-		std::ranges::sort(values);
-		return;
-	}
-	values.erase(found);
-}
-
 bool contains_status(std::span<const domain::ItemStatus> values,
 					 domain::ItemStatus status) {
 	return std::ranges::find(values, status) != values.end();
@@ -652,12 +635,10 @@ juce::String storage_result_text(
 												: std::string_view{warnings}}));
 }
 
-std::vector<std::string> distinct_categories(
-	const catalog::SearchIndex& index) {
-	std::set<std::string> category_set;
-	for (const catalog::ItemSearchDocument& item : index.items)
-		if (!item.category.empty())
-			category_set.insert(item.category);
-	return {category_set.begin(), category_set.end()};
+bool has_storage_filters(
+	const catalog::StorageSearchFilters& filters) noexcept {
+	return !filters.storage_types.empty() || filters.parent_storage_id
+		   || filters.root_only || filters.include_archived
+		   || filters.photo_presence != catalog::SearchPhotoPresenceFilter::Any;
 }
 }	 // namespace shuba::ui

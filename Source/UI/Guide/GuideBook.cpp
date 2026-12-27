@@ -89,6 +89,8 @@ constexpr std::array find_steps{
 			  Message::GuideTitleFilterPhotos, Message::GuideTextFilterPhotos},
 	GuideStep{Page::Filters, Target::Apply, Message::GuideTitleApply,
 			  Message::GuideTextApply},
+	GuideStep{Page::Catalog, Target::ResetSearch,
+			  Message::GuideTitleCatalogReset, Message::GuideTextCatalogReset},
 };
 
 constexpr std::array organize_steps{
@@ -311,6 +313,31 @@ constexpr std::array work_steps{
 			  Message::GuideTextWorkFinish},
 };
 
+constexpr std::array storage_find_steps{
+	GuideStep{Page::Catalog, Target::ViewAll, Message::GuideTitlePlaceBridge,
+			  Message::GuideTextPlaceBridge},
+	GuideStep{Page::Storages, Target::Search, Message::GuideTitlePlaceSearch,
+			  Message::GuideTextPlaceSearch},
+	GuideStep{Page::Storages, Target::Filters, Message::GuideTitlePlaceFilters,
+			  Message::GuideTextPlaceFilters},
+	GuideStep{Page::StorageFilters, Target::StorageTypes,
+			  Message::GuideTitlePlaceTypes, Message::GuideTextPlaceTypes},
+	GuideStep{Page::StorageFilters, Target::StorageParents,
+			  Message::GuideTitlePlaceParent, Message::GuideTextPlaceParent},
+	GuideStep{Page::StorageFilters, Target::PhotoFilter,
+			  Message::GuideTitlePlacePhotos, Message::GuideTextPlacePhotos},
+	GuideStep{Page::StorageFilters, Target::Archived,
+			  Message::GuideTitlePlaceArchive, Message::GuideTextPlaceArchive},
+	GuideStep{Page::StorageFilters, Target::ClearFilters,
+			  Message::GuideTitlePlaceClear, Message::GuideTextPlaceClear},
+	GuideStep{Page::StorageFilters, Target::Apply,
+			  Message::GuideTitlePlaceApply, Message::GuideTextPlaceApply},
+	GuideStep{Page::Storages, Target::Sort, Message::GuideTitlePlaceOrder,
+			  Message::GuideTextPlaceOrder},
+	GuideStep{Page::Storages, Target::ResetSearch,
+			  Message::GuideTitlePlaceReset, Message::GuideTextPlaceReset},
+};
+
 constexpr std::array chapters{
 	GuideChapter{Topic::Overview, Icon::Catalog, Message::GuideTopicOverview,
 				 overview_steps},
@@ -337,6 +364,8 @@ constexpr std::array chapters{
 	GuideChapter{Topic::Fix, Icon::Warning, Message::GuideTopicFix, fix_steps},
 	GuideChapter{Topic::Work, Icon::Progress, Message::GuideTopicWork,
 				 work_steps},
+	GuideChapter{Topic::StorageFind, Icon::Filters,
+				 Message::GuideTopicStorageFind, storage_find_steps},
 };
 static_assert(chapters.size() == static_cast<std::size_t>(Topic::Count));
 static_assert([] {
@@ -487,8 +516,10 @@ GuidePosition guide_entry(GuidePage page) {
 			case Page::EditStorage:
 				return Topic::NewStorage;
 			case Page::Storage:
-			case Page::Storages:
 				return Topic::Organize;
+			case Page::Storages:
+			case Page::StorageFilters:
+				return Topic::StorageFind;
 			case Page::Item:
 			case Page::EditItem:
 			case Page::ClearTags:
@@ -499,6 +530,7 @@ GuidePosition guide_entry(GuidePage page) {
 			case Page::Listing:
 			case Page::Finance:
 				return Topic::Sell;
+			case Page::PendingStorage:
 			case Page::Pending:
 			case Page::ClearDraft:
 			case Page::PhotoUnavailable:
@@ -541,6 +573,8 @@ GuidePosition guide_entry(GuidePage page) {
 	const auto steps = guide_chapter(topic).steps;
 	if (page == Page::EditStorage)
 		page = Page::StorageForm;
+	if (page == Page::PendingStorage)
+		page = Page::Pending;
 	for (std::size_t index = 0; index < steps.size(); ++index)
 		if (steps[index].page == page)
 			return {topic, index};
@@ -602,7 +636,8 @@ GuidePage guide_page(const CatalogSessionState& session,
 		case RootDestination::Catalog:
 			return filters.panel_visible ? Page::Filters : Page::Catalog;
 		case RootDestination::Storages:
-			return Page::Storages;
+			return filters.panel_visible ? Page::StorageFilters
+										 : Page::Storages;
 		case RootDestination::Add:
 			return Page::Add;
 		case RootDestination::More:
@@ -624,7 +659,7 @@ GuidePage guide_page(const CatalogSessionState& session,
 		case RootDestination::StorageForm:
 			if (!storage_form.pending_photos.empty()
 				&& storage_form.photo_deck.staged_selected)
-				return Page::Pending;
+				return Page::PendingStorage;
 			return storage_form.mode == FormMode::Create ? Page::StorageForm
 														 : Page::EditStorage;
 		case RootDestination::PhotoViewer:
@@ -659,7 +694,7 @@ GuidePage guide_page(const CatalogSessionState& session,
 }
 
 bool same_guide_screen(GuidePage step, GuidePage live) noexcept {
-	if (step == live)
+	if (step == live || (step == Page::Pending && live == Page::PendingStorage))
 		return true;
 	const auto family = [](GuidePage page) {
 		switch (page) {
@@ -669,6 +704,7 @@ bool same_guide_screen(GuidePage step, GuidePage live) noexcept {
 			case Page::Listing:
 				return Page::ItemForm;
 			case Page::EditStorage:
+			case Page::PendingStorage:
 				return Page::StorageForm;
 			case Page::Warning:
 				return Page::Catalog;

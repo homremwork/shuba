@@ -11,13 +11,13 @@ std::optional<int> ScreenScrollHistory::transition(const RouteState& route,
 												   bool filtering,
 												   int previous_y) {
 	const Key next{
-		.destination = route.destination,
-		.record		 = route.destination == RootDestination::ItemDetail
-						   ? route.selected_item_id
-					   : route.destination == RootDestination::StorageDetail
-						   ? route.selected_storage_id
-						   : std::nullopt,
-		.filtering = route.destination == RootDestination::Catalog && filtering,
+		.destination	   = route.destination,
+		.record			   = route.destination == RootDestination::ItemDetail
+								 ? route.selected_item_id
+							 : route.destination == RootDestination::StorageDetail
+								 ? route.selected_storage_id
+								 : std::nullopt,
+		.filtering		   = supports_filters(route.destination) && filtering,
 		.reviewing_discard = route.reviewing_discard};
 	if (current == next)
 		return std::nullopt;
@@ -34,8 +34,7 @@ std::optional<int> ScreenScrollHistory::transition(const RouteState& route,
 	}
 	const auto remember = [](const Key& key) {
 		return !key.filtering
-			   && (key.destination == RootDestination::Catalog
-				   || key.destination == RootDestination::Storages
+			   && (supports_filters(key.destination)
 				   || key.destination == RootDestination::StorageDetail
 				   || key.destination == RootDestination::ItemDetail);
 	};
@@ -88,7 +87,7 @@ BackDecision decide_back_navigation(
 	if (state.session_fatal)
 		return {};
 
-	if (state.destination == RootDestination::Catalog
+	if (supports_filters(state.destination)
 		&& state.catalog_filter_panel_visible) {
 		return BackDecision{
 			.action = BackAction::CloseCatalogFilterPanel};

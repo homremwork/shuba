@@ -148,7 +148,9 @@ TEST_CASE(
 				CAPTURE(static_cast<int>(destination));
 				for (const bool alternate : {false, true}) {
 					const bool filters =
-						destination == Destination::Catalog && alternate;
+						(destination == Destination::Catalog
+						 || destination == Destination::Storages)
+						&& alternate;
 					const bool fatal =
 						destination == Destination::BackupRecovery && alternate;
 					chrome.update_model(
@@ -164,8 +166,9 @@ TEST_CASE(
 					REQUIRE(safe.contains(content));
 					REQUIRE(content.getHeight() >= safe.getHeight() / 2);
 					const bool search =
-						(destination == Destination::Catalog && !filters)
-						|| destination == Destination::Storages;
+						(destination == Destination::Catalog
+						 || destination == Destination::Storages)
+						&& !filters;
 					CHECK(content.getY() >= safe.getY() + (search ? 88 : 44));
 					if (destination == Destination::PhotoViewer || fatal)
 						CHECK(content.getBottom() == safe.getBottom());
@@ -224,10 +227,17 @@ TEST_CASE(
 	REQUIRE(click(Message::Close));
 	CHECK(close_count == 1);
 	CHECK(back_count == 0);
+	chrome.update_model({.destination				   = Destination::Storages,
+						 .catalog_filter_panel_visible = true});
+	(void)chrome.layout_shell(bounds);
+	CHECK_FALSE(click(Message::NavigationCatalog));
+	REQUIRE(click(Message::Close));
+	CHECK(close_count == 2);
+	CHECK(back_count == 0);
 	chrome.update_model({.destination = Destination::ItemDetail});
 	(void)chrome.layout_shell(bounds);
 	REQUIRE(click(Message::Back));
-	CHECK(close_count == 1);
+	CHECK(close_count == 2);
 	CHECK(back_count == 1);
 	chrome.update_model(
 		{.destination = Destination::BackupRecovery, .session_fatal = true});

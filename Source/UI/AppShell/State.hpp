@@ -31,6 +31,12 @@ enum class RootDestination : std::uint8_t {
 	BackupRecovery,
 };
 
+[[nodiscard]] constexpr bool supports_filters(
+	RootDestination destination) noexcept {
+	return destination == RootDestination::Catalog
+		   || destination == RootDestination::Storages;
+}
+
 enum class FormMode : std::uint8_t {
 	Create,
 	Edit,
@@ -108,6 +114,7 @@ struct CatalogFilterState final {
 	bool panel_visible{};
 	catalog::SearchOrder order{catalog::SearchOrder::BestMatch};
 	catalog::StorageSearchFilters storage_filters;
+	catalog::StorageSearchFilters storage_draft;
 	ResultListState catalog_list;
 	ResultListState storage_list;
 	ChoiceState category_choices;
@@ -116,6 +123,42 @@ struct CatalogFilterState final {
 	void reset_choice_searches() {
 		category_choices = {};
 		storage_choices	 = {};
+	}
+
+	void open_panel(RootDestination destination) {
+		if (!supports_filters(destination))
+			return;
+		reset_choice_searches();
+		if (destination == RootDestination::Storages)
+			storage_draft = storage_filters;
+		else
+			draft = applied;
+		panel_visible = true;
+	}
+
+	void clear_draft(RootDestination destination) {
+		reset_choice_searches();
+		if (destination == RootDestination::Storages)
+			storage_draft = {.order = storage_filters.order};
+		else
+			draft = {};
+	}
+
+	void apply_draft(RootDestination destination) {
+		if (destination == RootDestination::Storages) {
+			storage_filters = storage_draft;
+			storage_list	= {};
+		} else {
+			applied		 = draft;
+			catalog_list = {};
+		}
+		panel_visible = false;
+	}
+
+	void close_panel() {
+		draft		  = applied;
+		storage_draft = storage_filters;
+		panel_visible = false;
 	}
 };
 

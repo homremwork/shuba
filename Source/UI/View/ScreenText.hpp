@@ -129,15 +129,14 @@ void apply_tag_key_candidate(std::vector<domain::TagRow>& tags,
 	int direction);
 [[nodiscard]] juce::Image juce_image_from_pixels(
 	const platform::ImagePixels& pixels);
-[[nodiscard]] bool contains_string(std::span<const std::string> values,
-								   std::string_view value);
-void toggle_string(std::vector<std::string>& values, std::string value);
 [[nodiscard]] bool contains_status(std::span<const domain::ItemStatus> values,
 								   domain::ItemStatus status);
 void toggle_status(std::vector<domain::ItemStatus>& values,
 				   domain::ItemStatus status);
 [[nodiscard]] bool has_catalog_filters(
 	const catalog::CatalogSearchFilters& filters) noexcept;
+[[nodiscard]] bool has_storage_filters(
+	const catalog::StorageSearchFilters& filters) noexcept;
 [[nodiscard]] std::string active_filter_summary(
 	const catalog::CatalogSearchFilters& filters,
 	const catalog::CatalogRepositoryState& repository,
@@ -163,6 +162,4 @@ void toggle_status(std::vector<domain::ItemStatus>& values,
 [[nodiscard]] juce::String storage_result_text(
 	const catalog::SearchResult& result, const CatalogSessionState& session,
 	const localization::Localization& localization);
-[[nodiscard]] std::vector<std::string> distinct_categories(
-	const catalog::SearchIndex& index);
 }	 // namespace shuba::ui

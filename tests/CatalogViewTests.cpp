@@ -1,4 +1,5 @@
 #include "ScreenHarness.hpp"
+#include "UI/View/ScreenText.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -273,4 +274,144 @@ TEST_CASE("An archived-only catalog can be reopened without typing a query",
 	CHECK(screen.children<ui::PreviewCardButtonComponent>().size() == 1);
 	CHECK(screen.children<ui::CompactStorageCardButtonComponent>().size() == 1);
 	CHECK(screen.filters.applied == screen.filters.draft);
+}
+
+TEST_CASE(
+	"Storage filters combine types, direct parent, archive and photos "
+	"independently",
+	"[ui][storage][filters]") {
+	using D		= ui::RootDestination;
+	using Photo = catalog::SearchPhotoPresenceFilter;
+	for (auto language :
+		 {localization::Language::English, localization::Language::Russian}) {
+		ScreenHarness screen(language);
+		auto input						   = many_records(5);
+		auto& stores					   = input.storages;
+		stores[0].record.storage_type	   = "Room";
+		stores[0].record.display_name	   = "Bedroom";
+		stores[1].record.storage_type	   = "Drawer";
+		stores[1].record.display_name	   = "Desk";
+		stores[1].record.parent_storage_id = stores[0].record.id;
+		stores[2].record.storage_type	   = "BOX";
+		stores[2].record.parent_storage_id = stores[0].record.id;
+		stores[3].record.storage_type	   = "box";
+		stores[3].record.parent_storage_id = stores[1].record.id;
+		stores[4].record.storage_type	   = "box";
+		stores[4].record.parent_storage_id = stores[0].record.id;
+		stores[4].record.lifecycle_status =
+			domain::StorageLifecycleStatus::Archived;
+		const auto room = stores[0].record.id;
+		const auto desk = stores[1].record.id;
+		screen.load(std::move(input));
+		screen.route.destination	= D::Storages;
+		auto& state					= screen.filters;
+		state.applied.categories	= {"clothing"};
+		state.storage_filters.order = catalog::SearchOrder::Name;
+		state.storage_list.visible	= 48;
+		auto& draft					= state.storage_draft;
+		state.open_panel(D::Storages);
+		const auto draw = [&] {
+			screen.draw(&ui::ScreenRenderer::build_storages_content);
+		};
+		const auto press = [&](juce::String label) {
+			CAPTURE(label.toStdString());
+			for (auto* button : screen.children<juce::Button>()) {
+				if (button->getButtonText() == label) {
+					const auto on_click = button->onClick;
+					REQUIRE(on_click);
+					on_click();
+					draw();
+					return;
+				}
+			}
+			FAIL("Missing filter choice");
+		};
+		const auto results = [&] {
+			return catalog::count_storage_matches(screen.session.search_index,
+												  screen.query, draft);
+		};
+		draw();
+		CHECK(screen.children<ui::PreviewCardButtonComponent>().empty());
+		CHECK(results() == 4);
+		CHECK_FALSE(ui::has_storage_filters(state.storage_filters));
+		const auto buttons = screen.children<juce::Button>();
+		CHECK(std::ranges::count_if(buttons, [](const auto* b) {
+			return b->getButtonText().equalsIgnoreCase("box");
+		}) == 1);
+		press("BOX");
+		CHECK(results() == 2);
+		press("Drawer");
+		CHECK(results() == 3);
+		press("Bedroom");
+		CHECK_FALSE(draft.root_only);
+		CHECK(draft.parent_storage_id == room);
+		CHECK(results() == 2);
+		press(ui::storage_path(screen.session.repository, desk, screen.loc));
+		CHECK(results() == 1);
+		CHECK(draft.parent_storage_id == desk);
+		press("Bedroom");
+		screen.press(Message::CatalogIncludeArchived);
+		draw();
+		CHECK(results() == 3);
+		press(ui::juce_text(screen.loc.photo_filter_label(Photo::HasPhotos)));
+		CHECK(results() == 0);
+		press(ui::juce_text(screen.loc.photo_filter_label(Photo::NoPhotos)));
+		CHECK(results() == 3);
+		screen.query = "Box";
+		CHECK(results() == 2);
+		CHECK_FALSE(ui::has_storage_filters(state.storage_filters));
+		CHECK(state.storage_list.visible == 48);
+		state.apply_draft(D::Storages);
+		REQUIRE(ui::has_storage_filters(state.storage_filters));
+		CHECK(state.storage_list.visible == ui::ResultListState::page_size);
+		CHECK_FALSE(state.panel_visible);
+		draw();
+		CHECK(screen.children<ui::PreviewCardButtonComponent>().size() == 2);
+		state.open_panel(D::Storages);
+		screen.filters.storage_choices.query = "old";
+		state.clear_draft(D::Storages);
+		CHECK(state.storage_choices.query.empty());
+		CHECK(draft.order == catalog::SearchOrder::Name);
+		CHECK_FALSE(ui::has_storage_filters(draft));
+		state.close_panel();
+		CHECK(state.storage_filters.parent_storage_id == room);
+		CHECK(state.storage_filters.storage_types.size() == 2);
+		CHECK(state.storage_filters.photo_presence == Photo::NoPhotos);
+		CHECK(state.storage_filters.include_archived);
+		screen.query.clear();
+		draw();
+		screen.press(Message::CatalogRootOnly);
+		CHECK_FALSE(state.storage_filters.parent_storage_id);
+		CHECK(state.storage_filters.root_only);
+		state.open_panel(D::Storages);
+		draw();
+		press("Bedroom");
+		CHECK_FALSE(draft.root_only);
+		CHECK(draft.parent_storage_id == room);
+		screen.press(Message::CatalogStorageAny);
+		CHECK_FALSE(draft.root_only);
+		CHECK_FALSE(draft.parent_storage_id);
+		state.clear_draft(D::Storages);
+		state.apply_draft(D::Storages);
+		CHECK_FALSE(ui::has_storage_filters(state.storage_filters));
+		CHECK(state.storage_filters.order == catalog::SearchOrder::Name);
+		CHECK(state.applied.categories == std::vector<std::string>{"clothing"});
+	}
+}
+
+TEST_CASE("Storages with only archived records have an immediate way back",
+		  "[ui][storage][filters]") {
+	ScreenHarness screen;
+	auto input = many_records(2);
+	for (auto& storage : input.storages)
+		storage.record.lifecycle_status =
+			domain::StorageLifecycleStatus::Archived;
+	screen.load(std::move(input));
+	screen.route.destination = ui::RootDestination::Storages;
+	screen.draw(&ui::ScreenRenderer::build_storages_content);
+	CHECK_FALSE(screen.find(Message::CatalogResetSearch));
+	CHECK(screen.children<ui::PreviewCardButtonComponent>().empty());
+	screen.press(Message::CatalogIncludeArchived);
+	screen.draw(&ui::ScreenRenderer::build_storages_content);
+	CHECK(screen.children<ui::PreviewCardButtonComponent>().size() == 2);
 }

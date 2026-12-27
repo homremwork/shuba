@@ -151,6 +151,10 @@ public:
 	void build_more_content();
 
 private:
+	void build_storage_filter_panel();
+	void add_classification_filters(bool storages);
+	void add_photo_filter(catalog::SearchPhotoPresenceFilter& current);
+	void add_archive_filter(bool& include_archived);
 	struct PreviewCardBuildResult final {
 		PreviewCardContent content;
 	};

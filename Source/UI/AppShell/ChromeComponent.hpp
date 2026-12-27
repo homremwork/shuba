@@ -62,7 +62,7 @@ public:
 	void clear_catalog_query_without_notification();
 	void clear_storage_query_without_notification();
 	void use_catalog_query_for_storages();
-	void release_catalog_search_focus();
+	[[nodiscard]] bool release_search_focus();
 
 	void paint(juce::Graphics& graphics) override;
 

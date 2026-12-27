@@ -64,7 +64,7 @@ TEST_CASE(
 	using D = RootDestination;
 	for (const auto [destination, expected] :
 		 std::array{std::pair{D::Catalog, Topic::Overview},
-					std::pair{D::Storages, Topic::Organize},
+					std::pair{D::Storages, Topic::StorageFind},
 					std::pair{D::Add, Topic::NewItem},
 					std::pair{D::More, Topic::Backup},
 					std::pair{D::ItemForm, Topic::NewItem},
@@ -83,6 +83,10 @@ TEST_CASE(
 	screen.route.destination	 = D::Catalog;
 	screen.filters.panel_visible = true;
 	CHECK(guide_entry(context()).topic == Topic::Find);
+	screen.route.destination = D::Storages;
+	CHECK(context() == Page::StorageFilters);
+	CHECK(guide_entry(context()).topic == Topic::StorageFind);
+	CHECK_FALSE(same_guide_screen(Page::Filters, context()));
 	screen.route.destination = D::ItemForm;
 	screen.item.mode		 = FormMode::Edit;
 	CHECK(guide_entry(context()).topic == Topic::Edit);
@@ -93,7 +97,11 @@ TEST_CASE(
 	CHECK(context() == Page::EditStorage);
 	screen.storage.pending_photos.emplace_back();
 	screen.storage.photo_deck.staged_selected = true;
-	CHECK(context() == Page::Pending);
+	CHECK(context() == Page::PendingStorage);
+	CHECK(same_guide_screen(Page::Pending, context()));
+	CHECK(same_guide_screen(Page::StorageForm, context()));
+	CHECK_FALSE(same_guide_screen(Page::ItemForm, context()));
+	CHECK_FALSE(same_guide_screen(Page::Listing, context()));
 	CHECK(guide_entry(context()).topic == Topic::Photos);
 	screen.storage.photo_deck.confirming_clear = true;
 	CHECK(context() == Page::ClearDraft);

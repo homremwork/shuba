@@ -83,6 +83,7 @@ using Message = localization::MessageId;
 			return D::Add;
 		case Page::More:
 			return D::More;
+		case Page::StorageFilters:
 		case Page::Storages:
 			return D::Storages;
 		case Page::Storage:
@@ -108,6 +109,7 @@ using Message = localization::MessageId;
 			return D::ItemForm;
 		case Page::EditStorage:
 		case Page::ArchiveWarning:
+		case Page::PendingStorage:
 		case Page::StorageForm:
 			return D::StorageForm;
 		case Page::Viewer:
@@ -173,15 +175,23 @@ public:
 								 editors,
 								 {},
 								 {}});
+		const bool storages = route.destination == RootDestination::Storages;
+		const auto draft_count =
+			storages ? catalog::count_storage_matches(session.search_index, {},
+													  filters.storage_draft)
+					 : catalog::count_catalog_matches(
+						   session.search_index, {}, filters.draft,
+						   {.include_storage_results_for_empty_query = true});
 		chrome.update_model(
 			{.destination		= route.destination,
 			 .item_form_mode	= item.mode,
 			 .storage_form_mode = storage.mode,
 			 .title				= renderer.screen_title(),
 			 .catalog_draft_result_count =
-				 juce_text(localization.result_count(1)),
-			 .session_fatal				   = session.fatal(),
-			 .shell_operation_active	   = operation.active(),
+				 juce_text(localization.result_count(draft_count)),
+			 .session_fatal			 = session.fatal(),
+			 .shell_operation_active = operation.active(),
+			 .catalog_filters_active = step.target == GuideTarget::ResetSearch,
 			 .catalog_filter_panel_visible = filters.panel_visible,
 			 .reviewing_discard			   = route.reviewing_discard,
 			 .save_warning				   = feedback.edit_warning,
@@ -321,7 +331,18 @@ private:
 		route.reviewing_discard	  = page == Page::Discard;
 		route.selected_item_id	  = jacket;
 		route.selected_storage_id = wardrobe;
-		filters.panel_visible	  = page == Page::Filters;
+		filters.panel_visible =
+			page == Page::Filters || page == Page::StorageFilters;
+		if (page == Page::StorageFilters) {
+			filters.storage_draft.storage_types = {storage.draft.storage_type};
+			filters.storage_draft.parent_storage_id = home;
+		}
+		if (step.target == GuideTarget::ResetSearch) {
+			filters.applied.photo_presence =
+				catalog::SearchPhotoPresenceFilter::BrokenPhotos;
+			filters.storage_filters.photo_presence =
+				catalog::SearchPhotoPresenceFilter::BrokenPhotos;
+		}
 		const bool local_review =
 			page == Page::ReviewLocal || page == Page::ReviewLocalRisk;
 		if (page == Page::History || page == Page::HistoryEmpty

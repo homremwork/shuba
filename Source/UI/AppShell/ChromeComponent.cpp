@@ -139,7 +139,7 @@ ChromeComponent::ChromeComponent(Callbacks callbacks_value,
 		addChildComponent(button);
 	};
 	add(back_button, Message::Back, [this] {
-		if (current_model.destination == Destination::Catalog
+		if (supports_filters(current_model.destination)
 			&& current_model.catalog_filter_panel_visible) {
 			if (callbacks.catalog_close_filters)
 				callbacks.catalog_close_filters();
@@ -168,8 +168,10 @@ ChromeComponent::ChromeComponent(Callbacks callbacks_value,
 	mark_guide_target(more_nav_button, GuideTarget::More);
 	mark_guide_target(storages_nav_button, GuideTarget::Storages);
 	mark_guide_target(catalog_search_editor, GuideTarget::Search);
+	mark_guide_target(storage_search_editor, GuideTarget::Search);
 	mark_guide_target(catalog_filter_button, GuideTarget::Filters);
 	mark_guide_target(catalog_apply_filters_button, GuideTarget::Apply);
+	mark_guide_target(catalog_clear_filters_button, GuideTarget::ClearFilters);
 	mark_guide_target(form_cancel_button, GuideTarget::Cancel);
 	mark_guide_target(form_save_button, GuideTarget::Save);
 	style_primary(catalog_apply_filters_button);
@@ -205,14 +207,15 @@ void ChromeComponent::update_search(juce::TextEditor& editor,
 void ChromeComponent::update_model(const Model& model) {
 	current_model		   = model;
 	const auto destination = model.destination;
-	const bool filtering   = destination == Destination::Catalog
-						   && model.catalog_filter_panel_visible;
+	const bool filtering =
+		supports_filters(destination) && model.catalog_filter_panel_visible;
 	title_label.setText(filtering
 							? juce_text(localization.text(Message::Filters))
 							: model.title,
 						juce::dontSendNotification);
 	catalog_draft_count_label.setText(model.catalog_draft_result_count,
 									  juce::dontSendNotification);
+	catalog_draft_count_label.setTitle(model.catalog_draft_result_count);
 	set_label(back_button, juce_text(localization.text(
 							   filtering ? Message::Close : Message::Back)));
 	set_label(form_save_button,
@@ -252,8 +255,8 @@ juce::Rectangle<int> ChromeComponent::layout_shell(
 	const bool form		   = is_form(destination);
 	const bool catalog	   = destination == Destination::Catalog;
 	const bool storages	   = destination == Destination::Storages;
-	const bool filtering =
-		catalog && current_model.catalog_filter_panel_visible;
+	const bool filtering   = supports_filters(destination)
+						   && current_model.catalog_filter_panel_visible;
 	const bool nav =
 		!form && !filtering && destination != Destination::PhotoViewer
 		&& !current_model.reviewing_backup && !current_model.session_fatal;
@@ -322,24 +325,22 @@ juce::Rectangle<int> ChromeComponent::layout_shell(
 		}
 	}
 
-	const bool search = (catalog && !filtering) || storages;
+	const bool search = supports_filters(destination) && !filtering;
 	catalog_search_editor.setVisible(catalog && search);
-	storage_search_editor.setVisible(storages);
-	catalog_filter_button.setVisible(catalog && search);
+	storage_search_editor.setVisible(storages && search);
+	catalog_filter_button.setVisible(search);
 	if (search) {
 		search_bounds =
 			bounds.removeFromTop(compact ? 48 : 54).reduced(5, compact ? 1 : 4);
-		if (catalog) {
-			const auto text_width =
-				shaped_text_width(catalog_filter_button.getButtonText(),
-								  juce::FontOptions(15.0f, juce::Font::bold));
-			const int wide = 54 + juce::roundToInt(text_width);
-			const int filter_width =
-				search_bounds.getWidth() - wide >= 226 ? wide : 48;
-			catalog_filter_button.setBounds(
-				search_bounds.removeFromRight(filter_width));
-			search_bounds.removeFromRight(8);
-		}
+		const auto text_width =
+			shaped_text_width(catalog_filter_button.getButtonText(),
+							  juce::FontOptions(15.0f, juce::Font::bold));
+		const int wide = 54 + juce::roundToInt(text_width);
+		const int filter_width =
+			search_bounds.getWidth() - wide >= 226 ? wide : 48;
+		catalog_filter_button.setBounds(
+			search_bounds.removeFromRight(filter_width));
+		search_bounds.removeFromRight(8);
 	}
 	layout_search();
 	bounds.removeFromTop(3);
@@ -389,9 +390,14 @@ void ChromeComponent::use_catalog_query_for_storages() {
 	layout_search();
 }
 
-void ChromeComponent::release_catalog_search_focus() {
-	if (catalog_search_editor.hasKeyboardFocus(true))
-		catalog_search_editor.giveAwayKeyboardFocus();
+bool ChromeComponent::release_search_focus() {
+	for (auto* editor : {&catalog_search_editor, &storage_search_editor}) {
+		if (!editor->hasKeyboardFocus(true))
+			continue;
+		editor->giveAwayKeyboardFocus();
+		return true;
+	}
+	return false;
 }
 
 void ChromeComponent::focusOfChildComponentChanged(FocusChangeType) {

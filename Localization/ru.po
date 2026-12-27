@@ -3212,6 +3212,122 @@ msgctxt "guide.work.finish.body"
 msgid "While Shuba installs a catalog, Cancel is unavailable. Leave the app open. When saving finishes, check the records and any warnings."
 msgstr "Во время замены каталога отмена недоступна. Оставьте приложение открытым. Дождитесь завершения, затем проверьте записи и предупреждения."
 
+msgctxt "storage.filters.types"
+msgid "Storage types"
+msgstr "Типы хранилищ"
+
+msgctxt "storage.filters.parent"
+msgid "Direct parent"
+msgstr "Родительское хранилище"
+
+msgctxt "storage.filters.clear_types"
+msgid "Clear type selection"
+msgstr "Сбросить выбор типов"
+
+msgctxt "storage.filters.clear_parent"
+msgid "Show all levels"
+msgstr "Показать все уровни"
+
+msgctxt "guide.topic.storage_find"
+msgid "Find and filter storages"
+msgstr "Поиск хранилищ и фильтры"
+
+msgctxt "guide.place_bridge.title"
+msgid "See every matching storage"
+msgstr "Откройте весь список"
+
+msgctxt "guide.place_bridge.body"
+msgid "In Catalog, tap View all above the storage cards. The search, photo filter, archive choice and sort order follow you."
+msgstr "В каталоге нажмите «Все» над карточками хранилищ. Поиск, фильтр по фото, показ архива и сортировка сохранятся."
+
+msgctxt "guide.place_search.title"
+msgid "Search your places"
+msgstr "Найдите хранилище"
+
+msgctxt "guide.place_search.body"
+msgid "Type a name, type, tag or location. A parent’s name can also find the storages inside it."
+msgstr "Введите название, тип, метку или место. По названию родительского хранилища можно найти и вложенные."
+
+msgctxt "guide.place_filters.title"
+msgid "Narrow the list"
+msgstr "Уточните поиск"
+
+msgctxt "guide.place_filters.body"
+msgid "Open Filters. Your search stays in effect, and the number at the top previews how many storages match."
+msgstr "Откройте «Фильтры». Запрос останется в силе. Счётчик вверху покажет, сколько хранилищ подходит."
+
+msgctxt "guide.place_types.title"
+msgid "Pick one or more types"
+msgstr "Выберите типы хранилищ"
+
+msgctxt "guide.place_types.body"
+msgid "Choose the kinds of places to include. For example, select both boxes and shelves. Tap a selected type again to remove it."
+msgstr "Выберите один или несколько типов, например коробки и полки. Нажмите на выбранный тип ещё раз, чтобы снять отметку."
+
+msgctxt "guide.place_parent.title"
+msgid "Look one level inside"
+msgstr "Загляните на один уровень"
+
+msgctxt "guide.place_parent.body"
+msgid "Pick a parent to see only its immediate children. Top level shows places with no parent. Any searches every level."
+msgstr "Выберите место, чтобы увидеть только прямые вложения. «Верхний уровень» покажет хранилища без родителя. «Любое» вернёт все уровни."
+
+msgctxt "guide.place_photos.title"
+msgid "Check storage photos"
+msgstr "Проверьте фото хранилищ"
+
+msgctxt "guide.place_photos.body"
+msgid "These choices check the photos of each storage. To find items without photos, use the photo filter in Catalog."
+msgstr "Фильтр проверяет фотографии самих хранилищ. Чтобы найти предметы без фотографий, используйте фильтр по фото в каталоге."
+
+msgctxt "guide.place_archive.title"
+msgid "Include archived places"
+msgstr "Включите архив"
+
+msgctxt "guide.place_archive.body"
+msgid "Turn this on to see archived storages alongside active ones. Opening an archived storage leaves it archived."
+msgstr "Покажите архивные хранилища вместе с активными. Если открыть такое хранилище, оно останется в архиве."
+
+msgctxt "guide.place_clear.title"
+msgid "Clear the draft filters"
+msgstr "Очистите выбранные фильтры"
+
+msgctxt "guide.place_clear.body"
+msgid "Clear filters resets these choices. It keeps the search and sorting. Use Back to keep the filters you had before."
+msgstr "Кнопка «Очистить фильтры» сбрасывает выбор, сохраняя запрос и сортировку. Чтобы оставить прежние фильтры, нажмите «Назад»."
+
+msgctxt "guide.place_apply.title"
+msgid "Show the matches"
+msgstr "Покажите результаты"
+
+msgctxt "guide.place_apply.body"
+msgid "Apply updates your storage list. Tap the × by a type, parent or photo filter to clear just that choice."
+msgstr "Нажмите «Применить». В списке хранилищ можно убрать одно условие, нажав × рядом с типом, родителем или фильтром по фото."
+
+msgctxt "guide.place_order.title"
+msgid "Sort the storages"
+msgstr "Отсортируйте хранилища"
+
+msgctxt "guide.place_order.body"
+msgid "Sort by name or by the time you last updated a storage. Open a storage and go back to return to the same part of the list."
+msgstr "Выберите порядок по названию или времени обновления. Откройте хранилище и вернитесь к тому же месту списка."
+
+msgctxt "guide.place_reset.title"
+msgid "When nothing matches"
+msgstr "Если ничего не найдено"
+
+msgctxt "guide.place_reset.body"
+msgid "Reset search and filters clears both the query and the filters. Your storages and sort order stay the same."
+msgstr "Нажмите «Сбросить поиск и фильтры», чтобы убрать и запрос, и условия поиска. Хранилища и порядок сортировки сохранятся."
+
+msgctxt "guide.catalog_reset.title"
+msgid "Find your way back to all records"
+msgstr "Вернитесь ко всем записям"
+
+msgctxt "guide.catalog_reset.body"
+msgid "When a search has no matches, reset the search and filters in one tap. The sort order stays the same."
+msgstr "Если ничего не найдено, сбросьте запрос и фильтры одним нажатием. Выбранная сортировка сохранится."
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr "Операция уже выполняется."

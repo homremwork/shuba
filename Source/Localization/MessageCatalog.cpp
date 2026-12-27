@@ -1861,6 +1861,80 @@ constexpr std::array static_message_table{
 		MessageId::GuideTextWorkFinish, "guide.work.finish.body",
 		"While Shuba installs a catalog, Cancel is unavailable. Leave the app "
 		"open. When saving finishes, check the records and any warnings."},
+	StaticMessage{MessageId::StorageFilterTypes, "storage.filters.types",
+				  "Storage types"},
+	StaticMessage{MessageId::StorageFilterParent, "storage.filters.parent",
+				  "Direct parent"},
+	StaticMessage{MessageId::StorageFilterClearTypes,
+				  "storage.filters.clear_types", "Clear type selection"},
+	StaticMessage{MessageId::StorageFilterClearParent,
+				  "storage.filters.clear_parent", "Show all levels"},
+	StaticMessage{MessageId::GuideTopicStorageFind, "guide.topic.storage_find",
+				  "Find and filter storages"},
+	StaticMessage{MessageId::GuideTitlePlaceBridge, "guide.place_bridge.title",
+				  "See every matching storage"},
+	StaticMessage{
+		MessageId::GuideTextPlaceBridge, "guide.place_bridge.body",
+		"In Catalog, tap View all above the storage cards. The search, photo "
+		"filter, archive choice and sort order follow you."},
+	StaticMessage{MessageId::GuideTitlePlaceSearch, "guide.place_search.title",
+				  "Search your places"},
+	StaticMessage{MessageId::GuideTextPlaceSearch, "guide.place_search.body",
+				  "Type a name, type, tag or location. A parent’s name can "
+				  "also find the storages inside it."},
+	StaticMessage{MessageId::GuideTitlePlaceFilters,
+				  "guide.place_filters.title", "Narrow the list"},
+	StaticMessage{MessageId::GuideTextPlaceFilters, "guide.place_filters.body",
+				  "Open Filters. Your search stays in effect, and the number "
+				  "at the top previews how many storages match."},
+	StaticMessage{MessageId::GuideTitlePlaceTypes, "guide.place_types.title",
+				  "Pick one or more types"},
+	StaticMessage{
+		MessageId::GuideTextPlaceTypes, "guide.place_types.body",
+		"Choose the kinds of places to include. For example, select both boxes "
+		"and shelves. Tap a selected type again to remove it."},
+	StaticMessage{MessageId::GuideTitlePlaceParent, "guide.place_parent.title",
+				  "Look one level inside"},
+	StaticMessage{MessageId::GuideTextPlaceParent, "guide.place_parent.body",
+				  "Pick a parent to see only its immediate children. Top level "
+				  "shows places with no parent. Any searches every level."},
+	StaticMessage{MessageId::GuideTitlePlacePhotos, "guide.place_photos.title",
+				  "Check storage photos"},
+	StaticMessage{MessageId::GuideTextPlacePhotos, "guide.place_photos.body",
+				  "These choices check the photos of each storage. To find "
+				  "items without photos, use the photo filter in Catalog."},
+	StaticMessage{MessageId::GuideTitlePlaceArchive,
+				  "guide.place_archive.title", "Include archived places"},
+	StaticMessage{MessageId::GuideTextPlaceArchive, "guide.place_archive.body",
+				  "Turn this on to see archived storages alongside active "
+				  "ones. Opening an archived storage leaves it archived."},
+	StaticMessage{MessageId::GuideTitlePlaceClear, "guide.place_clear.title",
+				  "Clear the draft filters"},
+	StaticMessage{MessageId::GuideTextPlaceClear, "guide.place_clear.body",
+				  "Clear filters resets these choices. It keeps the search and "
+				  "sorting. Use Back to keep the filters you had before."},
+	StaticMessage{MessageId::GuideTitlePlaceApply, "guide.place_apply.title",
+				  "Show the matches"},
+	StaticMessage{MessageId::GuideTextPlaceApply, "guide.place_apply.body",
+				  "Apply updates your storage list. Tap the × by a type, "
+				  "parent or photo filter to clear just that choice."},
+	StaticMessage{MessageId::GuideTitlePlaceOrder, "guide.place_order.title",
+				  "Sort the storages"},
+	StaticMessage{
+		MessageId::GuideTextPlaceOrder, "guide.place_order.body",
+		"Sort by name or by the time you last updated a storage. Open a "
+		"storage and go back to return to the same part of the list."},
+	StaticMessage{MessageId::GuideTitlePlaceReset, "guide.place_reset.title",
+				  "When nothing matches"},
+	StaticMessage{MessageId::GuideTextPlaceReset, "guide.place_reset.body",
+				  "Reset search and filters clears both the query and the "
+				  "filters. Your storages and sort order stay the same."},
+	StaticMessage{MessageId::GuideTitleCatalogReset,
+				  "guide.catalog_reset.title",
+				  "Find your way back to all records"},
+	StaticMessage{MessageId::GuideTextCatalogReset, "guide.catalog_reset.body",
+				  "When a search has no matches, reset the search and filters "
+				  "in one tap. The sort order stays the same."},
 	StaticMessage{MessageId::ShellOperationBusy, "shell.operation.busy",
 				  "An operation is already in progress."},
 	StaticMessage{MessageId::ShellOperationHeading, "shell.operation.heading",

@@ -145,7 +145,7 @@ private:
 	void cleanup_storage_pending_photos();
 	void remove_item_pending_photo(std::size_t pending_photo_index);
 	void remove_storage_pending_photo(std::size_t pending_photo_index);
-	void toggle_catalog_filters();
+	void open_filters();
 	void apply_catalog_filters();
 	void close_catalog_filters();
 	void reset_search();

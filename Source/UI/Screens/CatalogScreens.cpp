@@ -5,6 +5,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <map>
+#include <set>
 #include <span>
 #include <string>
 #include <utility>
@@ -89,13 +91,19 @@ void ScreenRenderer::add_more_results(std::size_t count,
 void ScreenRenderer::add_empty_results(bool storages, bool new_catalog) {
 	using localization::MessageId;
 	if (!new_catalog) {
-		if (!storages && catalog::normalize_search_text(catalog_query()).empty()
-			&& !has_catalog_filters(catalog_filter_state.applied)) {
+		const auto query = storages ? storage_query() : catalog_query();
+		const bool filtered =
+			storages ? has_storage_filters(catalog_filter_state.storage_filters)
+					 : has_catalog_filters(catalog_filter_state.applied);
+		if (!filtered && catalog::normalize_search_text(query).empty()) {
 			content->add_empty_state(
 				Icon::Archive,
 				juce_text(localization.text(MessageId::CatalogAllArchived)),
 				juce_text(
 					localization.text(MessageId::CatalogAllArchivedHint)));
+			// The storage list already has an Include archived shortcut.
+			if (storages)
+				return;
 			auto& archive = content->add_button(
 				juce_text(localization.text(MessageId::CatalogIncludeArchived)),
 				56, Icon::Archive);
@@ -113,6 +121,7 @@ void ScreenRenderer::add_empty_results(bool storages, bool new_catalog) {
 		auto& reset = content->add_button(
 			juce_text(localization.text(MessageId::CatalogResetSearch)), 56,
 			Icon::Close);
+		mark_guide_target(reset, GuideTarget::ResetSearch);
 		reset.onClick = [this] { reset_search(); };
 		return;
 	}
@@ -161,9 +170,7 @@ void ScreenRenderer::build_catalog_content() {
 									applied, session.repository, localization)),
 								58, Icon::Filters);
 		filters.onClick = [this] {
-			catalog_filter_state.draft		   = catalog_filter_state.applied;
-			catalog_filter_state.panel_visible = true;
-			catalog_filter_state.reset_choice_searches();
+			catalog_filter_state.open_panel(RootDestination::Catalog);
 			refresh_all();
 		};
 	}
@@ -187,6 +194,7 @@ void ScreenRenderer::build_catalog_content() {
 			 .action  = juce_text(localization.text(MessageId::CatalogViewAll)),
 			 .icon	  = Icon::Storage,
 			 .handler = [this] { show_catalog_storages(); }});
+		content->mark_last_row(GuideTarget::ViewAll);
 		std::vector<CompactStorageCardContent> storage_cards;
 		// The full list is accessible through View all, including the current
 		// query.
@@ -238,35 +246,63 @@ void ScreenRenderer::add_item_results(
 	add_more_results(count, list);
 }
 
-void ScreenRenderer::build_filter_panel() {
-	const std::vector<std::string> categories =
-		distinct_categories(session.search_index);
-	if (categories.empty()) {
-		content->add_label(
-			juce_text(localization.text(
-				localization::MessageId::CatalogCategoriesEmpty)),
-			34, panel_colour());
-	} else {
-		std::vector<ChipGridComponent::Action> category_actions;
-		category_actions.reserve(categories.size());
-		for (const std::string& category : categories) {
-			category_actions.push_back(ChipGridComponent::Action{
-				.label	  = juce_text(category),
-				.selected = contains_string(
-					catalog_filter_state.draft.categories, category),
-				.enabled = true,
-				.handler = [this, category] {
-				toggle_string(catalog_filter_state.draft.categories, category);
-				refresh_all();
-			}});
-		}
-		content->add_choices(
-			catalog_filter_state.category_choices, localization,
-			juce_text(
-				localization.text(localization::MessageId::CatalogCategories)),
-			std::move(category_actions), 2);
-		content->mark_last_row(GuideTarget::Categories);
+void ScreenRenderer::add_classification_filters(bool storages) {
+	using localization::MessageId;
+	// Group labels using the same normalization as search. Two variants
+	// differing only by case or spacing must toggle together.
+	std::map<std::string, std::string> choices;
+	const auto add = [&](const std::string& value) {
+		auto key = catalog::normalize_search_text(value);
+		if (!key.empty())
+			choices.try_emplace(std::move(key), value);
+	};
+	if (storages)
+		for (const auto& record : session.search_index.storages)
+			add(record.storage_type);
+	else
+		for (const auto& record : session.search_index.items)
+			add(record.category);
+	auto& values = storages ? catalog_filter_state.storage_draft.storage_types
+							: catalog_filter_state.draft.categories;
+	std::set<std::string> selected;
+	for (const auto& value : values) {
+		// Keep even a previously selected value that has since been renamed.
+		add(value);
+		selected.insert(catalog::normalize_search_text(value));
 	}
+	if (choices.empty()) {
+		if (!storages)
+			content->add_label(
+				juce_text(localization.text(MessageId::CatalogCategoriesEmpty)),
+				34, panel_colour());
+		return;
+	}
+	std::vector<ChipGridComponent::Action> actions;
+	actions.reserve(choices.size());
+	for (const auto& [key, label] : choices) {
+		actions.push_back({.label	 = juce_text(label),
+						   .selected = selected.contains(key),
+						   .handler	 = [this, &values, key, label] {
+			 if (std::erase_if(values, [&](const std::string& candidate) {
+				 return catalog::normalize_search_text(candidate) == key;
+			 }) == 0) {
+				 values.push_back(label);
+				 std::ranges::sort(values);
+			 }
+			 refresh_all();
+		}});
+	}
+	content->add_choices(
+		catalog_filter_state.category_choices, localization,
+		juce_text(localization.text(storages ? MessageId::StorageFilterTypes
+											 : MessageId::CatalogCategories)),
+		std::move(actions), 2);
+	content->mark_last_row(storages ? GuideTarget::StorageTypes
+									: GuideTarget::Categories);
+}
+
+void ScreenRenderer::build_filter_panel() {
+	add_classification_filters(false);
 
 	std::vector<ChipGridComponent::Action> status_actions;
 	for (domain::ItemStatus status :
@@ -347,6 +383,13 @@ void ScreenRenderer::build_filter_panel() {
 		};
 	}
 
+	add_photo_filter(catalog_filter_state.draft.photo_presence);
+	if (catalog_filter_state.draft.statuses.empty())
+		add_archive_filter(catalog_filter_state.draft.include_archived);
+}
+
+void ScreenRenderer::add_photo_filter(
+	catalog::SearchPhotoPresenceFilter& current) {
 	std::vector<ChipGridComponent::Action> photo_actions;
 	for (catalog::SearchPhotoPresenceFilter filter :
 		 {catalog::SearchPhotoPresenceFilter::Any,
@@ -355,11 +398,11 @@ void ScreenRenderer::build_filter_panel() {
 		  catalog::SearchPhotoPresenceFilter::BrokenPhotos}) {
 		photo_actions.push_back(ChipGridComponent::Action{
 			.label	  = juce_text(localization.photo_filter_label(filter)),
-			.selected = catalog_filter_state.draft.photo_presence == filter,
+			.selected = current == filter,
 			.enabled  = true,
-			.handler  = [this, filter] {
-			catalog_filter_state.draft.photo_presence = filter;
-			refresh_all();
+			.handler  = [this, &current, filter] {
+			 current = filter;
+			 refresh_all();
 		}});
 	}
 	content->add_chip_grid(
@@ -367,17 +410,16 @@ void ScreenRenderer::build_filter_panel() {
 			localization.text(localization::MessageId::CatalogPhotoPresence)),
 		std::move(photo_actions), 2, ChipGridComponent::preferred_height(4, 2));
 	content->mark_last_row(GuideTarget::PhotoFilter);
+}
 
-	if (!catalog_filter_state.draft.statuses.empty())
-		return;
+void ScreenRenderer::add_archive_filter(bool& include_archived) {
 	auto& archived = content->add_toggle(
 		juce_text(
 			localization.text(localization::MessageId::CatalogIncludeArchived)),
-		catalog_filter_state.draft.include_archived, 50);
+		include_archived, 50);
 	mark_guide_target(archived, GuideTarget::Archived);
-	archived.onClick = [this] {
-		catalog_filter_state.draft.include_archived =
-			!catalog_filter_state.draft.include_archived;
+	archived.onClick = [this, &include_archived] {
+		include_archived = !include_archived;
 		refresh_all();
 	};
 }

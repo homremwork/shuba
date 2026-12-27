@@ -32,6 +32,7 @@ enum class GuideTopic : std::uint8_t {
 	Earlier,
 	Fix,
 	Work,
+	StorageFind,
 	Count,
 };
 
@@ -41,11 +42,13 @@ enum class GuidePage : std::uint8_t {
 	ItemForm,
 	StorageForm,
 	Filters,
+	StorageFilters,
 	Storages,
 	Storage,
 	Item,
 	EditItem,
 	Pending,
+	PendingStorage,
 	Viewer,
 	DeletePhoto,
 	Listing,
