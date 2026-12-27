@@ -1,18 +1,37 @@
 #include "UI/AppShell/ChromeComponent.hpp"
+#include "UI/View/Primitives/Palette.hpp"
 #include "UI/View/SafeArea.hpp"
 
+#include "Localization/EmbeddedCatalog.hpp"
 #include "Localization/Facade.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 namespace {
 void require_visible_chrome_inside(shuba::ui::ChromeComponent& chrome,
-								   const juce::Rectangle<int>& safe_bounds) {
+								   const juce::Rectangle<int>& safe_bounds,
+								   const juce::Rectangle<int>& content) {
 	for (int index = 0; index < chrome.getNumChildComponents(); ++index) {
 		const juce::Component* child = chrome.getChildComponent(index);
 		if (child->isVisible()) {
 			CAPTURE(index, child->getName(), child->getBounds().toString());
+			REQUIRE_FALSE(child->getBounds().isEmpty());
 			REQUIRE(safe_bounds.contains(child->getBounds()));
+			REQUIRE_FALSE(content.intersects(child->getBounds()));
+			if (dynamic_cast<const juce::Button*>(child) != nullptr) {
+				CHECK(child->getHeight() >= 44);
+				CHECK(child->getWidth() >= 44);
+				CHECK(child->getTitle().isNotEmpty());
+			}
+			for (int other = index + 1; other < chrome.getNumChildComponents();
+				 ++other) {
+				const auto* sibling = chrome.getChildComponent(other);
+				if (!sibling->isVisible())
+					continue;
+				CAPTURE(sibling->getName(), sibling->getBounds().toString());
+				REQUIRE_FALSE(
+					child->getBounds().intersects(sibling->getBounds()));
+			}
 		}
 	}
 }
@@ -99,57 +118,119 @@ TEST_CASE("B23 fullscreen safe area handles bottom edge cases") {
 	}
 }
 
-TEST_CASE("B23 shell chrome keeps bottom controls inside safe content") {
+TEST_CASE(
+	"B23 shell controls stay inside insets without overlapping content or each "
+	"other") {
+	using namespace shuba;
+	using Destination = ui::RootDestination;
 	juce::ScopedJuceInitialiser_GUI juce_initialiser;
-	shuba::localization::Localization localization =
-		shuba::localization::make_localization(
-			shuba::localization::Language::English, {});
-	shuba::ui::ChromeComponent chrome{{}, localization};
+	for (const auto language :
+		 {localization::Language::English, localization::Language::Russian}) {
+		auto loc = localization::make_localization(
+			language, localization::embedded_russian_catalog());
+		ui::ChromeComponent chrome{{}, loc};
+		for (const juce::Rectangle<int> safe :
+			 {juce::Rectangle<int>{11, 40, 270, 492},
+			  juce::Rectangle<int>{8, 24, 344, 660},
+			  juce::Rectangle<int>{24, 8, 684, 328}}) {
+			CAPTURE(safe.toString());
+			chrome.setBounds(safe.expanded(50));
+			for (auto* child : chrome.getChildren())
+				if (auto* editor = dynamic_cast<juce::TextEditor*>(child))
+					editor->setText("camera", juce::dontSendNotification);
 
-	for (const juce::Rectangle<int> safe_bounds :
-		 {juce::Rectangle<int>{8, 24, 344, 660},
-		  juce::Rectangle<int>{24, 8, 684, 328}}) {
-		CAPTURE(safe_bounds.toString());
-		chrome.update_model(shuba::ui::ChromeComponent::Model{
-			.destination = shuba::ui::RootDestination::ItemDetail});
-		const juce::Rectangle<int> detail_content_bounds =
-			chrome.layout_shell(safe_bounds);
-		require_visible_chrome_inside(chrome, safe_bounds);
-		REQUIRE(detail_content_bounds.getY() == safe_bounds.getY() + 62);
-		REQUIRE(detail_content_bounds.getBottom()
-				== safe_bounds.getBottom() - 54);
-
-		chrome.update_model(shuba::ui::ChromeComponent::Model{
-			.destination = shuba::ui::RootDestination::PhotoViewer});
-		const juce::Rectangle<int> viewer_content_bounds =
-			chrome.layout_shell(safe_bounds);
-		require_visible_chrome_inside(chrome, safe_bounds);
-		REQUIRE(viewer_content_bounds.getY() == safe_bounds.getY() + 62);
-		REQUIRE(viewer_content_bounds.getBottom() == safe_bounds.getBottom());
-
-		chrome.update_model(shuba::ui::ChromeComponent::Model{
-			.destination = shuba::ui::RootDestination::BackupRecovery});
-		const juce::Rectangle<int> recovery_content_bounds =
-			chrome.layout_shell(safe_bounds);
-		require_visible_chrome_inside(chrome, safe_bounds);
-		REQUIRE(recovery_content_bounds.getY() == safe_bounds.getY() + 62);
-		REQUIRE(recovery_content_bounds.getBottom()
-				== safe_bounds.getBottom() - 54);
-
-		chrome.update_model(shuba::ui::ChromeComponent::Model{
-			.destination = shuba::ui::RootDestination::ItemForm});
-		const juce::Rectangle<int> form_content_bounds =
-			chrome.layout_shell(safe_bounds);
-		require_visible_chrome_inside(chrome, safe_bounds);
-		REQUIRE(form_content_bounds.getY() == safe_bounds.getY() + 62);
-		REQUIRE(form_content_bounds.getBottom()
-				== safe_bounds.getBottom() - 58);
-
-		chrome.update_model(shuba::ui::ChromeComponent::Model{
-			.destination = shuba::ui::RootDestination::Storages});
-		const juce::Rectangle<int> storage_content_bounds =
-			chrome.layout_shell(safe_bounds);
-		require_visible_chrome_inside(chrome, safe_bounds);
-		REQUIRE(storage_content_bounds.getY() == safe_bounds.getY() + 106);
+			for (auto destination :
+				 {Destination::Catalog, Destination::Storages, Destination::Add,
+				  Destination::More, Destination::ItemDetail,
+				  Destination::StorageDetail, Destination::PhotoViewer,
+				  Destination::ItemForm, Destination::StorageForm,
+				  Destination::BackupRecovery}) {
+				CAPTURE(static_cast<int>(destination));
+				for (const bool alternate : {false, true}) {
+					const bool filters =
+						destination == Destination::Catalog && alternate;
+					const bool fatal =
+						destination == Destination::BackupRecovery && alternate;
+					chrome.update_model(
+						{.destination		  = destination,
+						 .title				  = ui::juce_text(loc.text(
+							   localization::MessageId::TitleBackupRecovery)),
+						 .demo_catalog_active = alternate,
+						 .catalog_draft_result_count =
+							 ui::juce_text(loc.result_count(523)),
+						 .session_fatal				   = fatal,
+						 .catalog_filter_panel_visible = filters});
+					const auto content = chrome.layout_shell(safe);
+					REQUIRE(safe.contains(content));
+					REQUIRE(content.getHeight() >= safe.getHeight() / 2);
+					const bool search =
+						(destination == Destination::Catalog && !filters)
+						|| destination == Destination::Storages;
+					CHECK(content.getY() >= safe.getY() + (search ? 88 : 44));
+					if (destination == Destination::PhotoViewer || fatal)
+						CHECK(content.getBottom() == safe.getBottom());
+					else
+						CHECK(content.getBottom() <= safe.getBottom() - 48);
+					require_visible_chrome_inside(chrome, safe, content);
+				}
+			}
+		}
 	}
+}
+
+TEST_CASE(
+	"B23 shell has independent search resets and a single contextual back "
+	"action") {
+	using namespace shuba;
+	using Destination = ui::RootDestination;
+	using Message	  = localization::MessageId;
+	juce::ScopedJuceInitialiser_GUI juce_initialiser;
+	auto loc =
+		localization::make_localization(localization::Language::English, {});
+	int back_count	= 0;
+	int close_count = 0;
+	ui::ChromeComponent chrome{{.catalog_close_filters = [&] { ++close_count; },
+								.back				   = [&] { ++back_count; }},
+							   loc};
+	const juce::Rectangle<int> bounds{10, 10, 340, 620};
+	chrome.update_model({.destination = Destination::Catalog});
+	(void)chrome.layout_shell(bounds);
+	for (auto* child : chrome.getChildren())
+		if (auto* editor = dynamic_cast<juce::TextEditor*>(child))
+			editor->setText(editor->isVisible() ? "coat" : "wardrobe",
+							juce::dontSendNotification);
+	CHECK(chrome.catalog_query() == "coat");
+	CHECK(chrome.storage_query() == "wardrobe");
+	chrome.clear_catalog_query_without_notification();
+	CHECK(chrome.catalog_query().empty());
+	CHECK(chrome.storage_query() == "wardrobe");
+	chrome.clear_storage_query_without_notification();
+	CHECK(chrome.storage_query().empty());
+	const auto click = [&](Message id) {
+		for (auto* child : chrome.getChildren()) {
+			auto* button = dynamic_cast<juce::Button*>(child);
+			if (button && button->isVisible()
+				&& button->getTitle() == ui::juce_text(loc.text(id))) {
+				REQUIRE(button->onClick);
+				button->onClick();
+				return true;
+			}
+		}
+		return false;
+	};
+	chrome.update_model({.destination				   = Destination::Catalog,
+						 .catalog_filter_panel_visible = true});
+	(void)chrome.layout_shell(bounds);
+	REQUIRE(click(Message::Close));
+	CHECK(close_count == 1);
+	CHECK(back_count == 0);
+	chrome.update_model({.destination = Destination::ItemDetail});
+	(void)chrome.layout_shell(bounds);
+	REQUIRE(click(Message::Back));
+	CHECK(close_count == 1);
+	CHECK(back_count == 1);
+	chrome.update_model(
+		{.destination = Destination::BackupRecovery, .session_fatal = true});
+	(void)chrome.layout_shell(bounds);
+	CHECK_FALSE(click(Message::Back));
 }

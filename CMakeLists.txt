@@ -269,6 +269,8 @@ add_library(shuba_juce_platform STATIC
 	Source/UI/AppShell/ChromeComponent.cpp
 	Source/UI/AppShell/ContentComponent.cpp
 	Source/UI/View/Primitives/Palette.cpp
+	Source/UI/View/Primitives/Icons.cpp
+	Source/UI/View/Primitives/Theme.cpp
 	Source/UI/View/Primitives/TouchGuards.cpp
 	Source/UI/View/Primitives/PhotoViewerPinchGesture.cpp
 	Source/UI/View/Primitives/Rows.cpp

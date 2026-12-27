@@ -18,6 +18,10 @@ namespace shuba::ui {
 [[nodiscard]] juce::Colour elevated_surface_colour();
 [[nodiscard]] juce::Colour outline_colour();
 [[nodiscard]] juce::Colour warning_panel_colour();
+[[nodiscard]] juce::Colour warning_colour();
+[[nodiscard]] juce::Colour success_colour();
+[[nodiscard]] juce::Colour error_colour();
+[[nodiscard]] juce::Colour selected_colour();
 
 void style_text_button(juce::TextButton& button);
 void style_text_editor(juce::TextEditor& editor);

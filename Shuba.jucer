@@ -164,8 +164,8 @@
               resource="0" file="Source/UI/AppShell/RouteCoordinator.cpp"/>
         <FILE id="routecoordinatorhpp" name="RouteCoordinator.hpp" compile="0"
               resource="0" file="Source/UI/AppShell/RouteCoordinator.hpp"/>
-        <FILE id="backupactionscpp" name="BackupActions.cpp" compile="1"
-              resource="0" file="Source/UI/AppShell/BackupActions.cpp"/>
+        <FILE id="backupactionscpp" name="BackupActions.cpp" compile="1" resource="0"
+              file="Source/UI/AppShell/BackupActions.cpp"/>
         <FILE id="editcoordinatorcpp" name="EditCoordinator.cpp" compile="1"
               resource="0" file="Source/UI/AppShell/EditCoordinator.cpp"/>
         <FILE id="editcoordinatorhpp" name="EditCoordinator.hpp" compile="0"
@@ -201,6 +201,10 @@
           <GROUP id="uiviewprimitives01" name="Primitives">
             <FILE id="palettecpp" name="Palette.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Palette.cpp"/>
             <FILE id="palettehpp" name="Palette.hpp" compile="0" resource="0" file="Source/UI/View/Primitives/Palette.hpp"/>
+            <FILE id="iconscpp" name="Icons.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Icons.cpp"/>
+            <FILE id="iconshpp" name="Icons.hpp" compile="0" resource="0" file="Source/UI/View/Primitives/Icons.hpp"/>
+            <FILE id="themecpp" name="Theme.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Theme.cpp"/>
+            <FILE id="themehpp" name="Theme.hpp" compile="0" resource="0" file="Source/UI/View/Primitives/Theme.hpp"/>
             <FILE id="touchguardscpp" name="TouchGuards.cpp" compile="1" resource="0"
                   file="Source/UI/View/Primitives/TouchGuards.cpp"/>
             <FILE id="touchguardshpp" name="TouchGuards.hpp" compile="0" resource="0"

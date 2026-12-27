@@ -61,10 +61,20 @@ struct RouteState final {
 	std::vector<RouteLocation> contextual_return_locations;
 };
 
+struct ResultListState final {
+	static constexpr std::size_t page_size = 24;
+	std::size_t visible{page_size};
+	bool sort_expanded{};
+};
+
 struct CatalogFilterState final {
 	catalog::CatalogSearchFilters applied;
 	catalog::CatalogSearchFilters draft;
 	bool panel_visible{};
+	catalog::SearchOrder order{catalog::SearchOrder::BestMatch};
+	catalog::StorageSearchFilters storage_filters;
+	ResultListState catalog_list;
+	ResultListState storage_list;
 };
 
 struct ItemFormState final {

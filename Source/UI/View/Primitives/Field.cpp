@@ -70,7 +70,7 @@ void FieldComponent::paint(juce::Graphics& graphics) {
 	graphics.fillAll(background_colour());
 	auto label = getLocalBounds().removeFromTop(label_height).reduced(3, 0);
 	graphics.setColour(field.error.isEmpty() ? muted_text_colour()
-											 : juce::Colour{0xffffbc89});
+											 : error_colour());
 	graphics.setFont(juce::FontOptions(14.5f, juce::Font::bold));
 	if (field.currency != nullptr) {
 		const auto unit = label.removeFromRight(field.currency->getWidth());

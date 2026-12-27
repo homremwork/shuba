@@ -54,12 +54,28 @@ TextRowComponent& ContentComponent::add_label(juce::String text,
 	return reference;
 }
 
-juce::Button& ContentComponent::add_button(const juce::String& text,
-												   int height) {
+void ContentComponent::add_heading(SectionHeading heading) {
+	const int height = heading.handler ? 48 : 41;
+	add_row(std::make_unique<SectionHeadingComponent>(std::move(heading)),
+			height);
+}
+
+void ContentComponent::add_empty_state(Icon icon, juce::String title,
+									   juce::String hint) {
+	add_row(std::make_unique<EmptyStateComponent>(icon, std::move(title),
+												  std::move(hint)),
+			204);
+}
+
+juce::Button& ContentComponent::add_button(const juce::String& text, int height,
+										   Icon icon) {
 	std::unique_ptr<RowButtonComponent> button =
-		std::make_unique<RowButtonComponent>(text, elevated_surface_colour());
+		std::make_unique<RowButtonComponent>(
+			text,
+			icon == Icon::Warning ? warning_panel_colour() : surface_colour(),
+			icon);
 	RowButtonComponent& reference = *button;
-	add_row(std::move(button), height);
+	add_row(std::move(button), std::max(48, height));
 	return reference;
 }
 
@@ -104,7 +120,7 @@ PreviewCardButtonComponent& ContentComponent::add_preview_card(
 	int height) {
 	std::unique_ptr<PreviewCardButtonComponent> card =
 		std::make_unique<PreviewCardButtonComponent>(
-			std::move(content), elevated_surface_colour(), localization);
+			std::move(content), panel_colour(), localization);
 	PreviewCardButtonComponent& reference = *card;
 	add_row(std::move(card), height);
 	return reference;

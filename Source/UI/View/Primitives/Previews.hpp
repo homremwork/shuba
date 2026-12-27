@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include "UI/View/Primitives/Icons.hpp"
 #include "UI/View/Primitives/PhotoViewerPinchGesture.hpp"
 #include "UI/View/Primitives/TouchGuards.hpp"
 
@@ -164,6 +165,11 @@ struct PreviewCardContent final {
 	juce::String title;
 	juce::String subtitle;
 	juce::String metadata;
+	juce::String extra;
+	Icon icon{Icon::Item};
+	juce::Colour badge_colour;
+	bool location_warning{};
+	bool media_warning{};
 	juce::String placeholder;
 	PreviewImageVisualState state{PreviewImageVisualState::Loading};
 };
@@ -184,7 +190,6 @@ private:
 
 	PreviewCardContent content;
 	juce::Colour background;
-	localization::Localization& localization;
 	TouchScrollActivationGuard touch_activation_guard;
 };
 
@@ -192,6 +197,7 @@ struct CompactStorageCardContent final {
 	juce::Image image;
 	juce::String name;
 	juce::String item_count;
+	bool warning{};
 	juce::String placeholder;
 	PreviewImageVisualState state{PreviewImageVisualState::Loading};
 	std::function<void()> on_activate;
@@ -214,7 +220,6 @@ private:
 
 	CompactStorageCardContent content;
 	juce::Colour background;
-	localization::Localization& localization;
 	TouchScrollActivationGuard touch_activation_guard;
 };
 
@@ -230,9 +235,9 @@ public:
 	void paint(juce::Graphics& graphics) override;
 
 private:
-	static constexpr int horizontal_padding = 12;
-	static constexpr int vertical_padding	= 4;
-	static constexpr int card_width			= 148;
+	static constexpr int horizontal_padding = 0;
+	static constexpr int vertical_padding	= 1;
+	static constexpr int card_width			= 150;
 	static constexpr int card_gap			= 8;
 
 	std::unique_ptr<juce::Component> card_row;

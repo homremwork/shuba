@@ -29,7 +29,10 @@ public:
 	TextRowComponent& add_label(juce::String text, int height,
 								juce::Colour colour = panel_colour(),
 								bool bold			= false);
-	juce::Button& add_button(const juce::String& text, int height);
+	void add_heading(SectionHeading heading);
+	void add_empty_state(Icon icon, juce::String title, juce::String hint);
+	juce::Button& add_button(const juce::String& text, int height,
+							 Icon icon = Icon::None);
 	ImagePanelComponent& add_image_panel(juce::Image image,
 										 juce::String caption,
 										 juce::String placeholder, int height);

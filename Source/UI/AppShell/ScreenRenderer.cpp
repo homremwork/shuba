@@ -24,12 +24,87 @@ constexpr int detail_carousel_height						   = 312;
 constexpr int compact_photo_deck_height						   = 86;
 constexpr int populated_photo_deck_height					   = 410;
 constexpr std::size_t maximum_immediate_current_photo_previews = 3U;
-void append_summary_part(std::string& text, std::string_view part) {
-	if (part.empty())
-		return;
-	if (!text.empty())
-		text += " · ";
-	text += part;
+[[nodiscard]] juce::Colour status_colour(domain::ItemStatus status) {
+	switch (status) {
+		case domain::ItemStatus::Planned:
+			return warning_colour();
+		case domain::ItemStatus::Listed:
+			return accent_colour();
+		case domain::ItemStatus::Sold:
+			return success_colour();
+		case domain::ItemStatus::Archived:
+		case domain::ItemStatus::Draft:
+			return muted_text_colour();
+	}
+	return muted_text_colour();
+}
+
+void set_item_summary(PreviewCardContent& card, const domain::ItemRecord& item,
+					  const catalog::ItemProjection& projection,
+					  const localization::Localization& localization) {
+	using localization::MessageId;
+	card.metadata	  = juce_text(localization.item_status_label(item.status));
+	card.badge_colour = status_colour(item.status);
+	card.location_warning =
+		projection.broken_storage_reference || projection.storage_archived;
+	card.media_warning =
+		projection.photo_presence
+		== catalog::PhotoPresenceState::MixedUsableAndBrokenPhotos;
+	if (projection.broken_storage_reference)
+		card.subtitle =
+			juce_text(localization.text(MessageId::CatalogMissingStorage));
+	else if (projection.storage_archived)
+		card.subtitle =
+			juce_text(localization.text(MessageId::CatalogInArchive)) + " · "
+			+ juce_text(projection.storage_display_name);
+	else if (!item.storage_id)
+		card.subtitle =
+			juce_text(localization.text(MessageId::CatalogUnassigned));
+	else
+		card.subtitle = juce_text(projection.storage_path_label.empty()
+									  ? projection.storage_display_name
+									  : projection.storage_path_label);
+	const auto& price = item.status == domain::ItemStatus::Sold
+							? item.finance.real_sale_price
+							: item.listing.price;
+	card.extra		  = juce_text(price ? money_summary(price) : item.category);
+}
+
+void set_storage_summary(PreviewCardContent& card,
+						 const domain::StorageRecord& storage,
+						 const catalog::StorageProjection& projection,
+						 const catalog::CatalogRepositoryState& repository,
+						 const localization::Localization& localization) {
+	using localization::MessageId;
+	card.icon = Icon::Storage;
+	card.metadata =
+		juce_text(localization.item_count(projection.nested_item_count));
+	card.badge_colour = accent_colour();
+	card.location_warning =
+		projection.parent_reference_state == domain::ReferenceState::Broken
+		|| projection.has_parent_cycle;
+	card.media_warning =
+		projection.photo_presence
+		== catalog::PhotoPresenceState::MixedUsableAndBrokenPhotos;
+	if (card.location_warning)
+		card.subtitle =
+			juce_text(localization.text(MessageId::CatalogMissingParent));
+	else if (storage.parent_storage_id) {
+		const auto parent = repository.storage_projections.find(
+			storage.parent_storage_id->value());
+		if (parent != repository.storage_projections.end())
+			card.subtitle = juce_text(parent->second.path_label);
+	}
+	if (!card.location_warning && !storage.location.empty()) {
+		if (card.subtitle.isNotEmpty())
+			card.subtitle += " · ";
+		card.subtitle += juce_text(storage.location);
+	}
+	if (storage.lifecycle_status == domain::StorageLifecycleStatus::Archived)
+		card.extra = juce_text(
+			localization.storage_lifecycle_label(storage.lifecycle_status));
+	else
+		card.extra = juce_text(storage.storage_type);
 }
 
 [[nodiscard]] juce::String representative_broken_placeholder(
@@ -110,10 +185,9 @@ ScreenRenderer::ScreenRenderer(Dependencies dependencies)
 		  std::move(dependencies.actions.confirm_delete_photo))
 	, cancel_delete_photo_handler(
 		  std::move(dependencies.actions.cancel_delete_photo))
-	, apply_catalog_filters_handler(
-		  std::move(dependencies.actions.apply_catalog_filters))
-	, reset_catalog_filters_handler(
-		  std::move(dependencies.actions.reset_catalog_filters))
+	, show_catalog_storages_handler(
+		  std::move(dependencies.actions.show_catalog_storages))
+	, reset_search_handler(std::move(dependencies.actions.reset_search))
 	, apply_entity_edit_result_handler(
 		  std::move(dependencies.actions.apply_entity_edit_result))
 	, apply_photo_edit_result_handler(
@@ -149,31 +223,14 @@ ScreenRenderer::build_item_result_preview_card(
 				  localization::MessageId::CatalogPreviewUntitledItem))
 			: juce_text(result.display_title);
 
-	const persistence::ItemEnvelope* item =
+	const auto* item =
 		catalog::find_item_envelope(session.repository, result.record_id);
-	const std::string photo_state =
-		localization.photo_presence_label(result.photo_presence);
-	const std::string status =
-		result.item_status.has_value()
-			? localization.item_status_label(*result.item_status)
-			: std::string{};
-	const std::string details  = first_note_or_tag_summary(item);
-	const std::string warnings = warning_summary(result.warnings, localization);
-	card.content.subtitle =
-		juce_text(localization.item_result_card(localization::ItemResultFields{
-			.title =
-				result.display_title.empty()
-					? std::string_view{localization.text(
-						  localization::MessageId::CatalogPreviewUntitledItem)}
-					: std::string_view{result.display_title},
-			.photo_state = photo_state,
-			.category	 = result.category,
-			.status		 = status,
-			.location	 = result.location_text,
-			.details	 = details,
-			.warnings	 = warnings}));
-	card.content.metadata = juce_text(photo_state);
-
+	const auto projection =
+		session.repository.item_projections.find(result.record_id.value());
+	if (item != nullptr
+		&& projection != session.repository.item_projections.end())
+		set_item_summary(card.content, item->record, projection->second,
+						 localization);
 	apply_representative_preview(result, preview_priority, card);
 	return card;
 }
@@ -189,32 +246,14 @@ ScreenRenderer::build_storage_result_preview_card(
 				  localization::MessageId::CatalogPreviewDefaultStorage))
 			: juce_text(result.display_title);
 
-	const persistence::StorageEnvelope* storage =
+	const auto* storage =
 		catalog::find_storage_envelope(session.repository, result.record_id);
-	const std::string lifecycle = result.storage_lifecycle_status.has_value()
-									  ? localization.storage_lifecycle_label(
-											*result.storage_lifecycle_status)
-									  : std::string{};
-	const std::string details	= first_storage_note_or_tag_summary(storage);
-	const std::string warnings = warning_summary(result.warnings, localization);
-	card.content.subtitle	   = juce_text(
-		localization.storage_result_card(localization::StorageResultFields{
-			.title			 = result.display_title.empty()
-								   ? std::string_view{localization.text(
-										 localization::MessageId::
-											 CatalogPreviewDefaultStorage)}
-								   : std::string_view{result.display_title},
-			.type			 = result.storage_type,
-			.lifecycle		 = lifecycle,
-			.location		 = result.location_text,
-			.direct_children = result.direct_child_count,
-			.direct_items	 = result.direct_item_count,
-			.nested_items	 = result.nested_item_count,
-			.details		 = details,
-			.warnings		 = warnings}));
-	card.content.metadata =
-		juce_text(localization.photo_presence_label(result.photo_presence));
-
+	const auto projection =
+		session.repository.storage_projections.find(result.record_id.value());
+	if (storage != nullptr
+		&& projection != session.repository.storage_projections.end())
+		set_storage_summary(card.content, storage->record, projection->second,
+							session.repository, localization);
 	apply_representative_preview(result, preview_priority, card);
 	return card;
 }
@@ -231,6 +270,8 @@ ScreenRenderer::build_storage_result_compact_card(
 			: juce_text(result.display_title);
 	card.item_count =
 		juce_text(localization.item_count(result.nested_item_count));
+	card.warning = result.warnings.broken_parent_reference
+				   || result.warnings.broken_photos;
 	apply_representative_preview(result, preview_priority, card);
 	return card;
 }
@@ -247,28 +288,7 @@ ScreenRenderer::build_item_preview_card(
 				  localization::MessageId::CatalogPreviewUntitledItem))
 			: juce_text(item.record.display_name);
 
-	std::string subtitle;
-	append_summary_part(subtitle, item.record.category);
-	append_summary_part(subtitle,
-						status_text(item.record.status, localization));
-	append_summary_part(subtitle, projection.storage_path_label);
-	append_summary_part(subtitle, first_note_or_tag_summary(&item));
-	card.content.subtitle = juce_text(subtitle);
-
-	std::string metadata =
-		photo_presence_label(projection.photo_presence, localization);
-	if (projection.storage_archived)
-		append_summary_part(
-			metadata, "⚠ "
-						  + localization.catalog_warning_label(
-							  localization::CatalogWarning::ArchivedStorage));
-	if (projection.broken_storage_reference)
-		append_summary_part(
-			metadata, "⚠ "
-						  + localization.catalog_warning_label(
-							  localization::CatalogWarning::BrokenStorage));
-	card.content.metadata = juce_text(metadata);
-
+	set_item_summary(card.content, item.record, projection, localization);
 	apply_representative_preview(
 		projection.photo_presence, projection.representative_photo_id,
 		projection.representative_usable_photo_id, preview_priority, card);
@@ -287,38 +307,8 @@ ScreenRenderer::build_storage_preview_card(
 				  localization::MessageId::CatalogPreviewDefaultStorage))
 			: juce_text(storage.record.display_name);
 
-	std::string subtitle;
-	const std::string lifecycle =
-		storage_lifecycle_text(storage.record.lifecycle_status, localization);
-	const std::string details = first_storage_note_or_tag_summary(&storage);
-	const std::string warnings =
-		projection.parent_reference_state == domain::ReferenceState::Broken
-			? localization.catalog_warning_label(
-				  localization::CatalogWarning::BrokenParent)
-			: std::string{};
-	const std::string location = !projection.path_label.empty()
-									 ? projection.path_label
-									 : storage.record.location;
-	subtitle =
-		localization.storage_result_card(localization::StorageResultFields{
-			.title	   = storage.record.display_name.empty()
-							 ? std::string_view{localization.text(
-								   localization::MessageId::
-									   CatalogPreviewDefaultStorage)}
-							 : std::string_view{storage.record.display_name},
-			.type	   = storage.record.storage_type,
-			.lifecycle = lifecycle,
-			.location  = location,
-			.direct_children = projection.direct_child_storage_ids.size(),
-			.direct_items	 = projection.direct_item_count,
-			.nested_items	 = projection.nested_item_count,
-			.details		 = details,
-			.warnings		 = warnings});
-	card.content.subtitle = juce_text(subtitle);
-
-	card.content.metadata = juce_text(
-		photo_presence_label(projection.photo_presence, localization));
-
+	set_storage_summary(card.content, storage.record, projection,
+						session.repository, localization);
 	apply_representative_preview(
 		projection.photo_presence, projection.representative_photo_id,
 		projection.representative_usable_photo_id, preview_priority, card);
@@ -337,6 +327,11 @@ CompactStorageCardContent ScreenRenderer::build_storage_compact_card(
 			: juce_text(storage.record.display_name);
 	card.item_count =
 		juce_text(localization.item_count(projection.nested_item_count));
+	card.warning =
+		projection.parent_reference_state == domain::ReferenceState::Broken
+		|| projection.has_parent_cycle
+		|| projection.photo_presence
+			   == catalog::PhotoPresenceState::MixedUsableAndBrokenPhotos;
 	apply_representative_preview(
 		projection.photo_presence, projection.representative_photo_id,
 		projection.representative_usable_photo_id, preview_priority, card);
@@ -998,14 +993,14 @@ void ScreenRenderer::cancel_delete_photo() {
 		cancel_delete_photo_handler();
 }
 
-void ScreenRenderer::apply_catalog_filters() {
-	if (apply_catalog_filters_handler)
-		apply_catalog_filters_handler();
+void ScreenRenderer::show_catalog_storages() {
+	if (show_catalog_storages_handler)
+		show_catalog_storages_handler();
 }
 
-void ScreenRenderer::reset_catalog_filters() {
-	if (reset_catalog_filters_handler)
-		reset_catalog_filters_handler();
+void ScreenRenderer::reset_search() {
+	if (reset_search_handler)
+		reset_search_handler();
 }
 
 void ScreenRenderer::apply_entity_edit_result(EntityEditResult result) {

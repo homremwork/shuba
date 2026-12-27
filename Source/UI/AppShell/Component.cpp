@@ -96,16 +96,26 @@ Component::Component(CatalogSessionState session_state,
 	, debug_demo_seed_enabled(platform_services.debug_demo_seed_enabled)
 	, internal_photo_codec(platform_services.internal_photo_codec)
 	, content(std::make_unique<ContentComponent>()) {
+	setLookAndFeel(&theme);
 	setOpaque(true);
 	setWantsKeyboardFocus(true);
 	setSize(480, 720);
 
 	chrome = std::make_unique<ChromeComponent>(
 		ChromeComponent::Callbacks{
-			.catalog_search_changed = [this] { schedule_content_refresh(); },
-			.storage_search_changed = [this] { schedule_content_refresh(); },
+			.catalog_search_changed =
+				[this] {
+		catalog_filter_state.catalog_list = {};
+		schedule_content_refresh();
+	},
+			.storage_search_changed =
+				[this] {
+		catalog_filter_state.storage_list = {};
+		schedule_content_refresh();
+	},
 			.catalog_clear =
 				[this] {
+		catalog_filter_state.catalog_list = {};
 		chrome->clear_catalog_query_without_notification();
 		refresh_content();
 	},
@@ -113,16 +123,17 @@ Component::Component(CatalogSessionState session_state,
 			.catalog_apply_filters = [this] { apply_catalog_filters(); },
 			.catalog_clear_filters =
 				[this] {
-		reset_catalog_filters();
+		catalog_filter_state.draft = {};
 		refresh_all();
-		schedule_catalog_search_focus_release();
 	},
 			.catalog_close_filters = [this] { close_catalog_filters(); },
 			.storage_clear =
 				[this] {
+		catalog_filter_state.storage_list = {};
 		chrome->clear_storage_query_without_notification();
 		refresh_content();
 	},
+			.back = [this] { (void)handle_system_back(); },
 			.form_cancel =
 				[this] {
 		if (!shell_operation.active() && route_coordinator != nullptr) {
@@ -387,8 +398,8 @@ Component::Component(CatalogSessionState session_state,
 				.cancel_delete_photo = [this] {
 					cancel_delete_photo_confirmation();
 				},
-				.apply_catalog_filters = [this] { apply_catalog_filters(); },
-				.reset_catalog_filters = [this] { reset_catalog_filters(); },
+				.show_catalog_storages = [this] { show_catalog_storages(); },
+				.reset_search = [this] { reset_search(); },
 				.apply_entity_edit_result = [this](EntityEditResult result) {
 					if (edit_coordinator != nullptr)
 					edit_coordinator->apply_entity_edit_result(
@@ -426,6 +437,7 @@ Component::Component(CatalogSessionState session_state,
 
 	viewport.setViewedComponent(content.get(), false);
 	viewport.setScrollBarsShown(true, false);
+	viewport.setScrollBarThickness(4);
 	viewport.setScrollOnDragMode(juce::Viewport::ScrollOnDragMode::nonHover);
 	addAndMakeVisible(viewport);
 
@@ -445,6 +457,7 @@ Component::~Component() {
 		shell_operation_runner->stop();
 	shell_operation_runner.reset();
 	preview_scheduler.reset();
+	setLookAndFeel(nullptr);
 }
 
 void Component::paint(juce::Graphics& graphics) {
@@ -672,10 +685,30 @@ void Component::remove_storage_pending_photo(
 		photo_coordinator->remove_storage_pending_photo(pending_photo_index);
 }
 
-void Component::reset_catalog_filters() {
-	catalog_filter_state.applied	   = catalog::CatalogSearchFilters{};
-	catalog_filter_state.draft		   = catalog_filter_state.applied;
-	catalog_filter_state.panel_visible = false;
+void Component::reset_search() {
+	if (route.destination == RootDestination::Storages) {
+		chrome->clear_storage_query_without_notification();
+		const auto order = catalog_filter_state.storage_filters.order;
+		catalog_filter_state.storage_filters = {.order = order};
+		catalog_filter_state.storage_list	 = {};
+	} else {
+		chrome->clear_catalog_query_without_notification();
+		catalog_filter_state.applied	   = {};
+		catalog_filter_state.draft		   = {};
+		catalog_filter_state.catalog_list  = {};
+		catalog_filter_state.panel_visible = false;
+	}
+	refresh_all();
+}
+
+void Component::show_catalog_storages() {
+	chrome->use_catalog_query_for_storages();
+	catalog_filter_state.storage_filters = {
+		.include_archived = catalog_filter_state.applied.include_archived,
+		.photo_presence	  = catalog_filter_state.applied.photo_presence,
+		.order			  = catalog_filter_state.order};
+	catalog_filter_state.storage_list = {};
+	select_root(RootDestination::Storages);
 }
 
 void Component::toggle_catalog_filters() {
@@ -691,6 +724,7 @@ void Component::toggle_catalog_filters() {
 }
 
 void Component::apply_catalog_filters() {
+	catalog_filter_state.catalog_list  = {};
 	catalog_filter_state.applied	   = catalog_filter_state.draft;
 	catalog_filter_state.panel_visible = false;
 	refresh_all();
@@ -726,7 +760,7 @@ juce::String Component::catalog_draft_result_count_text() const {
 		session.search_index,
 		chrome != nullptr ? chrome->catalog_query() : std::string{},
 		catalog_filter_state.draft, options);
-	return juce_text(localization.draft_result_count(results.total_count));
+	return juce_text(localization.result_count(results.total_count));
 }
 
 void Component::request_internal_preview_async(
@@ -986,13 +1020,6 @@ void Component::refresh_controls() {
 			localization.text(localization::MessageId::TitleFatalRecovery));
 	}
 
-	const std::string status =
-		localization.shell_status(localization::ShellStatusFields{
-			.load_status		 = session.load_status,
-			.source				 = session.source,
-			.item_count			 = session.repository.items.size(),
-			.storage_count		 = session.repository.storages.size(),
-			.demo_catalog_active = session.demo_catalog_active});
 	if (chrome != nullptr) {
 		const juce::String draft_result_count =
 			catalog_filter_state.panel_visible
@@ -1003,7 +1030,7 @@ void Component::refresh_controls() {
 			.item_form_mode				= item_form.mode,
 			.storage_form_mode			= storage_form.mode,
 			.title						= title,
-			.status						= juce_text(status),
+			.demo_catalog_active		= session.demo_catalog_active,
 			.catalog_draft_result_count = draft_result_count,
 			.session_fatal				= session.fatal(),
 			.shell_operation_active		= shell_operation.active(),

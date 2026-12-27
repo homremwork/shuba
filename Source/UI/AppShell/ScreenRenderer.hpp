@@ -87,8 +87,8 @@ public:
 		std::function<void(const core::StableIdentifier&)> request_delete_photo;
 		std::function<void(const core::StableIdentifier&)> confirm_delete_photo;
 		std::function<void()> cancel_delete_photo;
-		std::function<void()> apply_catalog_filters;
-		std::function<void()> reset_catalog_filters;
+		std::function<void()> show_catalog_storages;
+		std::function<void()> reset_search;
 		std::function<void(EntityEditResult)> apply_entity_edit_result;
 		std::function<void(EntityEditResult, const core::StableIdentifier&)>
 			apply_photo_edit_result;
@@ -213,6 +213,10 @@ private:
 		const domain::PhotoOwner& owner, ImagePreviewSize target_size,
 		std::optional<std::size_t> immediate_preview_index,
 		bool load_default_previews);
+	void add_list_heading(juce::String title, std::size_t count,
+						  catalog::SearchOrder& order, ResultListState& list);
+	void add_more_results(std::size_t count, ResultListState& list);
+	void add_empty_results(bool storages, bool new_catalog);
 	void add_listing_and_finance_fields();
 	void add_photo_management_deck(
 		std::optional<domain::PhotoOwner> owner,
@@ -260,8 +264,8 @@ private:
 	void request_delete_photo(const core::StableIdentifier& photo_id);
 	void confirm_delete_photo(const core::StableIdentifier& photo_id);
 	void cancel_delete_photo();
-	void apply_catalog_filters();
-	void reset_catalog_filters();
+	void show_catalog_storages();
+	void reset_search();
 	void apply_entity_edit_result(EntityEditResult result);
 	void apply_photo_edit_result(
 		EntityEditResult result,
@@ -321,8 +325,8 @@ private:
 	std::function<void(const core::StableIdentifier&)>
 		confirm_delete_photo_handler;
 	std::function<void()> cancel_delete_photo_handler;
-	std::function<void()> apply_catalog_filters_handler;
-	std::function<void()> reset_catalog_filters_handler;
+	std::function<void()> show_catalog_storages_handler;
+	std::function<void()> reset_search_handler;
 	std::function<void(EntityEditResult)> apply_entity_edit_result_handler;
 	std::function<void(EntityEditResult, const core::StableIdentifier&)>
 		apply_photo_edit_result_handler;

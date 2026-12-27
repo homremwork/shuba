@@ -3,14 +3,16 @@
 #include "UI/AppShell/ContentComponent.hpp"
 #include "UI/View/ScreenText.hpp"
 
+#include <algorithm>
 #include <cstddef>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace shuba::ui {
 namespace {
-constexpr int preview_result_row_height		   = 104;
+constexpr int preview_result_row_height		   = 94;
 constexpr std::size_t compact_chip_label_limit = 18U;
 
 [[nodiscard]] ImagePreviewRequestPriority list_preview_priority(
@@ -36,69 +38,181 @@ constexpr std::size_t compact_chip_label_limit = 18U;
 }
 }	 // namespace
 
-void ScreenRenderer::build_catalog_content() {
-	if (session.degraded()) {
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::CatalogBannerDegraded)),
-						   70, warning_panel_colour(), true);
+void ScreenRenderer::add_list_heading(juce::String title, std::size_t count,
+									  catalog::SearchOrder& order,
+									  ResultListState& list) {
+	using catalog::SearchOrder;
+	using localization::MessageId;
+	const auto sort_label = [](SearchOrder value) {
+		switch (value) {
+			case SearchOrder::BestMatch:
+				return MessageId::CatalogSortSuggested;
+			case SearchOrder::Name:
+				return MessageId::CatalogSortName;
+			case SearchOrder::RecentlyUpdated:
+				return MessageId::CatalogSortRecent;
+			case SearchOrder::OldestUpdated:
+				return MessageId::CatalogSortOldest;
+		}
+		return MessageId::CatalogSortSuggested;
+	};
+
+	const auto label = order == SearchOrder::BestMatch
+						   ? MessageId::CatalogSortTitle
+						   : sort_label(order);
+	content->add_heading(
+		{.title	  = std::move(title),
+		 .count	  = juce::String(static_cast<juce::int64>(count)),
+		 .action  = juce_text(localization.text(label)),
+		 .icon	  = list.sort_expanded ? Icon::Up : Icon::Sort,
+		 .handler = [this, &list] {
+		list.sort_expanded = !list.sort_expanded;
+		refresh_content();
+	}});
+	if (!list.sort_expanded)
+		return;
+
+	std::vector<ChipGridComponent::Action> actions;
+	for (const auto option :
+		 {SearchOrder::BestMatch, SearchOrder::Name,
+		  SearchOrder::RecentlyUpdated, SearchOrder::OldestUpdated}) {
+		actions.push_back(
+			{.label	   = juce_text(localization.text(sort_label(option))),
+			 .selected = option == order,
+			 .handler  = [this, &list, &order, option] {
+			 order = option;
+			 list  = {};
+			 refresh_content();
+		}});
 	}
-	if (session.demo_catalog_active) {
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::CatalogBannerDemo)),
-						   62, accent_colour().withAlpha(0.34f), true);
-	}
+	content->add_chip_grid({}, std::move(actions), 2,
+						   ChipGridComponent::preferred_height(4, 2, false));
+}
 
-	content->add_label(
-		juce_text(localization.catalog_filter_summary(
-			localization::CatalogFilterSummaryKind::Applied,
-			active_filter_summary(catalog_filter_state.applied,
-								  session.repository, localization))),
-		48, surface_colour(), false);
-	if (catalog_filter_state.panel_visible)
-		build_filter_panel();
+void ScreenRenderer::add_more_results(std::size_t count,
+									  ResultListState& list) {
+	if (count <= list.visible)
+		return;
+	auto& more = content->add_button(
+		juce_text(localization.text(localization::MessageId::CatalogShowMore)),
+		52, Icon::Down);
+	more.onClick = [this, &list] {
+		list.visible += ResultListState::page_size;
+		refresh_content();
+	};
+}
 
-	const std::string query = catalog_query();
-	catalog::CatalogSearchOptions options{
-		.include_storage_results_for_empty_query = true};
-	catalog::CatalogSearchResultSet results = catalog::search_catalog(
-		session.search_index, query, catalog_filter_state.applied, options);
-
-	content->add_label(
-		juce_text(localization.catalog_result_count(results.total_count)), 38,
-		surface_colour(), true);
-
-	if (session.repository.items.empty()
-		&& session.repository.storages.empty()) {
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::CatalogEmptyGuidance)),
-						   84, panel_colour(), true);
+void ScreenRenderer::add_empty_results(bool storages, bool new_catalog) {
+	using localization::MessageId;
+	if (!new_catalog) {
+		if (!storages && catalog::normalize_search_text(catalog_query()).empty()
+			&& !has_catalog_filters(catalog_filter_state.applied)) {
+			content->add_empty_state(
+				Icon::Archive,
+				juce_text(localization.text(MessageId::CatalogAllArchived)),
+				juce_text(
+					localization.text(MessageId::CatalogAllArchivedHint)));
+			auto& archive = content->add_button(
+				juce_text(localization.text(MessageId::CatalogIncludeArchived)),
+				56, Icon::Archive);
+			archive.onClick = [this] {
+				catalog_filter_state.applied.include_archived = true;
+				catalog_filter_state.draft = catalog_filter_state.applied;
+				refresh_all();
+			};
+			return;
+		}
+		content->add_empty_state(
+			Icon::Search,
+			juce_text(localization.text(MessageId::CatalogNoMatches)),
+			juce_text(localization.text(MessageId::CatalogNoMatchesHint)));
+		auto& reset = content->add_button(
+			juce_text(localization.text(MessageId::CatalogResetSearch)), 56,
+			Icon::Close);
+		reset.onClick = [this] { reset_search(); };
 		return;
 	}
+	content->add_empty_state(
+		storages ? Icon::Storage : Icon::Item,
+		juce_text(localization.text(storages ? MessageId::StoragesNewTitle
+											 : MessageId::CatalogNewTitle)),
+		juce_text(localization.text(storages ? MessageId::StoragesNewHint
+											 : MessageId::CatalogNewHint)));
+	if (!storages) {
+		auto& add_item = content->add_button(
+			juce_text(localization.text(MessageId::TitleAddItem)), 60,
+			Icon::Item);
+		add_item.onClick = [this] { open_new_item_form(std::nullopt); };
+		add_item.setEnabled(!shell_operation_state.active());
+	}
+	auto& add_storage = content->add_button(
+		juce_text(localization.text(MessageId::TitleAddStorage)), 60,
+		Icon::Storage);
+	add_storage.onClick = [this] { open_new_storage_form(std::nullopt); };
+	add_storage.setEnabled(!shell_operation_state.active());
+}
+
+void ScreenRenderer::build_catalog_content() {
+	using localization::MessageId;
+	if (catalog_filter_state.panel_visible) {
+		build_filter_panel();
+		return;
+	}
+	if (session.degraded()) {
+		auto& review = content->add_button(
+			juce_text(localization.text(MessageId::CatalogReviewIssues)), 48,
+			Icon::Warning);
+		review.onClick = [this] {
+			select_root(RootDestination::BackupRecovery);
+		};
+	}
+	const auto& applied = catalog_filter_state.applied;
+	auto& list			= catalog_filter_state.catalog_list;
+	if (has_catalog_filters(applied)) {
+		auto& filters =
+			content->add_button(juce_text(active_filter_summary(
+									applied, session.repository, localization)),
+								58, Icon::Filters);
+		filters.onClick = [this] {
+			catalog_filter_state.draft		   = catalog_filter_state.applied;
+			catalog_filter_state.panel_visible = true;
+			refresh_all();
+		};
+	}
+	const auto results = catalog::search_catalog(
+		session.search_index, catalog_query(), applied,
+		{.include_storage_results_for_empty_query = true,
+		 .order = catalog_filter_state.order});
 	if (results.total_count == 0U) {
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::CatalogNoResults)),
-						   72, panel_colour(), true);
+		add_empty_results(false, session.repository.items.empty()
+									 && session.repository.storages.empty());
 		return;
 	}
 
 	std::size_t preview_candidate_count{};
 	if (!results.storage_results.empty()) {
-		content->add_label(
-			juce_text(localization.text(
-				localization::MessageId::CatalogHeadingStorages)),
-			36, panel_colour(), true);
+		const auto count = results.storage_results.size();
+		content->add_heading(
+			{.title = juce_text(
+				 localization.text(MessageId::CatalogHeadingStorages)),
+			 .count	  = juce::String(static_cast<juce::int64>(count)),
+			 .action  = juce_text(localization.text(MessageId::CatalogViewAll)),
+			 .icon	  = Icon::Storage,
+			 .handler = [this] { show_catalog_storages(); }});
 		std::vector<CompactStorageCardContent> storage_cards;
-		storage_cards.reserve(results.storage_results.size());
-		for (const catalog::SearchResult& result : results.storage_results) {
-			const ImagePreviewRequestPriority preview_priority =
+		// The full list is accessible through View all, including the current
+		// query.
+		const std::size_t strip_count = std::min<std::size_t>(count, 12U);
+		storage_cards.reserve(strip_count);
+		for (const auto& result :
+			 std::span(results.storage_results).first(strip_count)) {
+			const auto priority =
 				list_preview_priority(preview_candidate_count);
-			if (result.representative_usable_photo_id.has_value())
+			if (result.representative_usable_photo_id)
 				++preview_candidate_count;
-			CompactStorageCardContent card =
-				build_storage_result_compact_card(result, preview_priority);
-			core::StableIdentifier storage_id = result.record_id;
-			card.on_activate				  = [this, storage_id] {
-				open_storage_detail(storage_id);
+			auto card = build_storage_result_compact_card(result, priority);
+			card.on_activate = [this, id = result.record_id] {
+				open_storage_detail(id);
 			};
 			storage_cards.push_back(std::move(card));
 		}
@@ -107,40 +221,28 @@ void ScreenRenderer::build_catalog_content() {
 			CompactStorageStripComponent::preferred_height());
 	}
 
-	if (!results.item_results.empty())
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::CatalogHeadingItems)),
-						   36, panel_colour(), true);
-	for (const catalog::SearchResult& result : results.item_results) {
-		const ImagePreviewRequestPriority preview_priority =
-			list_preview_priority(preview_candidate_count);
-		if (result.representative_usable_photo_id.has_value())
+	const auto count = results.item_results.size();
+	if (count == 0)
+		return;
+	add_list_heading(
+		juce_text(localization.text(MessageId::CatalogHeadingItems)), count,
+		catalog_filter_state.order, list);
+	for (const auto& result :
+		 std::span(results.item_results).first(std::min(count, list.visible))) {
+		const auto priority = list_preview_priority(preview_candidate_count);
+		if (result.representative_usable_photo_id)
 			++preview_candidate_count;
-		PreviewCardBuildResult card =
-			build_item_result_preview_card(result, preview_priority);
-		PreviewCardButtonComponent& button = content->add_preview_card(
+		auto card	 = build_item_result_preview_card(result, priority);
+		auto& button = content->add_preview_card(
 			std::move(card.content), localization, preview_result_row_height);
-		core::StableIdentifier item_id = result.record_id;
-		button.onClick = [this, item_id] { open_item_detail(item_id); };
+		button.onClick = [this, id = result.record_id] {
+			open_item_detail(id);
+		};
 	}
+	add_more_results(count, list);
 }
 
 void ScreenRenderer::build_filter_panel() {
-	catalog::CatalogSearchOptions options{
-		.include_storage_results_for_empty_query = true};
-	const catalog::CatalogSearchResultSet draft_results =
-		catalog::search_catalog(session.search_index, catalog_query(),
-								catalog_filter_state.draft, options);
-	content->add_label(
-		juce_text(localization.draft_result_count(draft_results.total_count)),
-		42, accent_colour().withAlpha(0.35f), true);
-	content->add_label(
-		juce_text(localization.catalog_filter_summary(
-			localization::CatalogFilterSummaryKind::Draft,
-			active_filter_summary(catalog_filter_state.draft,
-								  session.repository, localization))),
-		46, surface_colour(), false);
-
 	const std::vector<std::string> categories =
 		distinct_categories(session.search_index);
 	if (categories.empty()) {
@@ -183,6 +285,8 @@ void ScreenRenderer::build_filter_panel() {
 			.enabled = true,
 			.handler = [this, status] {
 			toggle_status(catalog_filter_state.draft.statuses, status);
+			if (!catalog_filter_state.draft.statuses.empty())
+				catalog_filter_state.draft.include_archived = false;
 			refresh_all();
 		}});
 	}
@@ -238,21 +342,17 @@ void ScreenRenderer::build_filter_panel() {
 			static_cast<int>(session.search_index.storages.size() + 2U),
 			storage_columns));
 
-	content->add_chip_grid(
-		juce_text(
-			localization.text(localization::MessageId::CatalogStorageScope)),
-		{ChipGridComponent::Action{
-			.label	  = juce_text(localization.text(
+	if (catalog_filter_state.draft.storage_id) {
+		auto& nested = content->add_toggle(
+			juce_text(localization.text(
 				localization::MessageId::CatalogNestedContents)),
-			.selected = catalog_filter_state.draft.include_nested_storage,
-			.enabled  = catalog_filter_state.draft.storage_id.has_value(),
-			.handler =
-				[this] {
-		catalog_filter_state.draft.include_nested_storage =
-			!catalog_filter_state.draft.include_nested_storage;
-		refresh_all();
-	}}},
-		1, ChipGridComponent::preferred_height(1, 1));
+			catalog_filter_state.draft.include_nested_storage, 50);
+		nested.onClick = [this] {
+			catalog_filter_state.draft.include_nested_storage =
+				!catalog_filter_state.draft.include_nested_storage;
+			refresh_all();
+		};
+	}
 
 	std::vector<ChipGridComponent::Action> photo_actions;
 	for (catalog::SearchPhotoPresenceFilter filter :
@@ -274,41 +374,16 @@ void ScreenRenderer::build_filter_panel() {
 			localization.text(localization::MessageId::CatalogPhotoPresence)),
 		std::move(photo_actions), 2, ChipGridComponent::preferred_height(4, 2));
 
-	content->add_chip_grid(
-		juce_text(localization.text(localization::MessageId::CatalogShortcuts)),
-		{ChipGridComponent::Action{
-			 .label	   = juce_text(localization.text(
-				 localization::MessageId::CatalogShortcutListed)),
-			 .selected = catalog_filter_state.draft.listed_only,
-			 .enabled  = true,
-			 .handler =
-				 [this] {
-		catalog_filter_state.draft.listed_only =
-			!catalog_filter_state.draft.listed_only;
-		refresh_all();
-	}},
-		 ChipGridComponent::Action{
-			 .label	   = juce_text(localization.text(
-				 localization::MessageId::CatalogShortcutSold)),
-			 .selected = catalog_filter_state.draft.sold_only,
-			 .enabled  = true,
-			 .handler =
-				 [this] {
-		catalog_filter_state.draft.sold_only =
-			!catalog_filter_state.draft.sold_only;
-		refresh_all();
-	}},
-		 ChipGridComponent::Action{
-			 .label	   = juce_text(localization.text(
-				 localization::MessageId::CatalogShortcutArchived)),
-			 .selected = catalog_filter_state.draft.include_archived,
-			 .enabled  = true,
-			 .handler =
-				 [this] {
+	if (!catalog_filter_state.draft.statuses.empty())
+		return;
+	auto& archived = content->add_toggle(
+		juce_text(
+			localization.text(localization::MessageId::CatalogIncludeArchived)),
+		catalog_filter_state.draft.include_archived, 50);
+	archived.onClick = [this] {
 		catalog_filter_state.draft.include_archived =
 			!catalog_filter_state.draft.include_archived;
 		refresh_all();
-	}}},
-		2, ChipGridComponent::preferred_height(3, 2));
+	};
 }
 }	 // namespace shuba::ui

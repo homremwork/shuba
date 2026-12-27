@@ -3,16 +3,18 @@
 #include "UI/AppShell/ContentComponent.hpp"
 #include "UI/View/ScreenText.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <map>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace shuba::ui {
 namespace {
-constexpr int preview_result_row_height = 104;
+constexpr int preview_result_row_height = 94;
 
 [[nodiscard]] ImagePreviewRequestPriority list_preview_priority(
 	std::size_t preview_candidate_index) noexcept {
@@ -42,46 +44,69 @@ std::vector<ItemDetailAction> item_detail_actions(
 }
 
 void ScreenRenderer::build_storages_content() {
-	if (session.demo_catalog_active)
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::CatalogBannerDemo)),
-						   42, accent_colour().withAlpha(0.34f), true);
-
-	const std::string query = storage_query();
-	catalog::StorageSearchFilters filters;
-	catalog::CatalogSearchResultSet results =
-		catalog::search_storages(session.search_index, query, filters);
-	content->add_label(
-		juce_text(localization.catalog_result_count(results.total_count)), 38,
-		panel_colour(), true);
-	if (results.storage_results.empty()) {
-		content->add_label(
-			juce_text(localization.text(
-				localization::MessageId::CatalogStorageNoSelection)),
-			52, panel_colour(), true);
-		juce::Button& add_storage = content->add_button(
-			juce_text(
-				localization.text(localization::MessageId::TitleAddStorage)),
-			42);
-		add_storage.onClick = [this] { open_new_storage_form(std::nullopt); };
-		add_storage.setEnabled(!shell_operation_state.active());
+	using localization::MessageId;
+	if (session.repository.storages.empty()) {
+		add_empty_results(true, true);
 		return;
 	}
-	std::size_t preview_candidate_count{};
-	for (const catalog::SearchResult& result : results.storage_results) {
-		const ImagePreviewRequestPriority preview_priority =
-			list_preview_priority(preview_candidate_count);
-		if (result.representative_usable_photo_id.has_value())
-			++preview_candidate_count;
-		PreviewCardBuildResult card =
-			build_storage_result_preview_card(result, preview_priority);
-		PreviewCardButtonComponent& button = content->add_preview_card(
-			std::move(card.content), localization, preview_result_row_height);
-		core::StableIdentifier storage_id = result.record_id;
-		button.onClick					  = [this, storage_id] {
-			open_storage_detail(storage_id);
+
+	auto& filters = catalog_filter_state.storage_filters;
+	auto& list	  = catalog_filter_state.storage_list;
+	content->add_chip_grid(
+		{},
+		{{.label	= juce_text(localization.text(MessageId::CatalogRootOnly)),
+		  .selected = filters.root_only,
+		  .handler =
+			  [this, &filters, &list] {
+		filters.root_only = !filters.root_only;
+		list			  = {};
+		refresh_content();
+	}},
+		 {.label =
+			  juce_text(localization.text(MessageId::CatalogIncludeArchived)),
+		  .selected = filters.include_archived,
+		  .handler =
+			  [this, &filters, &list] {
+		filters.include_archived = !filters.include_archived;
+		list					 = {};
+		refresh_content();
+	}}},
+		2, ChipGridComponent::preferred_height(2, 2, false));
+	if (filters.photo_presence != catalog::SearchPhotoPresenceFilter::Any) {
+		auto& clear = content->add_button(
+			juce_text(localization.photo_filter_label(filters.photo_presence)),
+			48, Icon::Close);
+		clear.onClick = [this, &filters, &list] {
+			filters.photo_presence = catalog::SearchPhotoPresenceFilter::Any;
+			list				   = {};
+			refresh_content();
 		};
 	}
+
+	const auto results = catalog::search_storages(session.search_index,
+												  storage_query(), filters);
+	const auto count   = results.storage_results.size();
+	if (count == 0U) {
+		add_empty_results(true, false);
+		return;
+	}
+	add_list_heading(
+		juce_text(localization.text(MessageId::CatalogHeadingStorages)), count,
+		filters.order, list);
+	std::size_t preview_candidate_count{};
+	for (const auto& result : std::span(results.storage_results)
+								  .first(std::min(count, list.visible))) {
+		const auto priority = list_preview_priority(preview_candidate_count);
+		if (result.representative_usable_photo_id)
+			++preview_candidate_count;
+		auto card	 = build_storage_result_preview_card(result, priority);
+		auto& button = content->add_preview_card(
+			std::move(card.content), localization, preview_result_row_height);
+		button.onClick = [this, id = result.record_id] {
+			open_storage_detail(id);
+		};
+	}
+	add_more_results(count, list);
 }
 
 void ScreenRenderer::build_item_detail_content() {

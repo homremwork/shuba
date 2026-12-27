@@ -20,6 +20,7 @@
 #include "UI/Session/EntityEditTypes.hpp"
 #include "UI/Session/ImagePreviewSession.hpp"
 #include "UI/Session/PhotoSessionTypes.hpp"
+#include "UI/View/Primitives/Theme.hpp"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -145,7 +146,8 @@ private:
 	void toggle_catalog_filters();
 	void apply_catalog_filters();
 	void close_catalog_filters();
-	void reset_catalog_filters();
+	void reset_search();
+	void show_catalog_storages();
 	void release_catalog_search_focus();
 	void schedule_catalog_search_focus_release();
 	[[nodiscard]] juce::String catalog_draft_result_count_text() const;
@@ -178,6 +180,7 @@ private:
 	void schedule_content_refresh();
 	void timerCallback() override;
 
+	Theme theme;
 	CatalogSessionState session;
 	RouteState route;
 	CatalogFilterState catalog_filter_state;

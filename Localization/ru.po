@@ -1151,6 +1151,102 @@ msgctxt "workflow.preview.scheduler_unavailable"
 msgid "Photo preview is unavailable."
 msgstr "Предпросмотр фотографии недоступен."
 
+msgctxt "chrome.demo"
+msgid "Demo"
+msgstr "Демо"
+
+msgctxt "catalog.review_issues"
+msgid "Some records need attention"
+msgstr "Есть записи с ошибками"
+
+msgctxt "catalog.view_all"
+msgid "View all"
+msgstr "Все"
+
+msgctxt "catalog.show_more"
+msgid "Show more"
+msgstr "Показать ещё"
+
+msgctxt "catalog.sort.title"
+msgid "Sort by"
+msgstr "Сортировка"
+
+msgctxt "catalog.sort.suggested"
+msgid "Best match"
+msgstr "По совпадению"
+
+msgctxt "catalog.sort.recent"
+msgid "Recently updated"
+msgstr "По обновлению"
+
+msgctxt "catalog.sort.name"
+msgid "Name"
+msgstr "По названию"
+
+msgctxt "catalog.sort.oldest"
+msgid "Oldest update"
+msgstr "Сначала старые"
+
+msgctxt "catalog.storage.root_only"
+msgid "Top level"
+msgstr "Верхний уровень"
+
+msgctxt "catalog.filters.include_archived"
+msgid "Include archived"
+msgstr "Включая архив"
+
+msgctxt "catalog.reset_search"
+msgid "Reset search and filters"
+msgstr "Сбросить поиск и фильтры"
+
+msgctxt "catalog.new_title"
+msgid "Your catalog is empty"
+msgstr "Каталог пока пуст"
+
+msgctxt "catalog.new_hint"
+msgid "Start with an item or a place to store it."
+msgstr "Добавьте вещь или место хранения."
+
+msgctxt "catalog.no_matches"
+msgid "No matches"
+msgstr "Ничего не найдено"
+
+msgctxt "catalog.no_matches_hint"
+msgid "Try another name, tag or location."
+msgstr "Попробуйте другое название, тег или место."
+
+msgctxt "storage.new_title"
+msgid "Where do you keep things?"
+msgstr "Где вы храните вещи?"
+
+msgctxt "storage.new_hint"
+msgid "Add a room, a shelf or a box. You can put one inside another."
+msgstr "Добавьте комнату, полку или коробку. Места хранения можно вкладывать друг в друга."
+
+msgctxt "catalog.item.unassigned"
+msgid "No storage"
+msgstr "Без места хранения"
+
+msgctxt "catalog.item.missing_storage"
+msgid "Missing storage"
+msgstr "Хранилище не найдено"
+
+msgctxt "catalog.storage.missing_parent"
+msgid "Missing parent"
+msgstr "Родитель не найден"
+
+msgctxt "catalog.storage.in_archive"
+msgid "Archived storage"
+msgstr "Хранилище в архиве"
+
+msgctxt "catalog.all_archived"
+msgid "Everything is archived"
+msgstr "Все записи в архиве"
+
+msgctxt "catalog.all_archived_hint"
+msgid "Include archived records to browse your items and storages."
+msgstr "Включите показ архива, чтобы увидеть свои предметы и хранилища."
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr "Операция уже выполняется."

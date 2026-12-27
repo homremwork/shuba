@@ -221,11 +221,9 @@ ChipGridComponent::ChipGridComponent(juce::String title_value,
 		button->setToggleState(action.selected, juce::dontSendNotification);
 		button->setEnabled(action.enabled);
 		button->setTooltip(action.label);
-		button->setColour(juce::TextButton::buttonColourId,
-						  action.selected ? accent_colour().withAlpha(0.78f)
-										  : surface_colour());
-		button->setColour(juce::TextButton::buttonOnColourId,
-						  accent_colour().withAlpha(0.78f));
+		button->setColour(juce::TextButton::buttonOnColourId, accent_colour());
+		button->setColour(juce::TextButton::textColourOnId,
+						  background_colour());
 		button->onClick = std::move(action.handler);
 		addAndMakeVisible(*button);
 		buttons.push_back(std::move(button));
@@ -238,15 +236,16 @@ int ChipGridComponent::preferred_height(int action_count,
 	const int safe_columns = std::max(1, column_count_value);
 	const int row_count =
 		std::max(1, (action_count + safe_columns - 1) / safe_columns);
-	return (has_title ? 30 : 12) + row_count * 34 + 10;
+	return (has_title ? 44 : 0) + row_count * 50;
 }
 
 void ChipGridComponent::resized() {
-	juce::Rectangle<int> area = getLocalBounds().reduced(10, 8);
+	juce::Rectangle<int> area =
+		title.isEmpty() ? getLocalBounds() : getLocalBounds().reduced(10, 8);
 	if (!title.isEmpty())
-		area.removeFromTop(22);
+		area.removeFromTop(28);
 	const int gap			= 6;
-	const int button_height = 28;
+	const int button_height = 44;
 	const int button_width	= std::max(
 		1, (area.getWidth() - gap * (column_count - 1)) / column_count);
 	for (std::size_t index = 0; index < buttons.size(); ++index) {
@@ -260,14 +259,14 @@ void ChipGridComponent::resized() {
 
 void ChipGridComponent::paint(juce::Graphics& graphics) {
 	graphics.fillAll(background_colour());
-	draw_card_background(graphics, getLocalBounds(), panel_colour(), false);
 	if (title.isEmpty())
 		return;
+	draw_card_background(graphics, getLocalBounds(), panel_colour(), false);
 
 	juce::Rectangle<int> title_area = getLocalBounds().reduced(12, 8);
 	title_area.setHeight(20);
 	graphics.setColour(text_colour());
-	graphics.setFont(juce::FontOptions(13.5f, juce::Font::bold));
+	graphics.setFont(juce::FontOptions(15.5f, juce::Font::bold));
 	graphics.drawFittedText(title, title_area, juce::Justification::centredLeft,
 							1, 0.90f);
 }
