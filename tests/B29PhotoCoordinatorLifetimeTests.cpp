@@ -75,6 +75,9 @@ public:
 	}
 
 	void abandon_pending_completion() { completion_handler = {}; }
+	[[nodiscard]] auto copy_pending_completion() const {
+		return completion_handler;
+	}
 
 	void complete_with_cancellation() {
 		REQUIRE(completion_handler);
@@ -721,5 +724,126 @@ TEST_CASE(
 		CHECK(route.selected_photo_owner == owner);
 		CHECK(route.selected_photo_id != selected);
 		CHECK_FALSE(harness.photo_display.pending_delete_photo_id);
+	}
+}
+
+TEST_CASE(
+	"A late photo selection never stages files for another draft or catalog",
+	"[b29][photo-coordinator][picker]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	CoordinatorHarness harness;
+	harness.route.destination		   = ui::RootDestination::ItemForm;
+	harness.session.catalog_id		   = require_identifier("original");
+	auto dependencies				   = harness.dependencies();
+	std::size_t submissions			   = 0;
+	dependencies.begin_shell_operation = [&](auto, auto) { ++submissions; };
+	ui::PhotoCoordinator coordinator{std::move(dependencies)};
+	coordinator.request_add_pending_item_photos();
+	REQUIRE(harness.photo_selection.has_pending_completion());
+	SECTION("returning to a new blank item in the same catalog") {
+		harness.feedback.clear_photo();
+		harness.item_form = {};
+	}
+	SECTION("another screen") {
+		harness.route.destination = ui::RootDestination::StorageForm;
+	}
+	SECTION("an existing item replaced the draft") {
+		harness.item_form.mode				= ui::FormMode::Edit;
+		harness.item_form.draft.existing_id = require_identifier("other-item");
+	}
+	SECTION("the user is deciding whether to discard edits") {
+		harness.route.reviewing_discard = true;
+	}
+	SECTION("a catalog switch") {
+		harness.session.catalog_id = require_identifier("replacement");
+	}
+	SECTION("a save is already running") {
+		harness.shell_operation_state.state = ui::ShellOperationState::Running;
+	}
+	harness.feedback.photo_message = "current feedback";
+	harness.photo_selection.complete_with_sources(
+		{platform::make_opaque_content_source("content://provider/photos/late",
+											  "late.jpg")});
+	CHECK(submissions == 0);
+	CHECK(harness.feedback.photo_message == "current feedback");
+	CHECK(harness.item_form.pending_photos.empty());
+	CHECK(harness.refresh_count == 0);
+}
+
+TEST_CASE(
+	"Photo picker results belong to a single visit and can complete only once",
+	"[b29][photo-coordinator][picker]") {
+	using namespace shuba;
+	CoordinatorHarness harness;
+	harness.route.destination = ui::RootDestination::StorageForm;
+	const auto id			  = require_identifier("candidate");
+	ui::PhotoCoordinator coordinator{harness.dependencies()};
+	SECTION("late storage picker cannot overwrite another picker's feedback") {
+		coordinator.request_add_pending_storage_photos();
+		auto late = harness.photo_selection.copy_pending_completion();
+		coordinator.request_add_pending_storage_photos();
+		late(platform::platform_value_user_cancelled<
+			 std::vector<platform::ContentSourceDescriptor>>());
+		CHECK(harness.refresh_count == 0);
+		CHECK(harness.feedback.photo_message
+			  == harness.localization.text(
+				  localization::MessageId::PhotosSelectPendingStorage));
+		harness.photo_selection.complete_with_cancellation();
+		CHECK(harness.refresh_count == 1);
+	}
+	SECTION("a second callback is ignored") {
+		coordinator.request_add_pending_storage_photos();
+		auto twice = harness.photo_selection.copy_pending_completion();
+		harness.photo_selection.complete_with_cancellation();
+		REQUIRE(harness.refresh_count == 1);
+		harness.feedback.photo_message = "latest message";
+		twice(platform::platform_value_user_cancelled<
+			  std::vector<platform::ContentSourceDescriptor>>());
+		CHECK(harness.refresh_count == 1);
+		CHECK(harness.feedback.photo_message == "latest message");
+	}
+	SECTION("a changed item cannot receive a stale import message") {
+		harness.route.destination	   = ui::RootDestination::ItemDetail;
+		harness.route.selected_item_id = id;
+		coordinator.request_add_photos(
+			{.type = domain::PhotoOwnerType::Item, .id = id});
+		harness.route.selected_item_id = require_identifier("different");
+		harness.feedback.photo_message = "changed item";
+		harness.photo_selection.complete_with_cancellation();
+		CHECK(harness.refresh_count == 0);
+		CHECK(harness.feedback.photo_message == "changed item");
+	}
+	SECTION("a photo switch invalidates an export destination") {
+		harness.route.destination		= ui::RootDestination::PhotoViewer;
+		harness.route.selected_photo_id = id;
+		coordinator.request_export_photo(id);
+		harness.route.selected_photo_id = require_identifier("different");
+		harness.document_export.complete_with_cancellation();
+		CHECK(harness.refresh_count == 0);
+		CHECK(harness.feedback.photo_message.empty());
+	}
+	SECTION("a busy export does not open a destination picker") {
+		harness.shell_operation_state.state = ui::ShellOperationState::Running;
+		coordinator.request_export_photo(id);
+		CHECK_FALSE(harness.document_export.has_pending_completion());
+	}
+	SECTION("an empty selection does not start a direct import") {
+		coordinator.request_add_photos(
+			{.type = domain::PhotoOwnerType::Storage, .id = id});
+		harness.photo_selection.complete_with_sources({});
+		CHECK(harness.feedback.photo_message
+			  == harness.localization.text(
+				  localization::MessageId::PhotosPendingNoneSelected));
+		CHECK(harness.refresh_count == 1);
+	}
+	SECTION("a successful status without a selection is handled as a failure") {
+		coordinator.request_add_pending_storage_photos();
+		auto empty = harness.photo_selection.copy_pending_completion();
+		empty({});
+		CHECK(harness.feedback.photo_message
+			  == harness.localization.text(
+				  localization::MessageId::PhotosSelectionFailed));
+		CHECK(harness.refresh_count == 1);
 	}
 }

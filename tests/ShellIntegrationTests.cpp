@@ -209,6 +209,55 @@ bool has_title(juce::Component& parent, const juce::String& text) {
 	return false;
 }
 
+TEST_CASE("Only the picker opened by the current draft can update it",
+		  "[ui][shell][photo][picker]") {
+	struct DeferredPhotos final : platform::PhotoSelectionService {
+		std::vector<platform::PhotoSelectionCompletion> callbacks;
+		core::OperationResult request_photo_selection(
+			const platform::PhotoSelectionRequest&,
+			platform::PhotoSelectionCompletion completion) override {
+			callbacks.push_back(std::move(completion));
+			return core::OperationResult::success();
+		}
+	} picker;
+	ShellFixture fixture;
+	fixture.services.photo_selection = &picker;
+	const auto original				 = fixture.load();
+	const auto before				 = fixture.snapshot();
+	const auto cancelled			 = platform::platform_value_user_cancelled<
+					std::vector<platform::ContentSourceDescriptor>>();
+	const auto notice =
+		ui::juce_text(fixture.loc.text(Message::PhotosSelectionCancelled));
+	{
+		ui::Component shell(original, fixture.services);
+		shell.setSize(360, 640);
+		REQUIRE(shell.handle_system_back());
+		fixture.press(shell, Message::NavigationAdd);
+		fixture.press(shell, Message::AddWithPhotos);
+		REQUIRE(picker.callbacks.size() == 1);
+		REQUIRE(shell.handle_system_back());
+		fixture.press(shell, Message::AddWithPhotos);
+		REQUIRE(picker.callbacks.size() == 2);
+		shell.handle_application_suspended();
+		shell.handle_application_resumed();
+		shell.setSize(640, 360);
+		picker.callbacks.front()(cancelled);
+		CHECK_FALSE(has_title(shell, notice));
+		picker.callbacks.back()(cancelled);
+		CHECK(has_title(shell, notice));
+		fixture.press(shell, Message::PhotoAdd);
+		REQUIRE(picker.callbacks.size() == 3);
+		REQUIRE(shell.handle_system_back());
+		fixture.press(shell, Message::TitleAddItem);
+		picker.callbacks.back()(cancelled);
+		CHECK_FALSE(has_title(shell, notice));
+		fixture.press(shell, Message::PhotoAdd);
+		REQUIRE(picker.callbacks.size() == 4);
+	}
+	picker.callbacks.back()(cancelled);
+	CHECK(fixture.snapshot() == before);
+}
+
 void press_copy(ui::Component& shell) {
 	auto* button = dynamic_cast<juce::Button*>(
 		ui::find_guide_target(shell, Target::LocalCopy));

@@ -87,6 +87,7 @@ public:
 		bool debug_demo_seed_enabled{};
 		platform::DocumentImportService* document_import{};
 		platform::DocumentExportService* document_export{};
+		platform::PhotoSelectionService* photo_selection{};
 	};
 
 	Component(CatalogSessionState session_state,

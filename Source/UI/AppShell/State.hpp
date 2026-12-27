@@ -181,7 +181,11 @@ struct FeedbackState final {
 	std::string photo_message;
 	std::vector<core::Diagnostic> photo_diagnostics;
 	bool photo_details_expanded{};
+	// Clearing a visit also retires any picker it opened, even when the
+	// next screen is another new draft with no record ID.
+	std::uint64_t photo_generation{};
 	void clear_photo() {
+		++photo_generation;
 		photo_details_expanded = false;
 		photo_message.clear();
 		photo_diagnostics.clear();

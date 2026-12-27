@@ -185,8 +185,8 @@ Component::Component(CatalogSessionState session_state,
 		apply_shell_operation_failure(job_type, generation, std::move(failure));
 	}});
 
-	photo_coordinator = std::make_unique<PhotoCoordinator>(
-		PhotoCoordinator::Dependencies{
+	photo_coordinator =
+		std::make_unique<PhotoCoordinator>(PhotoCoordinator::Dependencies{
 			.session					= session,
 			.route						= route,
 			.item_form					= item_form,
@@ -197,7 +197,9 @@ Component::Component(CatalogSessionState session_state,
 			.identifiers				= edit_identifiers,
 			.clock						= edit_clock,
 			.operation_gate				= ui_operation_gate,
-			.photo_selection_service	= photo_selection_service,
+			.photo_selection_service	= platform_services.photo_selection
+											  ? *platform_services.photo_selection
+											  : photo_selection_service,
 			.document_export_service	= document_export_service,
 			.content_staging_service	= content_staging_service,
 			.source_fingerprint_service = source_fingerprint_service,

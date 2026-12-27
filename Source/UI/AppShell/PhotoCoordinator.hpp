@@ -4,6 +4,7 @@
 #include "Core/Clock.hpp"
 #include "Core/Identifier.hpp"
 #include "Core/OperationGate.hpp"
+#include "Localization/MessageId.hpp"
 #include "Platform/PlatformServices.hpp"
 #include "UI/AppShell/OperationRunner.hpp"
 #include "UI/AppShell/State.hpp"
@@ -89,6 +90,26 @@ private:
 		Item,
 		Storage,
 	};
+
+	struct PickerVisit final {
+		std::uint64_t generation{};
+		RootDestination destination{};
+		std::optional<core::StableIdentifier> catalog_id;
+		std::optional<domain::PhotoOwner> owner;
+		std::optional<core::StableIdentifier> photo_id;
+
+		friend bool operator==(const PickerVisit&,
+							   const PickerVisit&) = default;
+	};
+	using SelectedSources = std::vector<platform::ContentSourceDescriptor>;
+	[[nodiscard]] PickerVisit picker_visit() const;
+	[[nodiscard]] bool finish_picker(const PickerVisit& visit);
+	void select_photos(localization::MessageId prompt,
+					   std::function<void(SelectedSources)> selected);
+	void submit_direct_import(const domain::PhotoOwner& owner,
+							  SelectedSources sources);
+	void submit_pending_import(PendingPhotoDraftTarget target,
+							   SelectedSources sources);
 
 	void submit_photo_edit(
 		ShellOperationJobType type, const core::StableIdentifier& photo_id,
