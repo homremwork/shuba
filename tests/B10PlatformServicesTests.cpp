@@ -1,12 +1,17 @@
 #include "Core/Clock.hpp"
 #include "Core/OperationGate.hpp"
+#include "Platform/ContentTransfer.hpp"
+#include "Platform/JuceAndroidServices.hpp"
 #include "Platform/LinuxFakes.hpp"
+
+#include <catch2/generators/catch_generators.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <string>
@@ -513,4 +518,242 @@ TEST_CASE("B10 operation helper integrates gate progress and cancellation",
 
 	started.operation->release();
 	REQUIRE_FALSE(gate.is_busy());
+}
+
+namespace {
+struct CancelCopy final : shuba::platform::ProgressSink {
+	shuba::platform::ManualCancellationToken token;
+	bool completed{};
+	void publish_progress(shuba::platform::ProgressEvent event) override {
+		if (event.phase == "copying")
+			token.request_cancellation();
+		completed |= event.phase == "copy-completed";
+	}
+};
+}	 // namespace
+
+TEST_CASE("Staging owns a new file and refuses to replace other content",
+		  "[platform][staging]") {
+	using namespace shuba::platform;
+	namespace fs = std::filesystem;
+	TemporaryDirectory temp{"shuba-staging-collision"};
+	const auto source  = temp.path() / "source.jpg";
+	const auto outside = temp.path() / "keep.jpg";
+	const auto stage   = temp.path() / "stage";
+	const auto output  = stage / "part.jpg";
+	write_text(source, "source");
+	write_text(outside, "unrelated");
+	fs::create_directory(stage);
+	LinuxFakeContentStagingService fake;
+	JuceAndroidContentStagingService juce_service;
+	const bool use_android = GENERATE(false, true);
+	CAPTURE(use_android);
+	ContentStagingService& service =
+		use_android ? static_cast<ContentStagingService&>(juce_service) : fake;
+	ProgressCollector progress;
+	ManualCancellationToken token;
+	ContentStagingRequest request{.source = make_local_file_source(source),
+								  .target_directory = stage,
+								  .target_file_name = "part.jpg"};
+	const auto copy = [&] {
+		return service.stage_content(request, context(), progress, token);
+	};
+	SECTION("an earlier operation owns the name") {
+		write_text(output, "previous");
+		CHECK(copy().failed());
+		CHECK(read_text(output) == "previous");
+	}
+	SECTION("the file itself is the requested target") {
+		request.target_directory = source.parent_path();
+		request.target_file_name = source.filename().string();
+		CHECK(copy().failed());
+	}
+	SECTION("the target must not be a link") {
+		fs::create_symlink(outside, output);
+		CHECK(copy().failed());
+		CHECK(fs::is_symlink(output));
+	}
+	SECTION("a broken link still reserves the name") {
+		fs::create_symlink(stage / "absent", output);
+		CHECK(copy().failed());
+		CHECK_FALSE(fs::exists(stage / "absent"));
+		CHECK(fs::is_symlink(output));
+	}
+	SECTION("the staging directory cannot redirect writes") {
+		fs::create_directory_symlink(stage, temp.path() / "alias");
+		request.target_directory = temp.path() / "alias";
+		CHECK(copy().failed());
+		CHECK_FALSE(fs::exists(output));
+	}
+	SECTION("target must be one file name") {
+		request.target_file_name = "../keep.jpg";
+		CHECK(copy().failed());
+		CHECK(fs::is_empty(stage));
+	}
+	SECTION("an empty or short read is never a successful photo selection") {
+		request.source.byte_count = 128;
+		CHECK(copy().failed());
+		CHECK_FALSE(fs::exists(output));
+	}
+	SECTION("cancellation during the final block cleans the partial copy") {
+		CancelCopy sink;
+		auto result =
+			service.stage_content(request, context(), sink, sink.token);
+		CHECK(result.was_user_cancelled());
+		CHECK_FALSE(sink.completed);
+		CHECK_FALSE(fs::exists(output));
+	}
+	CHECK(read_text(source) == "source");
+	CHECK(read_text(outside) == "unrelated");
+}
+
+TEST_CASE("Local document copy publishes the completed file only",
+		  "[platform][export]") {
+	using namespace shuba::platform;
+	namespace fs = std::filesystem;
+	TemporaryDirectory temp{"shuba-file-export"};
+	const auto source = temp.path() / "archive.zip";
+	const auto target = temp.path() / "selected.zip";
+	write_text(source, "new export");
+	write_text(target, "previous export");
+	LinuxFakeDocumentExportService fake;
+	JuceAndroidDocumentExportService juce_service;
+	const bool use_android = GENERATE(false, true);
+	CAPTURE(use_android);
+	DocumentExportService& service =
+		use_android ? static_cast<DocumentExportService&>(juce_service) : fake;
+	DocumentCopyRequest request{
+		.temp_source_path = source,
+		.destination	  = make_local_file_destination(target)};
+	CancelCopy sink;
+	ProgressCollector progress;
+	ManualCancellationToken token;
+	const auto copy = [&] {
+		return service.copy_file_to_destination(request, context(), progress,
+												token);
+	};
+	SECTION("cancel before opening the document") {
+		token.request_cancellation();
+		CHECK(copy().was_user_cancelled());
+	}
+	SECTION("cancel before replacing the previous export") {
+		CHECK(
+			service
+				.copy_file_to_destination(request, context(), sink, sink.token)
+				.was_user_cancelled());
+		CHECK_FALSE(sink.completed);
+	}
+	SECTION("never truncate the source when it is also selected") {
+		request.destination = make_local_file_destination(source);
+		CHECK(copy().failed());
+	}
+	SECTION("a selected link must leave the target intact") {
+		const auto link = temp.path() / "alias.zip";
+		fs::create_symlink(target, link);
+		request.destination = make_local_file_destination(link);
+		CHECK(copy().failed());
+		REQUIRE(fs::is_symlink(link));
+		fs::remove(link);
+	}
+	SECTION("a regular destination is replaced after the full copy") {
+		REQUIRE(copy().succeeded());
+		CHECK(read_text(target) == "new export");
+		REQUIRE_FALSE(progress.events().empty());
+		CHECK(progress.events().back().phase == "copy-completed");
+		CHECK(std::distance(fs::directory_iterator(temp.path()),
+							fs::directory_iterator{})
+			  == 2);
+		return;
+	}
+	CHECK(read_text(source) == "new export");
+	CHECK(read_text(target) == "previous export");
+	CHECK(std::distance(fs::directory_iterator(temp.path()),
+						fs::directory_iterator{})
+		  == 2);
+}
+
+TEST_CASE(
+	"Provider transfers check write, finalization and advertised length before "
+	"reporting success",
+	"[platform][documents]") {
+	using namespace shuba::platform;
+	ProgressCollector events;
+	ManualCancellationToken token;
+	const auto operation = context(ProgressOperationType::BackupExport);
+	const ContentTransfer transfer{operation, events, token};
+	std::size_t written{};
+	int finalizations{}, reads{};
+	bool write_success{true}, finish_success{true};
+	ContentTransfer::Input input{
+		.size = 3U,
+		.read = [&reads](std::span<char> buffer) -> std::optional<std::size_t> {
+		if (++reads > 1)
+			return 0;
+		buffer[0] = 'A';
+		buffer[1] = 'B';
+		buffer[2] = 'C';
+		return 3;
+	}};
+	const ContentTransfer::Output output{
+		.write = [&](std::span<const char> bytes) {
+		written += bytes.size();
+		return write_success;
+	}, .finish = [&] {
+		++finalizations;
+		return finish_success;
+	}};
+	bool expect_complete{};
+	auto did_finish = [&] {
+		return !events.events().empty()
+			   && events.events().back().phase == "copy-completed";
+	};
+	SECTION("an unknown provider size can still yield a complete document") {
+		input.size = GENERATE(std::optional<std::uint64_t>{},
+							  std::optional<std::uint64_t>{0});
+		REQUIRE(transfer.export_document(input, output).succeeded());
+		CHECK(written == 3);
+		CHECK(finalizations == 1);
+		expect_complete = true;
+	}
+	SECTION("short and overlong streams are rejected") {
+		input.size = GENERATE(1U, 5U);
+		CHECK(transfer.export_document(input, output).category()
+			  == shuba::core::OperationResultCategory::SourceUnavailable);
+		CHECK(finalizations == 0);
+	}
+	SECTION("a failed provider write is never finalized") {
+		write_success = false;
+		CHECK(transfer.export_document(input, output).category()
+			  == shuba::core::OperationResultCategory::DestinationUnavailable);
+		CHECK(finalizations == 0);
+	}
+	SECTION("a refused flush or close is a write failure") {
+		finish_success = false;
+		CHECK(transfer.export_document(input, output).category()
+			  == shuba::core::OperationResultCategory::DestinationUnavailable);
+		CHECK(finalizations == 1);
+	}
+	SECTION("a cancelled read is discarded before writing to the destination") {
+		input.read = [&token](std::span<char>) {
+			token.request_cancellation();
+			return 1U;
+		};
+		CHECK(transfer.export_document(input, output).was_user_cancelled());
+		CHECK(written == 0);
+		CHECK(finalizations == 0);
+	}
+	SECTION(
+		"a provider read failure or empty file is rejected even with no known "
+		"size") {
+		input.size.reset();
+		auto n	   = GENERATE(std::optional<std::size_t>{},
+							  std::optional<std::size_t>{0},
+							  std::optional<std::size_t>{65536});
+		input.read = [n](std::span<char>) { return n; };
+		CHECK(transfer.export_document(input, output).category()
+			  == shuba::core::OperationResultCategory::SourceUnavailable);
+		CHECK(written == 0);
+		CHECK(finalizations == 0);
+	}
+	CHECK(did_finish() == expect_complete);
 }

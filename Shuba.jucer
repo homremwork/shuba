@@ -131,6 +131,10 @@
               resource="0" file="Source/Platform/AndroidPreviousExit.cpp"/>
         <FILE id="androidpreviousexithpp" name="AndroidPreviousExit.hpp" compile="0"
               resource="0" file="Source/Platform/AndroidPreviousExit.hpp"/>
+        <FILE id="contenttransfercpp" name="ContentTransfer.cpp" compile="1"
+              resource="0" file="Source/Platform/ContentTransfer.cpp"/>
+        <FILE id="contenttransferhpp" name="ContentTransfer.hpp" compile="0"
+              resource="0" file="Source/Platform/ContentTransfer.hpp"/>
         <FILE id="jxlcodeccpp" name="JpegXlPhotoCodec.cpp" compile="1" resource="0"
               file="Source/Platform/JpegXlPhotoCodec.cpp"/>
         <FILE id="jxlcodechpp" name="JpegXlPhotoCodec.hpp" compile="0" resource="0"

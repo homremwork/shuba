@@ -1,6 +1,7 @@
 #include "Platform/LinuxFakes.hpp"
 
-#include <array>
+#include "Platform/ContentTransfer.hpp"
+
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
@@ -35,134 +36,6 @@ namespace {
 		make_diagnostic(core::DiagnosticSeverity::ActionValidationError,
 						std::move(code), std::move(message),
 						std::move(technical_details)));
-}
-
-[[nodiscard]] PlatformValueResult<std::uint64_t> copy_local_file(
-	const std::filesystem::path& source_path,
-	const std::filesystem::path& destination_path,
-	const PlatformOperationContext& context, ProgressSink& progress_sink,
-	CancellationToken& cancellation_token,
-	core::OperationResultCategory destination_failure_category,
-	std::string_view destination_failure_code) {
-	if (cancellation_token.cancellation_requested())
-		return platform_value_user_cancelled<std::uint64_t>();
-
-	std::error_code error;
-	std::uint64_t total_size{};
-	const std::uintmax_t file_size =
-		std::filesystem::file_size(source_path, error);
-	std::optional<std::uint64_t> total_units;
-	if (!error) {
-		total_size	= static_cast<std::uint64_t>(file_size);
-		total_units = total_size;
-	}
-
-	std::filesystem::create_directories(destination_path.parent_path(), error);
-	if (error) {
-		return platform_value_failure<std::uint64_t>(
-			destination_failure_category,
-			make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
-							std::string(destination_failure_code),
-							"Destination directory could not be created.",
-							error.message()));
-	}
-
-	std::ifstream input{source_path, std::ios::binary};
-	if (!input) {
-		return platform_value_failure<std::uint64_t>(
-			core::OperationResultCategory::SourceUnavailable,
-			make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
-							"source-unavailable",
-							"Source file could not be opened for reading.",
-							source_path.string()));
-	}
-
-	std::ofstream output{destination_path, std::ios::binary | std::ios::trunc};
-	if (!output) {
-		return platform_value_failure<std::uint64_t>(
-			destination_failure_category,
-			make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
-							std::string(destination_failure_code),
-							"Destination file could not be opened for writing.",
-							destination_path.string()));
-	}
-
-	progress_sink.publish_progress(
-		ProgressEvent{.operation_id	  = context.operation_id,
-					  .operation_type = context.operation_type,
-					  .phase		  = "copy-started",
-					  .message_id	  = ProgressMessageId::CopyStarted,
-					  .current_units  = std::uint64_t{0},
-					  .total_units	  = total_units,
-					  .message		  = "Copy started.",
-					  .cancellable	  = true});
-
-	std::array<char, 4096> buffer{};
-	std::uint64_t copied{};
-	while (input) {
-		if (cancellation_token.cancellation_requested()) {
-			output.close();
-			std::filesystem::remove(destination_path, error);
-			return platform_value_user_cancelled<std::uint64_t>();
-		}
-
-		input.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
-		const std::streamsize bytes_read = input.gcount();
-		if (bytes_read <= 0)
-			break;
-
-		output.write(buffer.data(), bytes_read);
-		if (!output) {
-			return platform_value_failure<std::uint64_t>(
-				destination_failure_category,
-				make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
-								std::string(destination_failure_code),
-								"Destination write failed.",
-								destination_path.string()));
-		}
-
-		copied += static_cast<std::uint64_t>(bytes_read);
-		progress_sink.publish_progress(
-			ProgressEvent{.operation_id	  = context.operation_id,
-						  .operation_type = context.operation_type,
-						  .phase		  = "copying",
-						  .message_id	  = ProgressMessageId::Copying,
-						  .current_units  = copied,
-						  .total_units	  = total_units,
-						  .message		  = "Copying content.",
-						  .cancellable	  = true});
-	}
-
-	if (input.bad()) {
-		return platform_value_failure<std::uint64_t>(
-			core::OperationResultCategory::SourceUnavailable,
-			make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
-							"source-read-failed",
-							"Source file could not be read completely.",
-							source_path.string()));
-	}
-
-	output.flush();
-	if (!output) {
-		return platform_value_failure<std::uint64_t>(
-			destination_failure_category,
-			make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
-							std::string(destination_failure_code),
-							"Destination flush failed.",
-							destination_path.string()));
-	}
-
-	progress_sink.publish_progress(
-		ProgressEvent{.operation_id	  = context.operation_id,
-					  .operation_type = context.operation_type,
-					  .phase		  = "copy-completed",
-					  .message_id	  = ProgressMessageId::CopyCompleted,
-					  .current_units  = copied,
-					  .total_units	  = total_units,
-					  .message		  = "Copy completed.",
-					  .cancellable	  = false});
-
-	return platform_value_success<std::uint64_t>(copied);
 }
 
 [[nodiscard]] core::OperationResult require_completion_callback(
@@ -483,18 +356,8 @@ core::OperationResult LinuxFakeDocumentExportService::copy_file_to_destination(
 			"Linux fake document export supports local destinations only.");
 	}
 
-	PlatformValueResult<std::uint64_t> copy_result = copy_local_file(
-		request.temp_source_path, request.destination.local_path, context,
-		progress_sink, cancellation_token,
-		core::OperationResultCategory::DestinationUnavailable,
-		"destination-unavailable");
-	if (copy_result.succeeded())
-		return core::OperationResult::success();
-	if (copy_result.was_user_cancelled())
-		return core::OperationResult::user_cancelled();
-
-	return core::OperationResult::failure(
-		copy_result.category, std::move(copy_result.diagnostics.front()));
+	return ContentTransfer{context, progress_sink, cancellation_token}
+		.export_local(request);
 }
 
 PlatformValueResult<StagedContent>
@@ -518,24 +381,8 @@ LinuxFakeContentStagingService::stage_content(
 						  .byte_count	= request.source.byte_count});
 	}
 
-	const std::filesystem::path target_path =
-		request.target_directory / request.target_file_name;
-	PlatformValueResult<std::uint64_t> copy_result =
-		copy_local_file(request.source.local_path, target_path, context,
-						progress_sink, cancellation_token,
-						core::OperationResultCategory::TemporaryStorageFailure,
-						"temporary-storage-failure");
-	if (copy_result.succeeded()) {
-		return platform_value_success(
-			StagedContent{.staged_path	= target_path,
-						  .display_name = request.source.display_name,
-						  .byte_count	= copy_result.value});
-	}
-	if (copy_result.was_user_cancelled())
-		return platform_value_user_cancelled<StagedContent>();
-
-	return platform_value_failure<StagedContent>(
-		copy_result.category, std::move(copy_result.diagnostics.front()));
+	return ContentTransfer{context, progress_sink, cancellation_token}
+		.stage_local(request);
 }
 
 void SyntheticSourceImageDecodeService::set_decoded_pixels(ImagePixels pixels) {

@@ -17,6 +17,7 @@ else()
 endif()
 
 add_executable(shuba_headless_tests
+	../Source/Platform/JuceAndroidServices.cpp
 	B02HarnessSmokeTests.cpp
 	B03CorePrimitivesTests.cpp
 	B04DomainModelTests.cpp
@@ -102,9 +103,7 @@ endif()
 if(SHUBA_ENABLE_REAL_JPEG_XL_CODEC_TESTS)
 	# Exercise the complete shell with isolated local paths. The production
 	# worker factory references the real codec even when a test uses a fake.
-	target_sources(shuba_headless_tests PRIVATE
-		ShellIntegrationTests.cpp
-		../Source/Platform/JuceAndroidServices.cpp)
+	target_sources(shuba_headless_tests PRIVATE ShellIntegrationTests.cpp)
 	target_link_libraries(shuba_headless_tests PRIVATE shuba_jpeg_xl_codec)
 
 	add_executable(shuba_jpeg_xl_codec_tests

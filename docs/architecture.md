@@ -122,6 +122,8 @@ With explicit acknowledgement, a partial catalog with readable identity can use 
 
 ### Media contract
 
+[Content transfers](../Source/Platform/ContentTransfer.cpp) create staging files exclusively. A cancelled operation can only remove its own partial file. Positive source lengths must match the bytes read. A local export writes a separate file beside the requested destination and renames it after a successful close. Android document grants only cover the selected URI, so a provider write can leave a partial external document. Shuba checks write, flush and close errors before reporting success. The active catalog is independent of the export.
+
 The system picker supplies source handles. Their content is staged into app-private temporary storage before durable import. [`PhotoImportUseCase`](../Source/Catalog/PhotoImport.hpp:72) owns the durable sequence: stage, fingerprint/warn, decode source, encode JPEG XL, write media, commit photo metadata, update derived state, and attempt cleanup on failure.
 
 JPEG XL is the internal format declared by [`PhotoMediaFormat`](../Source/Domain/Domain.hpp:53). JPEG is the user-facing export format. Do not expose JPEG XL as the normal export choice. Duplicate source fingerprints create warnings but do not block import. Photo deletion commits metadata first and then cleans media with diagnostics; it does not rewrite owner records.

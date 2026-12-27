@@ -151,6 +151,7 @@ add_library(shuba_core
 	Source/Domain/Domain.cpp
 	Source/Localization/Language.cpp
 	Source/Platform/AndroidPreviousExit.cpp
+	Source/Platform/ContentTransfer.cpp
 	Source/Platform/LinuxFakes.cpp
 	Source/Platform/PlatformServices.cpp
 	Source/Persistence/CatalogStorage.cpp
