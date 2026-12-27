@@ -505,7 +505,17 @@ std::vector<GuidePosition> find_guide_steps(
 	return results;
 }
 
-GuidePosition guide_entry(GuidePage page) {
+GuidePosition guide_entry(GuidePage page,
+						  const std::function<bool(GuideTarget)>& available) {
+	if (available && (page == Page::Catalog || page == Page::Storages)
+		&& available(Target::ResetSearch)) {
+		const auto topic =
+			page == Page::Catalog ? Topic::Find : Topic::StorageFind;
+		const auto steps = guide_chapter(topic).steps;
+		for (std::size_t index = 0; index < steps.size(); ++index)
+			if (steps[index].target == Target::ResetSearch)
+				return {topic, index};
+	}
 	const auto topic = [page] {
 		switch (page) {
 			case Page::Add:
@@ -575,10 +585,16 @@ GuidePosition guide_entry(GuidePage page) {
 		page = Page::StorageForm;
 	if (page == Page::PendingStorage)
 		page = Page::Pending;
-	for (std::size_t index = 0; index < steps.size(); ++index)
-		if (steps[index].page == page)
+	std::optional<std::size_t> first;
+	for (std::size_t index = 0; index < steps.size(); ++index) {
+		if (steps[index].page != page)
+			continue;
+		if (!first)
+			first = index;
+		if (!available || available(steps[index].target))
 			return {topic, index};
-	return {topic, 0};
+	}
+	return {topic, first.value_or(0)};
 }
 
 bool show_first_run_guide(const CatalogSessionState& session) noexcept {

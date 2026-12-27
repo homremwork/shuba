@@ -32,7 +32,8 @@ public:
 				   std::function<void(GuidePosition)> select_step,
 				   std::function<void()> back);
 	~GuideDirectory() override;
-	void show_topics(GuidePage page, std::optional<GuidePosition> resume);
+	void show_topics(std::optional<GuidePosition> context,
+					 std::optional<GuidePosition> resume);
 	void show_chapter(GuidePosition position);
 	[[nodiscard]] bool clear_search();
 	void resized() override;
@@ -50,7 +51,7 @@ private:
 
 	localization::Localization& localization;
 	std::function<void(GuidePosition)> select;
-	GuidePage live_page{GuidePage::Other};
+	std::optional<GuidePosition> on_screen;
 	std::optional<GuidePosition> resume_at;
 	std::optional<GuidePosition> chapter;
 	std::vector<GuidePosition> matches;

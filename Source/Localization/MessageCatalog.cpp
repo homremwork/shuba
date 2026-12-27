@@ -1935,6 +1935,8 @@ constexpr std::array static_message_table{
 	StaticMessage{MessageId::GuideTextCatalogReset, "guide.catalog_reset.body",
 				  "When a search has no matches, reset the search and filters "
 				  "in one tap. The sort order stays the same."},
+	StaticMessage{MessageId::GuideCompactIndex, "guide.action.compact_index",
+				  "Topics"},
 	StaticMessage{MessageId::ShellOperationBusy, "shell.operation.busy",
 				  "An operation is already in progress."},
 	StaticMessage{MessageId::ShellOperationHeading, "shell.operation.heading",

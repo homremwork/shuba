@@ -226,6 +226,57 @@ void press_guide_button(GuideOverlay& overlay, localization::Localization& loc,
 }
 
 TEST_CASE(
+	"Contextual help prefers a real control without moving the screen behind "
+	"the index",
+	"[ui][guide][context]") {
+	test_support::ScreenHarness screen;
+	juce::Component root;
+	int reveals = 0;
+	GuideOverlay overlay(screen.loc, {.locate = [&](GuideTarget target) {
+		++reveals;
+		return target == GuideTarget::Edit
+				   ? juce::Rectangle<int>{32, 90, 260, 56}
+				   : juce::Rectangle<int>{};
+	}, .available = [](GuideTarget target) {
+		return target == GuideTarget::Edit;
+	}});
+	root.addChildComponent(overlay);
+	root.setSize(340, 620);
+	overlay.layout(root.getLocalBounds(), root.getLocalBounds().reduced(10));
+	overlay.open(Page::Item, true);
+	REQUIRE(overlay.showing_index());
+	CHECK(reveals == 0);
+	press_guide_button(overlay, screen.loc, Message::GuideHere);
+	const auto edit = overlay.position();
+	CHECK(edit.topic == Topic::Edit);
+	CHECK(guide_chapter(edit.topic).steps[edit.step].target
+		  == GuideTarget::Edit);
+	CHECK_FALSE(overlay.current_layout().example);
+	overlay.show_step(guide_entry(Page::Item));
+	CHECK(overlay.current_layout().example);
+	overlay.close();
+	overlay.open(Page::Item);
+	CHECK(overlay.position() == edit);
+	CHECK_FALSE(overlay.current_layout().example);
+	for (const auto& [page, target] :
+		 {std::pair{Page::StorageFilters, GuideTarget::StorageParents},
+		  std::pair{Page::Filters, GuideTarget::Statuses},
+		  std::pair{Page::PendingStorage, GuideTarget::DraftRemove},
+		  std::pair{Page::Pending, GuideTarget::DraftRemove},
+		  std::pair{Page::Catalog, GuideTarget::ResetSearch},
+		  std::pair{Page::Storages, GuideTarget::ResetSearch}}) {
+		const auto position = guide_entry(
+			page,
+			[target](GuideTarget available) { return available == target; });
+		const auto& step = guide_chapter(position.topic).steps[position.step];
+		CHECK(step.target == target);
+		CHECK(same_guide_screen(step.page, page));
+		CHECK(guide_entry(page, [](GuideTarget) { return false; })
+			  == guide_entry(page));
+	}
+}
+
+TEST_CASE(
 	"Guide search covers every step title in both languages and keeps precise "
 	"results first",
 	"[ui][guide][search]") {
@@ -428,6 +479,7 @@ TEST_CASE(
 	juce::Component root;
 	root.addChildComponent(overlay);
 	for (const auto bounds : {juce::Rectangle<int>{0, 0, 320, 568},
+							  juce::Rectangle<int>{0, 0, 480, 300},
 							  juce::Rectangle<int>{0, 0, 676, 338},
 							  juce::Rectangle<int>{0, 0, 390, 844}}) {
 		const auto safe = bounds.withTrimmedTop(24).reduced(10, 12);
@@ -467,7 +519,7 @@ TEST_CASE(
 						REQUIRE(viewport->getViewedComponent() != nullptr);
 						CHECK(viewport->getViewedComponent()->getWidth()
 							  <= viewport->getViewWidth());
-						if (bounds.getWidth() == 390)
+						if (bounds.getHeight() >= 568)
 							CHECK(viewport->getViewedComponent()->getHeight()
 								  <= viewport->getViewHeight());
 					}

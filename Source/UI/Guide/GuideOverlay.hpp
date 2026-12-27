@@ -25,6 +25,8 @@ public:
 	struct Callbacks final {
 		std::function<juce::Rectangle<int>(GuideTarget)> locate;
 		std::function<void()> dismissed;
+		// Check presence without moving the screen behind the directory.
+		std::function<bool(GuideTarget)> available;
 	};
 
 	GuideOverlay(localization::Localization& localization, Callbacks callbacks);

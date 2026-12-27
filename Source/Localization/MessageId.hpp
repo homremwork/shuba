@@ -814,6 +814,7 @@ enum class MessageId : std::uint16_t {
 	GuideTextPlaceReset,
 	GuideTitleCatalogReset,
 	GuideTextCatalogReset,
+	GuideCompactIndex,
 	ShellOperationBusy,
 	ShellOperationHeading,
 	ShellOperationCancel,

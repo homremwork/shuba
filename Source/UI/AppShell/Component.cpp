@@ -495,6 +495,10 @@ void Component::show_guide(bool directory) {
 			viewport.setAccessible(true);
 			if (isShowing())
 				grabKeyboardFocus();
+		}, .available = [this](GuideTarget target) {
+			return find_guide_target(*chrome, target) != nullptr
+				   || (content
+					   && find_guide_target(*content, target) != nullptr);
 		}});
 		addChildComponent(*guide);
 	}

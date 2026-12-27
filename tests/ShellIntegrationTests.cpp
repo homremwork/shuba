@@ -369,6 +369,15 @@ TEST_CASE(
 	count(0);
 	fixture.press(shell, Message::ApplyFilters);
 	CHECK(ui::find_guide_target(shell, Target::ResetSearch));
+	fixture.press(shell, Message::GuideOpen);
+	auto* help = active_guide(shell);
+	REQUIRE(help);
+	const auto position = help->position();
+	CHECK(position.topic == ui::GuideTopic::StorageFind);
+	CHECK(ui::guide_chapter(position.topic).steps[position.step].target
+		  == Target::ResetSearch);
+	CHECK_FALSE(help->current_layout().example);
+	REQUIRE(shell.handle_system_back());
 	fixture.press(shell, Message::Filters);
 	fixture.press(shell, Message::ClearFilters);
 	count(2);

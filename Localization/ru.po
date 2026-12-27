@@ -3010,7 +3010,7 @@ msgstr "Проверьте содержимое хранилища"
 
 msgctxt "guide.archive_warning.body"
 msgid "Archiving keeps the items and nested storages linked. Turn off Archived to leave this place active, or choose Save anyway to archive it."
-msgstr "После архивации связь с предметами и вложенными хранилищами сохранится. Снимите отметку архива, чтобы оставить место активным, или подтвердите сохранение."
+msgstr "Предметы и вложенные хранилища сохранят связь с этим местом. Снимите отметку архива или подтвердите сохранение."
 
 msgctxt "guide.listing_url.title"
 msgid "Keep a link to the listing"
@@ -3042,7 +3042,7 @@ msgstr "Сложите расходы на продажу"
 
 msgctxt "guide.expenses.body"
 msgid "Enter one total for expenses such as shipping and fees. Use the sale currency and exclude the acquisition cost. Enter zero if there were no expenses."
-msgstr "Введите общую сумму расходов, например на доставку и комиссию. Укажите валюту продажи. Стоимость приобретения сюда не входит. Если расходов не было, введите ноль."
+msgstr "Укажите расходы на доставку, комиссии и другие услуги в валюте продажи. Покупку не учитывайте. Если расходов нет, введите ноль."
 
 msgctxt "guide.acquired.title"
 msgid "Record where and when"
@@ -3194,7 +3194,7 @@ msgstr "Следите за текущим этапом"
 
 msgctxt "guide.work.zip.body"
 msgid "The bar follows the current step, like copying or checking files. It can start again when the next step begins. Wait for the final message before closing the app."
-msgstr "Полоса показывает ход текущего этапа, например копирования или проверки. На следующем этапе отсчёт может начаться заново. Прежде чем закрыть приложение, дождитесь результата."
+msgstr "Полоса показывает ход копирования или проверки. На новом этапе отсчёт может начаться заново. Не закрывайте приложение до конца работы."
 
 msgctxt "guide.work.stop.title"
 msgid "Cancel a running task"
@@ -3327,6 +3327,10 @@ msgstr "Вернитесь ко всем записям"
 msgctxt "guide.catalog_reset.body"
 msgid "When a search has no matches, reset the search and filters in one tap. The sort order stays the same."
 msgstr "Если ничего не найдено, сбросьте запрос и фильтры одним нажатием. Выбранная сортировка сохранится."
+
+msgctxt "guide.action.compact_index"
+msgid "Topics"
+msgstr "Темы"
 
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."

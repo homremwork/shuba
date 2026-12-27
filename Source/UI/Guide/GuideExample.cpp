@@ -536,8 +536,23 @@ juce::Rectangle<int> reveal_guide_target(ChromeComponent& chrome,
 		return {};
 	const auto row = content->getLocalArea(control, control->getLocalBounds());
 	const auto window = viewport.getViewArea();
-	if (!window.contains(row))
+	if (!window.contains(row)) {
 		viewport.setViewPosition(0, std::max(0, row.getY() - 10));
+	} else {
+		// If a tall target is centred on a short screen, move it toward
+		// the nearer edge before resorting to scrolling the instructions.
+		const int above = row.getY() - window.getY();
+		const int below = window.getBottom() - row.getBottom();
+		if (std::max(above, below) < 198) {
+			const int towards_top =
+				std::min(above - 6, content->getHeight() - window.getBottom());
+			const int towards_bottom = std::min(below - 6, window.getY());
+			if (below + towards_top > above + towards_bottom && towards_top > 0)
+				viewport.setViewPosition(0, window.getY() + towards_top);
+			else if (towards_bottom > 0)
+				viewport.setViewPosition(0, window.getY() - towards_bottom);
+		}
+	}
 	const auto visible =
 		viewport.getLocalArea(control, control->getLocalBounds())
 			.getIntersection(viewport.getLocalBounds());

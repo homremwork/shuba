@@ -101,10 +101,10 @@ bool GuideDirectory::clear_search() {
 	return true;
 }
 
-void GuideDirectory::show_topics(GuidePage page,
+void GuideDirectory::show_topics(std::optional<GuidePosition> context,
 								 std::optional<GuidePosition> resume) {
 	chapter.reset();
-	live_page = page;
+	on_screen = context;
 	resume_at = resume;
 	reset_query();
 	rebuild();
@@ -126,10 +126,10 @@ void GuideDirectory::add_topics() {
 								   + juce_text("  ·  ") + fraction(*resume_at));
 		resume.onClick = [this, position = *resume_at] { select(position); };
 	}
-	if (live_page != GuidePage::Other && resume_at != guide_entry(live_page)) {
+	if (on_screen && resume_at != on_screen) {
 		auto& here =
 			content.add_button(text(Message::GuideHere), 52, Icon::Help);
-		here.onClick = [this] { select(guide_entry(live_page)); };
+		here.onClick = [this, position = *on_screen] { select(position); };
 	}
 	for (const auto& group : guide_chapters()) {
 		auto& row	= content.add_button(text(group.title), 52, group.icon);

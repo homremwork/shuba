@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -106,7 +107,8 @@ struct GuidePosition final {
 
 [[nodiscard]] std::span<const GuideChapter> guide_chapters();
 [[nodiscard]] const GuideChapter& guide_chapter(GuideTopic topic);
-[[nodiscard]] GuidePosition guide_entry(GuidePage page);
+[[nodiscard]] GuidePosition guide_entry(
+	GuidePage page, const std::function<bool(GuideTarget)>& available = {});
 [[nodiscard]] std::vector<GuidePosition> find_guide_steps(
 	const localization::Localization& localization, std::string_view query);
 [[nodiscard]] bool show_first_run_guide(

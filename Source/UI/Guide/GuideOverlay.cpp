@@ -17,6 +17,7 @@ using Message					  = localization::MessageId;
 using Rect						  = juce::Rectangle<int>;
 constexpr int header_height		  = 48;
 constexpr int footer_height		  = 70;
+constexpr int compact_footer_height = 60;
 constexpr int body_inset		  = 16;
 constexpr int gap				  = 14;
 constexpr int minimum_copy_height = 54;
@@ -29,8 +30,8 @@ struct Placement final {
 };
 
 [[nodiscard]] int side_panel_width(Rect safe) {
-	return safe.getWidth() >= 510 && safe.getHeight() < 404
-			   ? std::min(360, safe.getWidth() * 49 / 100)
+	return safe.getWidth() >= 436 && safe.getHeight() < 412
+			   ? std::min(360, safe.getWidth() / 2)
 			   : 0;
 }
 
@@ -44,8 +45,9 @@ struct Placement final {
 	const auto x	   = std::clamp(focus.getCentreX() - width / 2, safe.getX(),
 									safe.getRight() - width);
 	safe			   = safe.withX(x).withWidth(width);
-	const auto minimum = std::min(
-		header_height + footer_height + minimum_copy_height, safe.getHeight());
+	const auto minimum =
+		std::min(header_height + compact_footer_height + minimum_copy_height,
+				 safe.getHeight());
 	if (focus.getCentreY() <= safe.getCentreY()) {
 		const auto top =
 			std::min(focus.getBottom() + gap, safe.getBottom() - minimum);
@@ -117,27 +119,30 @@ private:
 
 class GuideCopy final : public juce::Component {
 public:
-	int measure(juce::String title, juce::String text, int width) {
+	int measure(juce::String title, juce::String text, int width,
+				bool compact = false) {
 		setTitle(title);
 		setDescription(text);
-		const auto prepare =
-			[width](juce::TextLayout& layout, const juce::String& value,
-					juce::FontOptions options, juce::Colour colour) {
+		const auto prepare = [width, compact](juce::TextLayout& layout,
+											  const juce::String& value,
+											  juce::FontOptions options,
+											  juce::Colour colour) {
 			juce::AttributedString attributed;
 			attributed.append(value, juce::Font(options), colour);
 			attributed.setJustification(juce::Justification::topLeft);
 			attributed.setWordWrap(juce::AttributedString::byWord);
-			attributed.setLineSpacing(2.0f);
+			attributed.setLineSpacing(compact ? 1.0f : 2.0f);
 			layout.createLayout(attributed,
 								static_cast<float>(std::max(1, width)));
 			return static_cast<int>(std::ceil(layout.getHeight()));
 		};
-		body_y =
-			prepare(heading, title, juce::FontOptions(20.0f, juce::Font::bold),
-					text_colour())
-			+ 6;
+		body_y = prepare(heading, title,
+						 juce::FontOptions(compact ? 18.0f : 20.0f,
+										   juce::Font::bold),
+						 text_colour())
+				 + (compact ? 4 : 6);
 		return body_y
-			   + prepare(body, text, juce::FontOptions(16.0f),
+			   + prepare(body, text, juce::FontOptions(compact ? 15.0f : 16.0f),
 						 juce::Colour{0xffd3dfed})
 			   + 3;
 	}
@@ -263,7 +268,7 @@ public:
 		if (chapter)
 			directory_content.show_chapter(current);
 		else
-			directory_content.show_topics(live_page, last_seen);
+			directory_content.show_topics(context, last_seen);
 		update(false);
 		if (chapter)
 			announce(text(guide_chapter(current.topic).title),
@@ -336,10 +341,22 @@ public:
 		const auto placement  = choose_room(safe, focus);
 		edge				  = placement.edge;
 		const auto width	  = placement.room.getWidth();
-		const auto copy_width = std::max(1, width - 2 * body_inset - 4);
-		const auto height =
-			copy.measure(text(step.title), text(step.body), copy_width);
-		const auto wanted_height = height + header_height + footer_height;
+		const auto title	  = text(step.title);
+		const auto body		  = text(step.body);
+		const auto max_height = placement.room.getHeight();
+		int margin			  = body_inset;
+		int copy_width		  = std::max(1, width - 2 * margin - 4);
+		auto height			  = copy.measure(title, body, copy_width);
+		const bool compact =
+			height + header_height + footer_height > max_height;
+		const auto actions_height =
+			compact ? compact_footer_height : footer_height;
+		if (compact) {
+			margin	   = 12;
+			copy_width = std::max(1, width - 2 * margin - 4);
+			height	   = copy.measure(title, body, copy_width, true);
+		}
+		const auto wanted_height = height + header_height + actions_height;
 		auto area				 = position_card(
 			   placement, std::min(wanted_height, placement.room.getHeight()));
 		if (full_target.isEmpty())
@@ -350,9 +367,10 @@ public:
 		close_button.setBounds(header.removeFromRight(48).reduced(2));
 		counter.setBounds(header.removeFromRight(88).reduced(0, 2));
 		counter.display(current);
-		auto footer = area.removeFromBottom(footer_height);
-		progress	= footer.removeFromTop(17).reduced(body_inset, 7);
-		footer		= footer.reduced(12, 3);
+		auto footer = area.removeFromBottom(actions_height);
+		progress	= footer.removeFromTop(compact ? 11 : 17)
+					   .reduced(margin, compact ? 4 : 7);
+		footer = footer.reduced(12, compact ? 1 : 3);
 		previous.setBounds(footer.removeFromLeft(46).withHeight(46));
 		previous.setEnabled(current.step > 0);
 		footer.removeFromLeft(6);
@@ -360,11 +378,14 @@ public:
 						   .withHeight(46));
 		footer.removeFromRight(6);
 		contents.setBounds(footer.withHeight(46));
+		contents.setButtonText(text(contents.getWidth() < 102
+										? Message::GuideCompactIndex
+										: Message::GuideIndex));
 		label(next, text(current.step + 1 == group.steps.size()
 							 ? Message::GuideDone
 							 : Message::GuideNext));
-		header_area = header.withTrimmedLeft(body_inset).withTrimmedRight(4);
-		viewport.setBounds(area.reduced(body_inset, 0));
+		header_area = header.withTrimmedLeft(margin).withTrimmedRight(4);
+		viewport.setBounds(area.reduced(margin, 0));
 		copy.setSize(copy_width, height);
 		overlay.repaint();
 	}
@@ -386,11 +407,26 @@ public:
 		}
 		geometry.example = full_target.isEmpty();
 		if (geometry.example) {
-			auto frame = make_guide_example(
-				step, localization, overlay.getLocalBounds(), scene,
+			// A narrow landscape column can clip the caption or the selected
+			// option in a group. Lay out only these read-only examples at a
+			// usable width, then map their highlight back to shell coordinates.
+			const float factor =
+				side_panel_width(safe) > 0
+					? std::clamp(272.0f
+									 / static_cast<float>(
+										 std::max(1, scene.getWidth())),
+								 1.0f, 1.32f)
+					: 1.0f;
+			const float scale =
 				juce::Component::getApproximateScaleFactorForComponent(
-					&overlay));
-			full_target = frame.highlight;
+					&overlay);
+			auto frame = make_guide_example(
+				step, localization,
+				(overlay.getLocalBounds().toFloat() * factor).toNearestInt(),
+				(scene.toFloat() * factor).toNearestInt(), scale / factor);
+			full_target = (frame.highlight.toFloat() / factor)
+							  .toNearestInt()
+							  .getIntersection(scene);
 			background	= std::move(frame.image);
 		}
 	}
@@ -457,6 +493,7 @@ public:
 	localization::Localization& localization;
 	Callbacks callbacks;
 	GuidePage live_page{GuidePage::Other};
+	std::optional<GuidePosition> context;
 	GuidePosition current;
 	bool directory{};
 	bool can_resume{};
@@ -494,12 +531,16 @@ void GuideOverlay::layout(Rect bounds, Rect safe) {
 
 void GuideOverlay::open(GuidePage page, bool directory) {
 	presentation->live_page = page;
+	presentation->context.reset();
+	if (page != GuidePage::Other)
+		presentation->context =
+			guide_entry(page, presentation->callbacks.available);
 	setVisible(true);
 	toFront(false);
 	if (directory)
 		presentation->index(false);
 	else
-		show_step(guide_entry(page));
+		show_step(presentation->context.value_or(GuidePosition{}));
 }
 
 void GuideOverlay::show_step(GuidePosition position) {
@@ -539,6 +580,20 @@ bool GuideOverlay::keyPressed(const juce::KeyPress& key) {
 		return handle_back();
 	if (presentation->directory)
 		return false;
+	if (key == juce::KeyPress::upKey || key == juce::KeyPress::downKey
+		|| key == juce::KeyPress::pageUpKey
+		|| key == juce::KeyPress::pageDownKey) {
+		auto& viewport = presentation->viewport;
+		const auto increment =
+			key == juce::KeyPress::upKey || key == juce::KeyPress::downKey
+				? 32
+				: std::max(32, viewport.getViewHeight() - 18);
+		const bool up =
+			key == juce::KeyPress::upKey || key == juce::KeyPress::pageUpKey;
+		viewport.setViewPosition(
+			0, viewport.getViewPositionY() + (up ? -increment : increment));
+		return true;
+	}
 	if (key == juce::KeyPress::leftKey) {
 		presentation->move(-1);
 		return true;
