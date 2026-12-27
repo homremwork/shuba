@@ -200,4 +200,13 @@ struct StorageSearchFilters final {
 [[nodiscard]] CatalogSearchResultSet search_storages(
 	const SearchIndex& index, std::string_view query,
 	const StorageSearchFilters& filters = StorageSearchFilters{});
+
+// Draft filters use the same matching rules without building or sorting rows.
+[[nodiscard]] std::uint64_t count_catalog_matches(
+	const SearchIndex& index, std::string_view query,
+	const CatalogSearchFilters& filters = {},
+	CatalogSearchOptions options		= {});
+[[nodiscard]] std::uint64_t count_storage_matches(
+	const SearchIndex& index, std::string_view query,
+	const StorageSearchFilters& filters = {});
 }	 // namespace shuba::catalog

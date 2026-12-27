@@ -809,11 +809,11 @@ void Component::schedule_catalog_search_focus_release() {
 juce::String Component::catalog_draft_result_count_text() const {
 	catalog::CatalogSearchOptions options{
 		.include_storage_results_for_empty_query = true};
-	const catalog::CatalogSearchResultSet results = catalog::search_catalog(
+	const auto count = catalog::count_catalog_matches(
 		session.search_index,
 		chrome != nullptr ? chrome->catalog_query() : std::string{},
 		catalog_filter_state.draft, options);
-	return juce_text(localization.result_count(results.total_count));
+	return juce_text(localization.result_count(count));
 }
 
 void Component::request_internal_preview_async(

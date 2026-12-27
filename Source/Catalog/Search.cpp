@@ -20,7 +20,7 @@ struct OriginalSearchText final {
 struct MatchEvaluation final {
 	bool matched{};
 	SearchMatchTier tier{SearchMatchTier::OtherText};
-	std::string summary;
+	std::string_view summary;
 };
 
 struct ScoredSearchResult final {
@@ -570,7 +570,7 @@ using StorageScope = std::span<const core::StableIdentifier>;
 		.record_id	   = document.projection.id,
 		.display_title = document.projection.display_name,
 		.subtitle	   = document.category + " · "
-						 + std::string{domain::to_string(document.status)},
+					+ std::string{domain::to_string(document.status)},
 		.location_text = item_location_result_text(document.projection),
 		.category	   = document.category,
 		.item_status   = document.status,
@@ -579,7 +579,7 @@ using StorageScope = std::span<const core::StableIdentifier>;
 			document.projection.representative_usable_photo_id,
 		.warnings		= item_warning_markers(document),
 		.photo_presence = document.projection.photo_presence,
-		.match_summary	= match.summary,
+		.match_summary	= std::string{match.summary},
 		.match_tier		= match.tier};
 }
 
@@ -594,12 +594,12 @@ using StorageScope = std::span<const core::StableIdentifier>;
 [[nodiscard]] SearchResult make_storage_result(
 	const StorageSearchDocument& document, const MatchEvaluation& match) {
 	return SearchResult{
-		.type					  = SearchResultType::Storage,
-		.record_id				  = document.projection.id,
-		.display_title			  = document.projection.display_name,
-		.subtitle				  = document.storage_type + " · "
-									+ std::string{domain::to_string(
-										document.projection.lifecycle_status)},
+		.type		   = SearchResultType::Storage,
+		.record_id	   = document.projection.id,
+		.display_title = document.projection.display_name,
+		.subtitle	   = document.storage_type + " · "
+					+ std::string{domain::to_string(
+						document.projection.lifecycle_status)},
 		.location_text			  = storage_location_result_text(document),
 		.storage_type			  = document.storage_type,
 		.storage_lifecycle_status = document.projection.lifecycle_status,
@@ -611,7 +611,7 @@ using StorageScope = std::span<const core::StableIdentifier>;
 		.direct_child_count = document.projection.direct_child_count,
 		.direct_item_count	= document.projection.direct_item_count,
 		.nested_item_count	= document.projection.nested_item_count,
-		.match_summary		= match.summary,
+		.match_summary		= std::string{match.summary},
 		.match_tier			= match.tier};
 }
 
@@ -842,10 +842,46 @@ SearchIndex build_search_index(const CatalogRepositoryState& state) {
 	return index;
 }
 
-CatalogSearchResultSet search_catalog(const SearchIndex& index,
-									  std::string_view query,
-									  const CatalogSearchFilters& filters,
-									  CatalogSearchOptions options) {
+namespace {
+struct QuerySummary final {
+	bool empty{};
+	bool archived_only{};
+};
+
+struct MatchingRows final {
+	std::vector<ScoredSearchResult> items;
+	std::vector<ScoredSearchResult> storages;
+
+	void operator()(const ItemSearchDocument& document,
+					const MatchEvaluation& match) {
+		items.push_back(
+			score_item_result(document, make_item_result(document, match)));
+	}
+
+	void operator()(const StorageSearchDocument& document,
+					const MatchEvaluation& match) {
+		storages.push_back(score_storage_result(
+			document, make_storage_result(document, match)));
+	}
+
+	[[nodiscard]] CatalogSearchResultSet sorted(SearchOrder order,
+												QuerySummary summary) {
+		sort_results(items, order, SearchResultType::Item,
+					 summary.archived_only);
+		sort_results(storages, order, SearchResultType::Storage);
+		const auto total = items.size() + storages.size();
+		return {.item_results	 = strip_scores(std::move(items)),
+				.storage_results = strip_scores(std::move(storages)),
+				.query_is_empty	 = summary.empty,
+				.total_count	 = total};
+	}
+};
+
+QuerySummary visit_catalog_matches(const SearchIndex& index,
+								   std::string_view query,
+								   const CatalogSearchFilters& filters,
+								   CatalogSearchOptions options,
+								   auto&& accept) {
 	const std::string normalized_query = normalize_search_text(query);
 	const std::vector<std::string> tokens =
 		tokenize_normalized_search_text(normalized_query);
@@ -856,7 +892,6 @@ CatalogSearchResultSet search_catalog(const SearchIndex& index,
 		effective_item_status_filter(filters);
 
 	const auto descendants = nested_storage_scope(index, filters);
-	std::vector<ScoredSearchResult> item_results;
 	for (const ItemSearchDocument& document : index.items) {
 		if (!matches_item_filters(descendants, document, filters,
 								  normalized_categories, statuses))
@@ -865,13 +900,9 @@ CatalogSearchResultSet search_catalog(const SearchIndex& index,
 			document.normalized_text, normalized_query, tokens);
 		if (!match.matched)
 			continue;
-		item_results.push_back(
-			score_item_result(document, make_item_result(document, match)));
+		accept(document, match);
 	}
-	sort_results(item_results, options.order, SearchResultType::Item,
-				 item_archived_only(statuses));
 
-	std::vector<ScoredSearchResult> storage_results;
 	const bool suppress_storage_results =
 		has_item_specific_filter(filters, statuses);
 	if (!suppress_storage_results
@@ -884,31 +915,23 @@ CatalogSearchResultSet search_catalog(const SearchIndex& index,
 				document.normalized_text, normalized_query, tokens);
 			if (!match.matched)
 				continue;
-			storage_results.push_back(score_storage_result(
-				document, make_storage_result(document, match)));
+			accept(document, match);
 		}
 	}
-	sort_results(storage_results, options.order, SearchResultType::Storage);
-
-	CatalogSearchResultSet result{
-		.item_results	 = strip_scores(std::move(item_results)),
-		.storage_results = strip_scores(std::move(storage_results)),
-		.query_is_empty	 = query_is_empty};
-	result.total_count =
-		result.item_results.size() + result.storage_results.size();
-	return result;
+	return {.empty		   = query_is_empty,
+			.archived_only = item_archived_only(statuses)};
 }
 
-CatalogSearchResultSet search_storages(const SearchIndex& index,
-									   std::string_view query,
-									   const StorageSearchFilters& filters) {
+QuerySummary visit_storage_matches(const SearchIndex& index,
+								   std::string_view query,
+								   const StorageSearchFilters& filters,
+								   auto&& accept) {
 	const std::string normalized_query = normalize_search_text(query);
 	const std::vector<std::string> tokens =
 		tokenize_normalized_search_text(normalized_query);
 	const std::set<std::string> normalized_storage_types =
 		normalized_filter_values(filters.storage_types);
 
-	std::vector<ScoredSearchResult> storage_results;
 	for (const StorageSearchDocument& document : index.storages) {
 		if (!matches_storage_search_filters(document, filters,
 											normalized_storage_types))
@@ -917,15 +940,48 @@ CatalogSearchResultSet search_storages(const SearchIndex& index,
 			document.normalized_text, normalized_query, tokens);
 		if (!match.matched)
 			continue;
-		storage_results.push_back(score_storage_result(
-			document, make_storage_result(document, match)));
+		accept(document, match);
 	}
-	sort_results(storage_results, filters.order, SearchResultType::Storage);
+	return {.empty = normalized_query.empty()};
+}
+}	 // namespace
 
-	CatalogSearchResultSet result{
-		.storage_results = strip_scores(std::move(storage_results)),
-		.query_is_empty	 = normalized_query.empty()};
-	result.total_count = result.storage_results.size();
-	return result;
+CatalogSearchResultSet search_catalog(const SearchIndex& index,
+									  std::string_view query,
+									  const CatalogSearchFilters& filters,
+									  CatalogSearchOptions options) {
+	MatchingRows rows;
+	const auto summary =
+		visit_catalog_matches(index, query, filters, options, rows);
+	return rows.sorted(options.order, summary);
+}
+
+CatalogSearchResultSet search_storages(const SearchIndex& index,
+									   std::string_view query,
+									   const StorageSearchFilters& filters) {
+	MatchingRows rows;
+	const auto summary = visit_storage_matches(index, query, filters, rows);
+	return rows.sorted(filters.order, summary);
+}
+
+std::uint64_t count_catalog_matches(const SearchIndex& index,
+									std::string_view query,
+									const CatalogSearchFilters& filters,
+									CatalogSearchOptions options) {
+	std::uint64_t count{};
+	visit_catalog_matches(
+		index, query, filters, options,
+		[&](const auto&, const MatchEvaluation&) { ++count; });
+	return count;
+}
+
+std::uint64_t count_storage_matches(const SearchIndex& index,
+									std::string_view query,
+									const StorageSearchFilters& filters) {
+	std::uint64_t count{};
+	visit_storage_matches(
+		index, query, filters,
+		[&](const auto&, const MatchEvaluation&) { ++count; });
+	return count;
 }
 }	 // namespace shuba::catalog

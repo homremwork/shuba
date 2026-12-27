@@ -453,6 +453,65 @@ TEST_CASE("B09 photo presence filters cover all internal edge states",
 	REQUIRE_FALSE(contains_id(broken_photo_ids, "item-jacket"));
 }
 
+TEST_CASE("Draft counts always match the rows returned by both searches",
+		  "[b09][search][filters]") {
+	using namespace shuba::catalog;
+	using shuba::domain::ItemStatus;
+	const auto fixture = make_search_fixture();
+	const auto& index  = fixture.index;
+	const std::vector<CatalogSearchFilters> catalog_filters{
+		{},
+		{.include_archived = true},
+		{.storage_unassigned_only = true},
+		{.storage_id = fixture.root_storage_id},
+		{.storage_id			 = fixture.root_storage_id,
+		 .include_nested_storage = false},
+		{.categories = {"footwear", "clothing"}},
+		{.statuses = {ItemStatus::Archived, ItemStatus::Draft}},
+		{.listed_only = true},
+		{.sold_only = true},
+		{.photo_presence = SearchPhotoPresenceFilter::HasPhotos},
+		{.photo_presence = SearchPhotoPresenceFilter::BrokenPhotos},
+		{.photo_presence = SearchPhotoPresenceFilter::NoPhotos}};
+	const std::vector<StorageSearchFilters> storage_filters{
+		{},
+		{.include_archived = true},
+		{.storage_types = {"BOX", "shelf"}},
+		{.parent_storage_id = fixture.root_storage_id},
+		{.parent_storage_id = fixture.root_storage_id,
+		 .include_archived	= true},
+		{.root_only = true},
+		{.photo_presence = SearchPhotoPresenceFilter::HasPhotos},
+		{.photo_presence = SearchPhotoPresenceFilter::BrokenPhotos},
+		{.photo_presence = SearchPhotoPresenceFilter::NoPhotos}};
+
+	for (const auto query : {"", "  ", "NEVER_MATCH", "nike", "ГЛАВНЫЙ",
+							 "зимняя", "прихожая", "winter", "42 BRand"}) {
+		CAPTURE(query);
+		for (const auto& filters : catalog_filters) {
+			for (bool browse_storages : {false, true}) {
+				const CatalogSearchOptions options{
+					.include_storage_results_for_empty_query = browse_storages,
+					.order = SearchOrder::RecentlyUpdated};
+				const auto rows =
+					search_catalog(index, query, filters, options);
+				const auto count =
+					count_catalog_matches(index, query, filters, options);
+				CHECK(count
+					  == rows.item_results.size()
+							 + rows.storage_results.size());
+				CHECK(count == rows.total_count);
+			}
+		}
+		for (const auto& filters : storage_filters) {
+			const auto rows	 = search_storages(index, query, filters);
+			const auto count = count_storage_matches(index, query, filters);
+			CHECK(count == rows.storage_results.size());
+			CHECK(count == rows.total_count);
+		}
+	}
+}
+
 TEST_CASE("B09 storage search applies storage-specific filters",
 		  "[b09][search][storages]") {
 	using namespace shuba::catalog;
