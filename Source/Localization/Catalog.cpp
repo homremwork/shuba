@@ -1,5 +1,6 @@
 #include "Localization/Catalog.hpp"
 
+#include "Core/Utf8.hpp"
 #include "Localization/CatalogDefinition.hpp"
 
 // The upstream header declares an inline stream overload but includes only
@@ -38,50 +39,6 @@ constexpr std::string_view context_separator{"\x04"};
 
 [[nodiscard]] bool has_embedded_nul(std::string_view value) noexcept {
 	return std::ranges::find(value, '\0') != value.end();
-}
-
-[[nodiscard]] bool is_valid_utf8(std::string_view value) noexcept {
-	std::size_t index{};
-	while (index < value.size()) {
-		const std::uint8_t first = static_cast<std::uint8_t>(value[index]);
-		if (first <= 0x7FU) {
-			++index;
-			continue;
-		}
-
-		std::size_t continuation_count{};
-		std::uint32_t code_point{};
-		if (first >= 0xC2U && first <= 0xDFU) {
-			continuation_count = 1U;
-			code_point		   = first & 0x1FU;
-		} else if (first >= 0xE0U && first <= 0xEFU) {
-			continuation_count = 2U;
-			code_point		   = first & 0x0FU;
-		} else if (first >= 0xF0U && first <= 0xF4U) {
-			continuation_count = 3U;
-			code_point		   = first & 0x07U;
-		} else {
-			return false;
-		}
-
-		if (index + continuation_count >= value.size())
-			return false;
-		for (std::size_t offset = 1U; offset <= continuation_count; ++offset) {
-			const std::uint8_t continuation =
-				static_cast<std::uint8_t>(value[index + offset]);
-			if ((continuation & 0xC0U) != 0x80U)
-				return false;
-			code_point = (code_point << 6U) | (continuation & 0x3FU);
-		}
-
-		if ((continuation_count == 2U && code_point < 0x800U)
-			|| (continuation_count == 3U && code_point < 0x10000U)
-			|| (code_point >= 0xD800U && code_point <= 0xDFFFU)
-			|| code_point > 0x10FFFFU)
-			return false;
-		index += continuation_count + 1U;
-	}
-	return true;
 }
 
 [[nodiscard]] std::string combined_id(std::string_view context,
@@ -207,7 +164,7 @@ CatalogLoadResult load_catalog(std::string_view catalog_bytes) {
 	if (has_embedded_nul(catalog_bytes))
 		return rejection("localization-catalog-embedded-nul",
 						 "The PO byte range contains an embedded NUL byte.");
-	if (!is_valid_utf8(catalog_bytes))
+	if (!core::is_valid_utf8(catalog_bytes))
 		return rejection("localization-catalog-invalid-utf8",
 						 "The PO byte range is not valid UTF-8.");
 

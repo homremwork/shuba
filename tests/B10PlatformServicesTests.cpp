@@ -192,6 +192,11 @@ TEST_CASE("B10 ZIP archive path safety rejects traversal and absolute forms",
 	REQUIRE_FALSE(zip_archive_path_is_safe("data//items.jsonl"));
 	REQUIRE_FALSE(zip_archive_path_is_safe("C:/manifest.json"));
 	REQUIRE_FALSE(zip_archive_path_is_safe(R"(data\items.jsonl)"));
+	REQUIRE_FALSE(zip_archive_path_is_safe(std::string_view{"x\0y", 3}));
+	REQUIRE_FALSE(zip_archive_path_is_safe("data/\xC0\xAF"));
+	REQUIRE_FALSE(zip_archive_path_is_safe("data/\xF4\x90\x80\x80"));
+	REQUIRE_FALSE(zip_archive_path_is_safe(std::string(256, 'x')));
+	REQUIRE(zip_archive_path_is_safe("данные/фото/"));
 }
 
 TEST_CASE("B10 selection and document fakes return scripted neutral handles",

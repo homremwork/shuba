@@ -48,6 +48,7 @@
               file="Source/Core/OperationGate.hpp"/>
         <FILE id="resultcpp" name="Result.cpp" compile="1" resource="0" file="Source/Core/Result.cpp"/>
         <FILE id="resulthpp" name="Result.hpp" compile="0" resource="0" file="Source/Core/Result.hpp"/>
+        <FILE id="utf8hpp" name="Utf8.hpp" compile="0" resource="0" file="Source/Core/Utf8.hpp"/>
       </GROUP>
       <GROUP id="domain01" name="Domain">
         <FILE id="domaincpp" name="Domain.cpp" compile="1" resource="0" file="Source/Domain/Domain.cpp"/>
@@ -130,6 +131,10 @@
               resource="0" file="Source/Platform/JuceZipArchive.cpp"/>
         <FILE id="juceziparchivehpp" name="JuceZipArchive.hpp" compile="0"
               resource="0" file="Source/Platform/JuceZipArchive.hpp"/>
+        <FILE id="zipreadercpp" name="ZipReader.cpp" compile="1" resource="0"
+              file="Source/Platform/ZipReader.cpp"/>
+        <FILE id="zipreaderhpp" name="ZipReader.hpp" compile="0" resource="0"
+              file="Source/Platform/ZipReader.hpp"/>
         <FILE id="juceandroidcpp" name="JuceAndroidServices.cpp" compile="1"
               resource="0" file="Source/Platform/JuceAndroidServices.cpp"/>
         <FILE id="juceandroidhpp" name="JuceAndroidServices.hpp" compile="0"

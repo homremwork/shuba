@@ -1,5 +1,7 @@
 #include "Platform/PlatformServices.hpp"
 
+#include "Core/Utf8.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -533,7 +535,13 @@ std::string supported_source_image_picker_file_patterns() {
 }
 
 bool zip_archive_path_is_safe(std::string_view archive_path) noexcept {
-	if (archive_path.empty())
+	// Android file-system limits count bytes, including the final NUL for a
+	// path.
+	if (archive_path.empty() || archive_path.size() >= 4096U
+		|| !core::is_valid_utf8(archive_path)
+		|| std::ranges::any_of(archive_path, [](unsigned char ch) {
+		return ch < 0x20U || ch == 0x7fU;
+	}))
 		return false;
 	if (archive_path.front() == '/' || archive_path.front() == '\\')
 		return false;
@@ -559,7 +567,8 @@ bool zip_archive_path_is_safe(std::string_view archive_path) noexcept {
 											   : separator;
 		const std::string_view component = normalized_path.substr(
 			component_begin, component_end - component_begin);
-		if (component.empty() || component == "." || component == "..")
+		if (component.empty() || component.size() > 255U || component == "."
+			|| component == "..")
 			return false;
 		if (first_component && component.find(':') != std::string_view::npos)
 			return false;

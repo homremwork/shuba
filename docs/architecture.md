@@ -128,6 +128,8 @@ A normal backup contains raw canonical catalog metadata and reachable internal m
 
 Search is built from repository state through [`build_search_index()`](../Source/Catalog/Search.hpp:185). It returns separate item and storage result groups, uses normalized text and token/sub-string matching, and exposes filters for category, status, archive visibility, storage nesting, photo presence, listing/sold state, storage type, and hierarchy. Default browsing hides archived records; explicit filters and diagnostics retain access to them. Search remains an in-memory rebuild, not a persisted cache.
 
+ZIP imports accept single-volume, unencrypted classic ZIPs with UTF-8 paths, stored or DEFLATE data, and optional data descriptors. The platform reader checks local and central records, paths, non-overlapping data ranges, available space, exact sizes, and CRC-32 while streaming to the private review directory. It uses the zlib implementation already bundled with JUCE. These checks detect accidental damage. They do not authenticate the sender. ZIP64 and archives with more than 32 MiB of combined entry names are unsupported. Importing or exporting a ZIP uses a fresh operation directory and leaves the active catalog untouched until the user confirms a reviewed replacement.
+
 ## UI and platform boundary
 
 The application starts in [`Source/Main.cpp`](../Source/Main.cpp:21), resolves user language, creates the app-private platform path provider, runs guarded catalog startup, and constructs [`Component`](../Source/UI/AppShell/Component.hpp:61). Root navigation includes catalog/search, storages, add, more/maintenance, and special detail/viewer routes. Detail and form workflows reuse session APIs; routing must not become a source of persistence truth.

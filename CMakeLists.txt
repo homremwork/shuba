@@ -251,6 +251,7 @@ add_library(shuba_juce_platform STATIC
 	Source/Platform/JuceAndroidPreviousExit.cpp
 	Source/Platform/JuceJpegExport.cpp
 	Source/Platform/JuceZipArchive.cpp
+	Source/Platform/ZipReader.cpp
 	Source/UI/AppShell/OperationRunner.cpp
 	Source/UI/AppShell/PreviewScheduler.cpp
 	Source/UI/AppShell/BackupActions.cpp

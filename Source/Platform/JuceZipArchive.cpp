@@ -1,11 +1,13 @@
 #include "Platform/JuceZipArchive.hpp"
 
+#include "Platform/ZipReader.hpp"
+
 #include <juce_core/juce_core.h>
 
 #include <algorithm>
-#include <array>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <set>
 #include <string>
 #include <system_error>
@@ -14,7 +16,6 @@
 namespace shuba::platform {
 namespace {
 constexpr std::uint64_t classic_zip_limit  = 0xffff'ffffULL;
-constexpr std::size_t zip_read_buffer_size = 32768U;
 
 [[nodiscard]] core::Diagnostic make_diagnostic(
 	core::DiagnosticSeverity severity, std::string code, std::string message,
@@ -35,60 +36,228 @@ template<class Value>
 }
 
 [[nodiscard]] juce::File file_from_path(const std::filesystem::path& path) {
-	return juce::File{juce::String{path.string()}};
+	return juce::File::getCurrentWorkingDirectory().getChildFile(
+		juce::String{path.string()});
 }
 
-[[nodiscard]] std::uint64_t file_size_or_zero(
-	const std::filesystem::path& path) {
-	std::error_code error;
-	const std::uintmax_t size = std::filesystem::file_size(path, error);
-	if (error)
-		return 0U;
+namespace fs	 = std::filesystem;
+using Inspection = PlatformValueResult<ZipArchiveInspection>;
+using zip_detail::TransferResult;
 
-	return static_cast<std::uint64_t>(size);
-}
-
-[[nodiscard]] bool entry_is_directory(std::string_view archive_path) noexcept {
-	return archive_path.ends_with('/');
-}
-
-[[nodiscard]] PlatformValueResult<std::uint64_t> read_entry_size(
-	juce::ZipFile& zip, int entry_index, std::string_view archive_path,
-	CancellationToken& cancellation_token) {
-	std::unique_ptr<juce::InputStream> stream{
-		zip.createStreamForEntry(entry_index)};
-	if (stream == nullptr) {
-		return zip_failure<std::uint64_t>(
-			core::OperationResultCategory::ValidationFailure,
-			core::DiagnosticSeverity::WriteBlockingError,
-			"zip-entry-unreadable",
-			"ZIP entry could not be opened for validation.",
-			std::string{archive_path});
+// JUCE takes ownership of all entry streams before writing the first byte.
+// Defer opening until the first read so a large catalog uses one descriptor.
+class BackupInputStream final : public juce::InputStream {
+public:
+	BackupInputStream(juce::File path, juce::int64 bytes,
+					  CancellationToken& cancellation, ProgressSink& sink,
+					  ProgressEvent progress)
+		: source(std::move(path))
+		, length(bytes)
+		, token(cancellation)
+		, events(sink)
+		, started(std::move(progress)) {}
+	juce::int64 getTotalLength() override { return length; }
+	juce::int64 getPosition() override {
+		return input ? input->getPosition() : 0;
 	}
-
-	std::array<char, zip_read_buffer_size> buffer{};
-	std::uint64_t bytes_read_total{};
-	while (!stream->isExhausted()) {
-		if (cancellation_token.cancellation_requested())
-			return platform_value_user_cancelled<std::uint64_t>();
-
-		const int bytes_read =
-			stream->read(buffer.data(), static_cast<int>(buffer.size()));
-		if (bytes_read < 0) {
-			return zip_failure<std::uint64_t>(
-				core::OperationResultCategory::ValidationFailure,
-				core::DiagnosticSeverity::WriteBlockingError,
-				"zip-entry-read-failed",
-				"ZIP entry could not be read completely.",
-				std::string{archive_path});
+	bool setPosition(juce::int64 pos) override {
+		return input ? input->setPosition(pos) : pos == 0;
+	}
+	bool isExhausted() override {
+		return input && input->getPosition() == length;
+	}
+	int read(void* buffer, int count) override {
+		if (!input) {
+			events.publish_progress(started);
+			input = source.createInputStream();
+			if (!input || input->getTotalLength() != length)
+				return -1;
 		}
-		if (bytes_read == 0)
-			break;
-
-		bytes_read_total += static_cast<std::uint64_t>(bytes_read);
+		if (token.cancellation_requested())
+			return -1;
+		if (isExhausted())
+			return 0;
+		const int actual = input->read(buffer, count);
+		if (actual <= 0 || input->getPosition() > length)
+			return -1;
+		return actual;
 	}
 
-	return platform_value_success(bytes_read_total);
+private:
+	juce::File source;
+	juce::int64 length;
+	CancellationToken& token;
+	ProgressSink& events;
+	ProgressEvent started;
+	std::unique_ptr<juce::FileInputStream> input;
+};
+
+bool real_directory(const fs::path& path) {
+	std::error_code error;
+	const auto status = fs::symlink_status(path, error);
+	if (status.type() != fs::file_type::not_found)
+		return !error && fs::is_directory(status);
+	return fs::create_directory(path, error) && !error;
+}
+
+// The root is chosen by the app. No path component from the archive may
+// redirect writes to a link, including a link left by an earlier operation.
+TransferResult extract_entry(std::istream& source,
+							 const zip_detail::Entry& entry,
+							 const ZipArchiveExtractRequest& request,
+							 CancellationToken& cancellation) {
+	const auto relative = fs::path{entry.info.archive_path};
+	auto parent			= request.target_directory;
+	for (const auto& part : relative.parent_path()) {
+		parent /= part;
+		if (!real_directory(parent))
+			return TransferResult::WriteFailed;
+	}
+	if (entry.info.directory)
+		return zip_detail::read_entry(source, entry, nullptr, cancellation);
+	const auto target = parent / relative.filename();
+	std::error_code error;
+	const auto status	 = fs::symlink_status(target, error);
+	const bool replacing = status.type() != fs::file_type::not_found;
+	if (replacing
+		&& (error || !request.overwrite_files || !fs::is_regular_file(status)
+			|| fs::equivalent(request.archive_path, target, error) || error))
+		return TransferResult::WriteFailed;
+	// Never truncate an existing file before the replacement has been
+	// completely verified and flushed, even with explicit overwrite.
+	const auto output =
+		replacing
+			? parent
+				  / (".shuba-extract-" + juce::Uuid{}.toString().toStdString())
+			: target;
+	std::ofstream out(output, std::ios::binary | std::ios::noreplace);
+	if (!out)
+		return TransferResult::WriteFailed;
+	auto result = zip_detail::read_entry(source, entry, &out, cancellation);
+	out.close();
+	if (result == TransferResult::Success && !out)
+		result = TransferResult::WriteFailed;
+	if (result == TransferResult::Success
+		&& cancellation.cancellation_requested())
+		result = TransferResult::Cancelled;
+	if (result == TransferResult::Success && replacing) {
+		fs::rename(output, target, error);
+		if (error)
+			result = TransferResult::WriteFailed;
+	}
+	if (result != TransferResult::Success)
+		fs::remove(output, error);
+	return result;
+}
+
+Inspection storage_error(std::string code, std::string message,
+						 std::string details) {
+	return zip_failure<ZipArchiveInspection>(
+		core::OperationResultCategory::TemporaryStorageFailure,
+		core::DiagnosticSeverity::WriteBlockingError, std::move(code),
+		std::move(message), std::move(details));
+}
+
+Inspection read_archive(const fs::path& archive,
+						const ZipArchiveExtractRequest* extract,
+						const PlatformOperationContext& context,
+						ProgressSink& progress, CancellationToken& cancel) {
+	if (cancel.cancellation_requested())
+		return platform_value_user_cancelled<ZipArchiveInspection>();
+	std::error_code error;
+	if (!fs::is_regular_file(fs::symlink_status(archive, error)) || error)
+		return zip_failure<ZipArchiveInspection>(
+			core::OperationResultCategory::SourceUnavailable,
+			core::DiagnosticSeverity::WriteBlockingError,
+			"zip-archive-unavailable", "ZIP archive file is unavailable.",
+			archive.string());
+	std::ifstream source(archive, std::ios::binary | std::ios::ate);
+	const auto size = source.tellg();
+	if (!source || size < 0)
+		return zip_failure<ZipArchiveInspection>(
+			core::OperationResultCategory::SourceUnavailable,
+			core::DiagnosticSeverity::WriteBlockingError,
+			"zip-archive-unavailable", "ZIP archive could not be opened.",
+			archive.string());
+
+	ZipArchiveInspection inspection{.archive_byte_count =
+										static_cast<std::uint64_t>(size)};
+	auto directory = zip_detail::read_directory(
+		source, inspection.archive_byte_count, cancel);
+	if (!directory.succeeded())
+		return {.category	 = directory.category,
+				.diagnostics = std::move(directory.diagnostics)};
+	const auto total = directory.value->entries.size();
+	if (extract) {
+		const auto& root = extract->target_directory;
+		if (!root.empty())
+			fs::create_directories(root, error);
+		if (root.empty() || error || !real_directory(root))
+			return storage_error(
+				"zip-extract-directory-unavailable",
+				"ZIP extraction target directory could not be created.",
+				root.string());
+		const auto space = fs::space(root, error);
+		if (!error && directory.value->total_bytes > space.available)
+			return storage_error("zip-extract-space-insufficient",
+								 "Not enough free space to unpack this backup.",
+								 std::to_string(directory.value->total_bytes));
+	}
+
+	auto publish = [&](bool complete) {
+		progress.publish_progress(
+			{.operation_id	 = context.operation_id,
+			 .operation_type = context.operation_type,
+			 .phase			 = extract ? (complete ? "zip-extract-completed"
+												   : "zip-extracting")
+									   : "zip-inspecting",
+			 .message_id =
+				 extract ? (complete ? ProgressMessageId::ZipExtractCompleted
+									 : ProgressMessageId::ZipExtracting)
+						 : ProgressMessageId::ZipInspecting,
+			 .current_units = inspection.entries.size(),
+			 .total_units	= total,
+			 .message		= extract
+								  ? (complete ? "ZIP archive extraction completed."
+											  : "Extracting ZIP archive.")
+								  : "Inspecting ZIP archive entries.",
+			 .cancellable	= !complete});
+	};
+	inspection.entries.reserve(total);
+	for (auto& entry : directory.value->entries) {
+		publish(false);
+		if (cancel.cancellation_requested())
+			return platform_value_user_cancelled<ZipArchiveInspection>();
+		const auto status =
+			extract ? extract_entry(source, entry, *extract, cancel)
+					: zip_detail::read_entry(source, entry, nullptr, cancel);
+		switch (status) {
+			case TransferResult::Cancelled:
+				return platform_value_user_cancelled<ZipArchiveInspection>();
+			case TransferResult::WriteFailed:
+				return storage_error("zip-extract-entry-failed",
+									 "ZIP entry could not be written safely.",
+									 entry.info.archive_path);
+			case TransferResult::Damaged:
+				return zip_failure<ZipArchiveInspection>(
+					core::OperationResultCategory::ValidationFailure,
+					core::DiagnosticSeverity::WriteBlockingError,
+					"zip-entry-damaged",
+					"ZIP entry data does not match the recorded size or "
+					"checksum.",
+					entry.info.archive_path);
+			case TransferResult::Success:
+				break;
+		}
+		inspection.largest_entry_byte_count = std::max(
+			inspection.largest_entry_byte_count, entry.info.uncompressed_bytes);
+		inspection.entries.push_back(std::move(entry.info));
+	}
+	inspection.classic_zip64_risk_observed =
+		inspection.archive_byte_count >= classic_zip_limit
+		|| inspection.largest_entry_byte_count >= classic_zip_limit;
+	publish(true);
+	return platform_value_success(std::move(inspection));
 }
 }	 // namespace
 
@@ -112,6 +281,12 @@ JuceZipArchiveService::build_zip_archive(
 			"zip-entry-list-empty",
 			"ZIP archive must contain at least one file entry.");
 	}
+	if (request.entries.size() > 65535U)
+		return zip_failure<ZipArchiveInspection>(
+			core::OperationResultCategory::ValidationFailure,
+			core::DiagnosticSeverity::ActionValidationError,
+			"zip-too-many-entries",
+			"Too many entries for a classic ZIP archive.");
 	if (request.compression_level < 0 || request.compression_level > 9) {
 		return zip_failure<ZipArchiveInspection>(
 			core::OperationResultCategory::ValidationFailure,
@@ -133,7 +308,10 @@ JuceZipArchiveService::build_zip_archive(
 	std::set<std::string> archive_paths;
 	juce::ZipFile::Builder builder;
 	for (const ZipArchiveEntrySource& entry : request.entries) {
-		if (!zip_archive_path_is_safe(entry.archive_path)) {
+		if (cancellation_token.cancellation_requested())
+			return platform_value_user_cancelled<ZipArchiveInspection>();
+		if (!zip_archive_path_is_safe(entry.archive_path)
+			|| entry.archive_path.ends_with('/')) {
 			return zip_failure<ZipArchiveInspection>(
 				core::OperationResultCategory::ValidationFailure,
 				core::DiagnosticSeverity::ActionValidationError,
@@ -152,7 +330,7 @@ JuceZipArchiveService::build_zip_archive(
 		}
 
 		std::error_code error;
-		if (!std::filesystem::is_regular_file(entry.source_path, error)
+		if (!fs::is_regular_file(fs::symlink_status(entry.source_path, error))
 			|| error) {
 			return zip_failure<ZipArchiveInspection>(
 				core::OperationResultCategory::SourceUnavailable,
@@ -162,14 +340,36 @@ JuceZipArchiveService::build_zip_archive(
 				entry.source_path.string());
 		}
 
-		builder.addFile(file_from_path(entry.source_path),
-						request.compression_level,
-						juce::String{entry.archive_path});
+		const auto size = fs::file_size(entry.source_path, error);
+		if (error || size >= classic_zip_limit)
+			return zip_failure<ZipArchiveInspection>(
+				core::OperationResultCategory::ValidationFailure,
+				core::DiagnosticSeverity::WriteBlockingError,
+				"zip-entry-size-invalid",
+				"Source file size cannot be represented in a classic ZIP "
+				"archive.",
+				entry.archive_path);
+		auto file = file_from_path(entry.source_path);
+		ProgressEvent writing{.operation_id	  = context.operation_id,
+							  .operation_type = context.operation_type,
+							  .phase		  = "zip-build-writing",
+							  .message_id = ProgressMessageId::ZipBuildWriting,
+							  .current_units = archive_paths.size() - 1,
+							  .total_units	 = request.entries.size(),
+							  .message		 = "Writing ZIP archive.",
+							  .cancellable	 = true};
+		builder.addEntry(
+			std::make_unique<BackupInputStream>(
+				file, static_cast<juce::int64>(size), cancellation_token,
+				progress_sink, std::move(writing)),
+			request.compression_level, juce::String{entry.archive_path},
+			file.getLastModificationTime());
 	}
 
 	std::error_code error;
-	std::filesystem::create_directories(request.output_path.parent_path(),
-										error);
+	if (request.output_path.has_parent_path())
+		std::filesystem::create_directories(request.output_path.parent_path(),
+											error);
 	if (error) {
 		return zip_failure<ZipArchiveInspection>(
 			core::OperationResultCategory::TemporaryStorageFailure,
@@ -178,6 +378,16 @@ JuceZipArchiveService::build_zip_archive(
 			"ZIP output directory could not be created.", error.message());
 	}
 
+	if (!std::ofstream{request.output_path,
+					   std::ios::binary | std::ios::noreplace})
+		return storage_error("zip-output-unavailable",
+							 "A new ZIP output file could not be created.",
+							 request.output_path.string());
+	bool keep = false;
+	juce::ScopeGuard remove_incomplete{[&] {
+		if (!keep)
+			fs::remove(request.output_path, error);
+	}};
 	juce::File output_file = file_from_path(request.output_path);
 	std::unique_ptr<juce::FileOutputStream> output =
 		output_file.createOutputStream();
@@ -188,21 +398,9 @@ JuceZipArchiveService::build_zip_archive(
 			"zip-output-unavailable", "ZIP output file could not be opened.",
 			request.output_path.string());
 	}
-	output->setPosition(0);
-	output->truncate();
-
-	progress_sink.publish_progress(ProgressEvent{
-		.operation_id	= context.operation_id,
-		.operation_type = context.operation_type,
-		.phase			= "zip-build-writing",
-		.message_id		= ProgressMessageId::ZipBuildWriting,
-		.current_units	= std::uint64_t{0},
-		.total_units	= static_cast<std::uint64_t>(request.entries.size()),
-		.message		= "Writing ZIP archive.",
-		.cancellable	= true});
 	if (!builder.writeToStream(*output, nullptr)) {
-		output.reset();
-		std::filesystem::remove(request.output_path, error);
+		if (cancellation_token.cancellation_requested())
+			return platform_value_user_cancelled<ZipArchiveInspection>();
 		return zip_failure<ZipArchiveInspection>(
 			core::OperationResultCategory::TemporaryStorageFailure,
 			core::DiagnosticSeverity::WriteBlockingError, "zip-write-failed",
@@ -213,8 +411,6 @@ JuceZipArchiveService::build_zip_archive(
 	if (output->getStatus().failed()) {
 		const std::string details =
 			output->getStatus().getErrorMessage().toStdString();
-		output.reset();
-		std::filesystem::remove(request.output_path, error);
 		return zip_failure<ZipArchiveInspection>(
 			core::OperationResultCategory::TemporaryStorageFailure,
 			core::DiagnosticSeverity::WriteBlockingError, "zip-flush-failed",
@@ -229,8 +425,10 @@ JuceZipArchiveService::build_zip_archive(
 					  .message_id	  = ProgressMessageId::ZipBuildValidating,
 					  .message		  = "Validating ZIP archive.",
 					  .cancellable	  = true});
-	return inspect_zip_archive(request.output_path, context, progress_sink,
-							   cancellation_token);
+	auto inspected = inspect_zip_archive(request.output_path, context,
+										 progress_sink, cancellation_token);
+	keep		   = inspected.succeeded();
+	return inspected;
 }
 
 PlatformValueResult<ZipArchiveInspection>
@@ -238,127 +436,8 @@ JuceZipArchiveService::inspect_zip_archive(
 	const std::filesystem::path& archive_path,
 	const PlatformOperationContext& context, ProgressSink& progress_sink,
 	CancellationToken& cancellation_token) {
-	if (cancellation_token.cancellation_requested())
-		return platform_value_user_cancelled<ZipArchiveInspection>();
-
-	std::error_code error;
-	if (!std::filesystem::is_regular_file(archive_path, error) || error) {
-		return zip_failure<ZipArchiveInspection>(
-			core::OperationResultCategory::SourceUnavailable,
-			core::DiagnosticSeverity::WriteBlockingError,
-			"zip-archive-unavailable",
-			"ZIP archive file is not available for reading.",
-			archive_path.string());
-	}
-
-	juce::ZipFile zip{file_from_path(archive_path)};
-	const int entry_count = zip.getNumEntries();
-	if (entry_count <= 0) {
-		return zip_failure<ZipArchiveInspection>(
-			core::OperationResultCategory::ValidationFailure,
-			core::DiagnosticSeverity::WriteBlockingError,
-			"zip-empty-or-unreadable", "ZIP archive has no readable entries.",
-			archive_path.string());
-	}
-
-	progress_sink.publish_progress(
-		ProgressEvent{.operation_id	  = context.operation_id,
-					  .operation_type = context.operation_type,
-					  .phase		  = "zip-inspecting",
-					  .message_id	  = ProgressMessageId::ZipInspecting,
-					  .current_units  = std::uint64_t{0},
-					  .total_units	  = static_cast<std::uint64_t>(entry_count),
-					  .message		  = "Inspecting ZIP archive entries.",
-					  .cancellable	  = true});
-
-	ZipArchiveInspection inspection;
-	inspection.archive_byte_count = file_size_or_zero(archive_path);
-	std::set<std::string> seen_paths;
-	for (int index = 0; index < entry_count; ++index) {
-		if (cancellation_token.cancellation_requested())
-			return platform_value_user_cancelled<ZipArchiveInspection>();
-
-		const juce::ZipFile::ZipEntry* entry = zip.getEntry(index);
-		if (entry == nullptr) {
-			return zip_failure<ZipArchiveInspection>(
-				core::OperationResultCategory::ValidationFailure,
-				core::DiagnosticSeverity::WriteBlockingError,
-				"zip-entry-metadata-unreadable",
-				"ZIP entry metadata could not be read.");
-		}
-
-		const std::string archive_entry_path = entry->filename.toStdString();
-		if (!zip_archive_path_is_safe(archive_entry_path)) {
-			return zip_failure<ZipArchiveInspection>(
-				core::OperationResultCategory::ValidationFailure,
-				core::DiagnosticSeverity::ActionValidationError,
-				"zip-entry-path-unsafe",
-				"ZIP entry path is unsafe and cannot be extracted.",
-				archive_entry_path);
-		}
-		const std::pair<std::set<std::string>::iterator, bool> inserted =
-			seen_paths.insert(archive_entry_path);
-		if (!inserted.second) {
-			return zip_failure<ZipArchiveInspection>(
-				core::OperationResultCategory::ValidationFailure,
-				core::DiagnosticSeverity::ActionValidationError,
-				"zip-entry-path-duplicate",
-				"ZIP archive contains duplicate entry paths.",
-				archive_entry_path);
-		}
-		if (entry->isSymbolicLink) {
-			return zip_failure<ZipArchiveInspection>(
-				core::OperationResultCategory::ValidationFailure,
-				core::DiagnosticSeverity::ActionValidationError,
-				"zip-symbolic-link-entry",
-				"ZIP archive symbolic link entries are not supported.",
-				archive_entry_path);
-		}
-
-		const bool directory = entry_is_directory(archive_entry_path);
-		std::uint64_t entry_bytes{};
-		if (!directory) {
-			PlatformValueResult<std::uint64_t> read_size = read_entry_size(
-				zip, index, archive_entry_path, cancellation_token);
-			if (!read_size.succeeded())
-				return zip_failure<ZipArchiveInspection>(
-					read_size.category,
-					read_size.diagnostics.empty()
-						? core::DiagnosticSeverity::WriteBlockingError
-						: read_size.diagnostics.front().severity,
-					read_size.diagnostics.empty()
-						? "zip-entry-read-failed"
-						: read_size.diagnostics.front().code,
-					read_size.diagnostics.empty()
-						? "ZIP entry could not be read."
-						: read_size.diagnostics.front().message,
-					read_size.diagnostics.empty()
-						? std::string{archive_entry_path}
-						: read_size.diagnostics.front().technical_details);
-			entry_bytes = *read_size.value;
-		}
-
-		inspection.largest_entry_byte_count =
-			std::max(inspection.largest_entry_byte_count, entry_bytes);
-		inspection.entries.push_back(
-			ZipArchiveEntryInfo{.archive_path		= archive_entry_path,
-								.uncompressed_bytes = entry_bytes,
-								.directory			= directory});
-		progress_sink.publish_progress(ProgressEvent{
-			.operation_id	= context.operation_id,
-			.operation_type = context.operation_type,
-			.phase			= "zip-inspecting",
-			.message_id		= ProgressMessageId::ZipInspecting,
-			.current_units	= static_cast<std::uint64_t>(index + 1),
-			.total_units	= static_cast<std::uint64_t>(entry_count),
-			.message		= "Inspecting ZIP archive entries.",
-			.cancellable	= true});
-	}
-
-	inspection.classic_zip64_risk_observed =
-		inspection.archive_byte_count >= classic_zip_limit
-		|| inspection.largest_entry_byte_count >= classic_zip_limit;
-	return platform_value_success(std::move(inspection));
+	return read_archive(archive_path, nullptr, context, progress_sink,
+						cancellation_token);
 }
 
 PlatformValueResult<ZipArchiveInspection>
@@ -402,65 +481,7 @@ JuceZipArchiveService::extract_zip_archive(
 	const ZipArchiveExtractRequest& request,
 	const PlatformOperationContext& context, ProgressSink& progress_sink,
 	CancellationToken& cancellation_token) {
-	PlatformValueResult<ZipArchiveInspection> inspected = inspect_zip_archive(
-		request.archive_path, context, progress_sink, cancellation_token);
-	if (!inspected.succeeded())
-		return inspected;
-
-	std::error_code error;
-	std::filesystem::create_directories(request.target_directory, error);
-	if (error) {
-		return zip_failure<ZipArchiveInspection>(
-			core::OperationResultCategory::TemporaryStorageFailure,
-			core::DiagnosticSeverity::WriteBlockingError,
-			"zip-extract-directory-unavailable",
-			"ZIP extraction target directory could not be created.",
-			error.message());
-	}
-
-	juce::ZipFile zip{file_from_path(request.archive_path)};
-	const int entry_count = zip.getNumEntries();
-	const juce::File target_directory =
-		file_from_path(request.target_directory);
-	const juce::ZipFile::OverwriteFiles overwrite =
-		request.overwrite_files ? juce::ZipFile::OverwriteFiles::yes
-								: juce::ZipFile::OverwriteFiles::no;
-	for (int index = 0; index < entry_count; ++index) {
-		if (cancellation_token.cancellation_requested())
-			return platform_value_user_cancelled<ZipArchiveInspection>();
-
-		progress_sink.publish_progress(ProgressEvent{
-			.operation_id	= context.operation_id,
-			.operation_type = context.operation_type,
-			.phase			= "zip-extracting",
-			.message_id		= ProgressMessageId::ZipExtracting,
-			.current_units	= static_cast<std::uint64_t>(index),
-			.total_units	= static_cast<std::uint64_t>(entry_count),
-			.message		= "Extracting ZIP archive.",
-			.cancellable	= true});
-
-		const juce::Result result =
-			zip.uncompressEntry(index, target_directory, overwrite,
-								juce::ZipFile::FollowSymlinks::no);
-		if (result.failed()) {
-			return zip_failure<ZipArchiveInspection>(
-				core::OperationResultCategory::ValidationFailure,
-				core::DiagnosticSeverity::WriteBlockingError,
-				"zip-extract-entry-failed",
-				"ZIP entry could not be extracted safely.",
-				result.getErrorMessage().toStdString());
-		}
-	}
-
-	progress_sink.publish_progress(
-		ProgressEvent{.operation_id	  = context.operation_id,
-					  .operation_type = context.operation_type,
-					  .phase		  = "zip-extract-completed",
-					  .message_id	  = ProgressMessageId::ZipExtractCompleted,
-					  .current_units  = static_cast<std::uint64_t>(entry_count),
-					  .total_units	  = static_cast<std::uint64_t>(entry_count),
-					  .message		  = "ZIP archive extraction completed.",
-					  .cancellable	  = false});
-	return inspected;
+	return read_archive(request.archive_path, &request, context, progress_sink,
+						cancellation_token);
 }
 }	 // namespace shuba::platform
