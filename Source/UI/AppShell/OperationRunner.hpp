@@ -118,26 +118,23 @@ public:
 		delete;
 
 	[[nodiscard]] Submission submit_pending_staging(
-		ShellOperationJobType job_type,
-		const PendingPhotoStagingRequest& request, Completion completion);
-	[[nodiscard]] Submission submit_direct_import(
-		const PhotoImportSessionRequest& request, Completion completion);
-	[[nodiscard]] Submission submit_item_save(
-		const ItemSaveWithPendingPhotosRequest& request, Completion completion);
-	[[nodiscard]] Submission submit_storage_save(
-		const StorageSaveWithPendingPhotosRequest& request,
+		ShellOperationJobType job_type, PendingPhotoStagingRequest request,
 		Completion completion);
+	[[nodiscard]] Submission submit_direct_import(
+		PhotoImportSessionRequest request, Completion completion);
+	[[nodiscard]] Submission submit_item_save(
+		ItemSaveWithPendingPhotosRequest request, Completion completion);
+	[[nodiscard]] Submission submit_storage_save(
+		StorageSaveWithPendingPhotosRequest request, Completion completion);
 	[[nodiscard]] Submission submit_jpeg_export(
-		const catalog::PhotoExportRequest& request, Completion completion);
+		catalog::PhotoExportRequest request, Completion completion);
 	[[nodiscard]] Submission submit_backup_export(
-		const BackupExportSessionRequest& request, bool diagnostic_archive,
+		BackupExportSessionRequest request, bool diagnostic_archive,
 		Completion completion);
 	[[nodiscard]] Submission submit_backup_import_staging(
-		const BackupImportStagingSessionRequest& request,
-		Completion completion);
+		BackupImportStagingSessionRequest request, Completion completion);
 	[[nodiscard]] Submission submit_backup_import_replacement(
-		const BackupImportReplacementSessionRequest& request,
-		Completion completion);
+		BackupImportReplacementSessionRequest request, Completion completion);
 	[[nodiscard]] bool active() const;
 	void request_cancellation();
 	void stop();

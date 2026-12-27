@@ -184,30 +184,37 @@ public:
 
 	[[nodiscard]] std::unique_ptr<shuba::platform::SourceImageDecodeService>
 	make_source_decode_service() const override {
+		++heavy_services;
 		return std::make_unique<
 			shuba::platform::SyntheticSourceImageDecodeService>();
 	}
 
 	[[nodiscard]] std::unique_ptr<shuba::platform::InternalPhotoCodec>
 	make_internal_photo_codec() const override {
+		++heavy_services;
 		return std::make_unique<shuba::platform::MarkerInternalPhotoCodec>();
 	}
 
 	[[nodiscard]] std::unique_ptr<shuba::platform::JpegExportService>
 	make_jpeg_export_service() const override {
+		++heavy_services;
 		return std::make_unique<shuba::platform::MarkerJpegExportService>();
 	}
 
 	[[nodiscard]] std::unique_ptr<shuba::platform::ZipArchiveService>
 	make_zip_archive_service() const override {
+		++heavy_services;
 		return std::make_unique<shuba::platform::JuceZipArchiveService>();
 	}
 
 	[[nodiscard]] std::unique_ptr<shuba::platform::DocumentExportService>
 	make_document_export_service() const override {
+		++heavy_services;
 		return std::make_unique<
 			shuba::platform::LinuxFakeDocumentExportService>();
 	}
+
+	mutable std::atomic_uint heavy_services{};
 
 private:
 	std::shared_ptr<BlockingPoint> point;
@@ -385,6 +392,7 @@ TEST_CASE(
 	REQUIRE(result.has_value());
 	REQUIRE(result->succeeded());
 	REQUIRE(result->sources.front().display_name == "original.jpg");
+	CHECK(factory.heavy_services.load() == 0);
 	REQUIRE_FALSE(gate.is_busy());
 }
 

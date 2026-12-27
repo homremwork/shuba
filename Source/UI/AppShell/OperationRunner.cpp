@@ -72,8 +72,16 @@ private:
 	core::RandomIdentifierSource identifiers;
 };
 
+template<typename Service>
+[[nodiscard]] std::unique_ptr<Service> require_service(
+	std::unique_ptr<Service> service) {
+	if (!service)
+		throw std::runtime_error{
+			"The shell operation worker could not create a required service."};
+	return service;
+}
+
 struct PendingStagingJob final {
-	ShellOperationJobType type{ShellOperationJobType::PendingItemStaging};
 	CatalogSessionState current_session;
 	std::vector<platform::ContentSourceDescriptor> sources;
 	std::vector<PendingPhotoSource> existing_pending_sources;
@@ -150,116 +158,119 @@ public:
 	~Impl() { stop(); }
 
 	[[nodiscard]] Submission submit_pending_staging(
-		ShellOperationJobType job_type,
-		const PendingPhotoStagingRequest& request, Completion completion) {
+		ShellOperationJobType job_type, PendingPhotoStagingRequest&& request,
+		Completion completion) {
 		if (job_type != ShellOperationJobType::PendingItemStaging
 			&& job_type != ShellOperationJobType::PendingStorageStaging) {
 			return {};
 		}
-		return submit(Job{
-			.type = job_type,
-			.value =
-				PendingStagingJob{.type			   = job_type,
-								  .current_session = request.current_session,
-								  .sources		   = request.sources,
-								  .existing_pending_sources =
-									  request.existing_pending_sources,
-								  .existing_owner = request.existing_owner},
-			.completion = std::move(completion)});
+		return submit(
+			Job{.type = job_type,
+				.value =
+					PendingStagingJob{
+						.current_session = std::move(request.current_session),
+						.sources		 = std::move(request.sources),
+						.existing_pending_sources =
+							std::move(request.existing_pending_sources),
+						.existing_owner = std::move(request.existing_owner)},
+				.completion = std::move(completion)});
 	}
 
 	[[nodiscard]] Submission submit_direct_import(
-		const PhotoImportSessionRequest& request, Completion completion) {
-		return submit(Job{
-			.type  = ShellOperationJobType::DirectImport,
-			.value = DirectImportJob{.current_session = request.current_session,
-									 .owner			  = request.owner,
-									 .sources		  = request.sources,
-									 .active_catalog_root_override =
-										 request.active_catalog_root_override,
-									 .create_previous_copy =
-										 request.create_previous_copy},
-			.completion = std::move(completion)});
+		PhotoImportSessionRequest&& request, Completion completion) {
+		return submit(
+			Job{.type = ShellOperationJobType::DirectImport,
+				.value =
+					DirectImportJob{
+						.current_session = std::move(request.current_session),
+						.owner			 = std::move(request.owner),
+						.sources		 = std::move(request.sources),
+						.active_catalog_root_override =
+							std::move(request.active_catalog_root_override),
+						.create_previous_copy = request.create_previous_copy},
+				.completion = std::move(completion)});
 	}
 
 	[[nodiscard]] Submission submit_item_save(
-		const ItemSaveWithPendingPhotosRequest& request,
-		Completion completion) {
+		ItemSaveWithPendingPhotosRequest&& request, Completion completion) {
 		return submit(
-			Job{.type  = ShellOperationJobType::ItemSaveWithPendingPhotos,
-				.value = ItemSaveJob{.current_session = request.current_session,
-									 .draft			  = request.draft,
-									 .pending_sources = request.pending_sources,
-									 .main_pending_source_index =
-										 request.main_pending_source_index,
-									 .active_catalog_root_override =
-										 request.active_catalog_root_override,
-									 .create_previous_copy =
-										 request.create_previous_copy},
+			Job{.type = ShellOperationJobType::ItemSaveWithPendingPhotos,
+				.value =
+					ItemSaveJob{
+						.current_session = std::move(request.current_session),
+						.draft			 = std::move(request.draft),
+						.pending_sources = std::move(request.pending_sources),
+						.main_pending_source_index =
+							request.main_pending_source_index,
+						.active_catalog_root_override =
+							std::move(request.active_catalog_root_override),
+						.create_previous_copy = request.create_previous_copy},
 				.completion = std::move(completion)});
 	}
 
 	[[nodiscard]] Submission submit_storage_save(
-		const StorageSaveWithPendingPhotosRequest& request,
-		Completion completion) {
-		return submit(Job{
-			.type  = ShellOperationJobType::StorageSaveWithPendingPhotos,
-			.value = StorageSaveJob{.current_session = request.current_session,
-									.draft			 = request.draft,
-									.pending_sources = request.pending_sources,
-									.main_pending_source_index =
-										request.main_pending_source_index,
-									.active_catalog_root_override =
-										request.active_catalog_root_override,
-									.create_previous_copy =
-										request.create_previous_copy},
-			.completion = std::move(completion)});
+		StorageSaveWithPendingPhotosRequest&& request, Completion completion) {
+		return submit(
+			Job{.type = ShellOperationJobType::StorageSaveWithPendingPhotos,
+				.value =
+					StorageSaveJob{
+						.current_session = std::move(request.current_session),
+						.draft			 = std::move(request.draft),
+						.pending_sources = std::move(request.pending_sources),
+						.main_pending_source_index =
+							request.main_pending_source_index,
+						.active_catalog_root_override =
+							std::move(request.active_catalog_root_override),
+						.create_previous_copy = request.create_previous_copy},
+				.completion = std::move(completion)});
 	}
 
 	[[nodiscard]] Submission submit_jpeg_export(
-		const catalog::PhotoExportRequest& request, Completion completion) {
-		return submit(Job{.type		  = ShellOperationJobType::JpegExport,
-						  .value	  = JpegExportJob{.request = request},
+		catalog::PhotoExportRequest&& request, Completion completion) {
+		return submit(Job{.type	 = ShellOperationJobType::JpegExport,
+						  .value = JpegExportJob{.request = std::move(request)},
 						  .completion = std::move(completion)});
 	}
 
 	[[nodiscard]] Submission submit_backup_export(
-		const BackupExportSessionRequest& request, bool diagnostic_archive,
+		BackupExportSessionRequest&& request, bool diagnostic_archive,
 		Completion completion) {
-		return submit(Job{
-			.type  = diagnostic_archive
-						 ? ShellOperationJobType::DiagnosticArchiveExport
-						 : ShellOperationJobType::BackupExport,
-			.value = BackupExportJob{.current_session = request.current_session,
-									 .destination	  = request.destination,
-									 .diagnostic_archive = diagnostic_archive,
-									 .keep_temp_zip = request.keep_temp_zip},
-			.completion = std::move(completion)});
+		return submit(
+			Job{.type = diagnostic_archive
+							? ShellOperationJobType::DiagnosticArchiveExport
+							: ShellOperationJobType::BackupExport,
+				.value =
+					BackupExportJob{
+						.current_session = std::move(request.current_session),
+						.destination	 = std::move(request.destination),
+						.diagnostic_archive = diagnostic_archive,
+						.keep_temp_zip		= request.keep_temp_zip},
+				.completion = std::move(completion)});
 	}
 
 	[[nodiscard]] Submission submit_backup_import_staging(
-		const BackupImportStagingSessionRequest& request,
-		Completion completion) {
+		BackupImportStagingSessionRequest&& request, Completion completion) {
 		return submit(Job{
 			.type = ShellOperationJobType::BackupImportStaging,
 			.value =
 				BackupImportStagingJob{
-					.current_session		= request.current_session,
-					.source					= request.source,
-					.keep_staged_zip		= request.keep_staged_zip,
+					.current_session = std::move(request.current_session),
+					.source			 = std::move(request.source),
+					.keep_staged_zip = request.keep_staged_zip,
 					.keep_extracted_catalog = request.keep_extracted_catalog},
 			.completion = std::move(completion)});
 	}
 
 	[[nodiscard]] Submission submit_backup_import_replacement(
-		const BackupImportReplacementSessionRequest& request,
+		BackupImportReplacementSessionRequest&& request,
 		Completion completion) {
 		return submit(
 			Job{.type = ShellOperationJobType::BackupImportReplacement,
 				.value =
 					BackupImportReplacementJob{
-						.current_session	   = request.current_session,
-						.staged_catalog_root   = request.staged_catalog_root,
+						.current_session = std::move(request.current_session),
+						.staged_catalog_root =
+							std::move(request.staged_catalog_root),
 						.replacement_confirmed = request.replacement_confirmed,
 						.degraded_import_confirmed =
 							request.degraded_import_confirmed,
@@ -375,54 +386,44 @@ private:
 										const platform::ProgressEvent& event) {
 			publish_progress(generation, event);
 		}};
-		std::unique_ptr<platform::ContentStagingService> staging =
-			worker_service_factory.make_content_staging_service();
-		std::unique_ptr<platform::SourceByteFingerprintService> fingerprinting =
-			worker_service_factory.make_source_fingerprint_service();
-		std::unique_ptr<platform::SourceImageDecodeService> decoder =
-			worker_service_factory.make_source_decode_service();
-		std::unique_ptr<platform::InternalPhotoCodec> codec =
-			worker_service_factory.make_internal_photo_codec();
-		std::unique_ptr<platform::JpegExportService> jpeg_exporter =
-			worker_service_factory.make_jpeg_export_service();
-		std::unique_ptr<platform::ZipArchiveService> zip_archives =
-			worker_service_factory.make_zip_archive_service();
-		std::unique_ptr<platform::DocumentExportService> document_exporter =
-			worker_service_factory.make_document_export_service();
+		// A worker creates only the services required by its job. A ZIP
+		// failure must not block a photo save, or the reverse.
 		return std::visit(
-			[this, &identifiers, &clock, &progress, &staging, &fingerprinting,
-			 &decoder, &codec, &jpeg_exporter, &zip_archives,
-			 &document_exporter](const auto& concrete_job) -> Result {
+			[this, &identifiers, &clock,
+			 &progress](auto&& concrete_job) -> Result {
 			using JobType = std::decay_t<decltype(concrete_job)>;
 			if constexpr (std::same_as<JobType, PendingStagingJob>) {
-				if (staging == nullptr || fingerprinting == nullptr)
-					throw std::runtime_error{
-						"Shell operation worker service factory returned a "
-						"null "
-						"staging service."};
+				auto staging = require_service(
+					worker_service_factory.make_content_staging_service());
+				auto fingerprinting = require_service(
+					worker_service_factory.make_source_fingerprint_service());
 				return stage_pending_photos_for_session(
 					PendingPhotoStagingRequest{
-						.current_session	 = concrete_job.current_session,
+						.current_session =
+							std::move(concrete_job.current_session),
 						.identifiers		 = identifiers,
 						.operation_gate		 = operation_gate,
 						.staging_service	 = *staging,
 						.fingerprint_service = *fingerprinting,
-						.sources			 = concrete_job.sources,
+						.sources			 = std::move(concrete_job.sources),
 						.existing_pending_sources =
-							concrete_job.existing_pending_sources,
-						.existing_owner = concrete_job.existing_owner},
+							std::move(concrete_job.existing_pending_sources),
+						.existing_owner =
+							std::move(concrete_job.existing_owner)},
 					progress, cancellation);
 			} else if constexpr (std::same_as<JobType, DirectImportJob>) {
-				if (staging == nullptr || fingerprinting == nullptr
-					|| decoder == nullptr || codec == nullptr) {
-					throw std::runtime_error{
-						"Shell operation worker service factory returned a "
-						"null "
-						"photo-import service."};
-				}
+				auto staging = require_service(
+					worker_service_factory.make_content_staging_service());
+				auto fingerprinting = require_service(
+					worker_service_factory.make_source_fingerprint_service());
+				auto decoder = require_service(
+					worker_service_factory.make_source_decode_service());
+				auto codec = require_service(
+					worker_service_factory.make_internal_photo_codec());
 				return import_photos_into_session(
 					PhotoImportSessionRequest{
-						.current_session	 = concrete_job.current_session,
+						.current_session =
+							std::move(concrete_job.current_session),
 						.identifiers		 = identifiers,
 						.clock				 = clock,
 						.operation_gate		 = operation_gate,
@@ -430,24 +431,26 @@ private:
 						.fingerprint_service = *fingerprinting,
 						.decode_service		 = *decoder,
 						.photo_codec		 = *codec,
-						.owner				 = concrete_job.owner,
-						.sources			 = concrete_job.sources,
-						.active_catalog_root_override =
-							concrete_job.active_catalog_root_override,
+						.owner				 = std::move(concrete_job.owner),
+						.sources			 = std::move(concrete_job.sources),
+						.active_catalog_root_override = std::move(
+							concrete_job.active_catalog_root_override),
 						.create_previous_copy =
 							concrete_job.create_previous_copy},
 					progress, cancellation);
 			} else if constexpr (std::same_as<JobType, ItemSaveJob>) {
-				if (staging == nullptr || fingerprinting == nullptr
-					|| decoder == nullptr || codec == nullptr) {
-					throw std::runtime_error{
-						"Shell operation worker service factory returned a "
-						"null "
-						"item-save service."};
-				}
+				auto staging = require_service(
+					worker_service_factory.make_content_staging_service());
+				auto fingerprinting = require_service(
+					worker_service_factory.make_source_fingerprint_service());
+				auto decoder = require_service(
+					worker_service_factory.make_source_decode_service());
+				auto codec = require_service(
+					worker_service_factory.make_internal_photo_codec());
 				return save_item_draft_and_import_pending_photos(
 					ItemSaveWithPendingPhotosRequest{
-						.current_session	 = concrete_job.current_session,
+						.current_session =
+							std::move(concrete_job.current_session),
 						.identifiers		 = identifiers,
 						.clock				 = clock,
 						.operation_gate		 = operation_gate,
@@ -455,26 +458,29 @@ private:
 						.fingerprint_service = *fingerprinting,
 						.decode_service		 = *decoder,
 						.photo_codec		 = *codec,
-						.draft				 = concrete_job.draft,
-						.pending_sources	 = concrete_job.pending_sources,
+						.draft				 = std::move(concrete_job.draft),
+						.pending_sources =
+							std::move(concrete_job.pending_sources),
 						.main_pending_source_index =
 							concrete_job.main_pending_source_index,
-						.active_catalog_root_override =
-							concrete_job.active_catalog_root_override,
+						.active_catalog_root_override = std::move(
+							concrete_job.active_catalog_root_override),
 						.create_previous_copy =
 							concrete_job.create_previous_copy},
 					progress, cancellation);
 			} else if constexpr (std::same_as<JobType, StorageSaveJob>) {
-				if (staging == nullptr || fingerprinting == nullptr
-					|| decoder == nullptr || codec == nullptr) {
-					throw std::runtime_error{
-						"Shell operation worker service factory returned a "
-						"null "
-						"storage-save service."};
-				}
+				auto staging = require_service(
+					worker_service_factory.make_content_staging_service());
+				auto fingerprinting = require_service(
+					worker_service_factory.make_source_fingerprint_service());
+				auto decoder = require_service(
+					worker_service_factory.make_source_decode_service());
+				auto codec = require_service(
+					worker_service_factory.make_internal_photo_codec());
 				return save_storage_draft_and_import_pending_photos(
 					StorageSaveWithPendingPhotosRequest{
-						.current_session	 = concrete_job.current_session,
+						.current_session =
+							std::move(concrete_job.current_session),
 						.identifiers		 = identifiers,
 						.clock				 = clock,
 						.operation_gate		 = operation_gate,
@@ -482,46 +488,45 @@ private:
 						.fingerprint_service = *fingerprinting,
 						.decode_service		 = *decoder,
 						.photo_codec		 = *codec,
-						.draft				 = concrete_job.draft,
-						.pending_sources	 = concrete_job.pending_sources,
+						.draft				 = std::move(concrete_job.draft),
+						.pending_sources =
+							std::move(concrete_job.pending_sources),
 						.main_pending_source_index =
 							concrete_job.main_pending_source_index,
-						.active_catalog_root_override =
-							concrete_job.active_catalog_root_override,
+						.active_catalog_root_override = std::move(
+							concrete_job.active_catalog_root_override),
 						.create_previous_copy =
 							concrete_job.create_previous_copy},
 					progress, cancellation);
 			} else if constexpr (std::same_as<JobType, JpegExportJob>) {
-				if (codec == nullptr || jpeg_exporter == nullptr
-					|| document_exporter == nullptr) {
-					throw std::runtime_error{
-						"Shell operation worker service factory returned a "
-						"null "
-						"JPEG-export service."};
-				}
+				auto codec = require_service(
+					worker_service_factory.make_internal_photo_codec());
+				auto jpeg_exporter = require_service(
+					worker_service_factory.make_jpeg_export_service());
+				auto document_exporter = require_service(
+					worker_service_factory.make_document_export_service());
 				catalog::PhotoExportUseCase use_case{
 					identifiers, operation_gate, *codec, *jpeg_exporter,
 					*document_exporter};
 				return use_case.export_photo_as_jpeg(concrete_job.request,
 													 progress, cancellation);
 			} else if constexpr (std::same_as<JobType, BackupExportJob>) {
-				if (staging == nullptr || zip_archives == nullptr
-					|| document_exporter == nullptr) {
-					throw std::runtime_error{
-						"Shell operation worker service factory returned a "
-						"null "
-						"backup-export service."};
-				}
+				auto staging = require_service(
+					worker_service_factory.make_content_staging_service());
+				auto zip_archives = require_service(
+					worker_service_factory.make_zip_archive_service());
+				auto document_exporter = require_service(
+					worker_service_factory.make_document_export_service());
 				const BackupExportSessionRequest request{
-					.current_session		 = concrete_job.current_session,
-					.identifiers			 = identifiers,
-					.clock					 = clock,
-					.operation_gate			 = operation_gate,
+					.current_session = std::move(concrete_job.current_session),
+					.identifiers	 = identifiers,
+					.clock			 = clock,
+					.operation_gate	 = operation_gate,
 					.zip_archive_service	 = *zip_archives,
 					.document_export_service = *document_exporter,
 					.content_staging_service = *staging,
-					.destination			 = concrete_job.destination,
-					.keep_temp_zip			 = concrete_job.keep_temp_zip};
+					.destination   = std::move(concrete_job.destination),
+					.keep_temp_zip = concrete_job.keep_temp_zip};
 				return concrete_job.diagnostic_archive
 						   ? export_diagnostic_archive_from_session(
 								 request, progress, cancellation)
@@ -529,35 +534,37 @@ private:
 														cancellation);
 			} else if constexpr (std::same_as<JobType,
 											  BackupImportStagingJob>) {
-				if (staging == nullptr || zip_archives == nullptr
-					|| document_exporter == nullptr) {
-					throw std::runtime_error{
-						"Shell operation worker service factory returned a "
-						"null "
-						"backup-import service."};
-				}
+				auto staging = require_service(
+					worker_service_factory.make_content_staging_service());
+				auto zip_archives = require_service(
+					worker_service_factory.make_zip_archive_service());
+				auto document_exporter = require_service(
+					worker_service_factory.make_document_export_service());
 				return stage_backup_import_for_session(
 					BackupImportStagingSessionRequest{
-						.current_session		 = concrete_job.current_session,
+						.current_session =
+							std::move(concrete_job.current_session),
 						.identifiers			 = identifiers,
 						.clock					 = clock,
 						.operation_gate			 = operation_gate,
 						.zip_archive_service	 = *zip_archives,
 						.document_export_service = *document_exporter,
 						.content_staging_service = *staging,
-						.source					 = concrete_job.source,
-						.keep_staged_zip		 = concrete_job.keep_staged_zip,
+						.source			 = std::move(concrete_job.source),
+						.keep_staged_zip = concrete_job.keep_staged_zip,
 						.keep_extracted_catalog =
 							concrete_job.keep_extracted_catalog},
 					progress, cancellation);
 			} else {
 				return replace_session_with_staged_import(
 					BackupImportReplacementSessionRequest{
-						.current_session	 = concrete_job.current_session,
-						.identifiers		 = identifiers,
-						.clock				 = clock,
-						.operation_gate		 = operation_gate,
-						.staged_catalog_root = concrete_job.staged_catalog_root,
+						.current_session =
+							std::move(concrete_job.current_session),
+						.identifiers	= identifiers,
+						.clock			= clock,
+						.operation_gate = operation_gate,
+						.staged_catalog_root =
+							std::move(concrete_job.staged_catalog_root),
 						.replacement_confirmed =
 							concrete_job.replacement_confirmed,
 						.degraded_import_confirmed =
@@ -566,7 +573,7 @@ private:
 					progress, cancellation);
 			}
 		},
-			job.value);
+			std::move(job.value));
 	}
 
 	struct PendingProgress final {
@@ -710,55 +717,50 @@ OperationRunner::OperationRunner(Dependencies dependencies)
 
 OperationRunner::~OperationRunner() = default;
 
-OperationRunner::Submission
-OperationRunner::submit_pending_staging(
-	ShellOperationJobType job_type, const PendingPhotoStagingRequest& request,
+OperationRunner::Submission OperationRunner::submit_pending_staging(
+	ShellOperationJobType job_type, PendingPhotoStagingRequest request,
 	Completion completion) {
-	return impl->submit_pending_staging(job_type, request,
+	return impl->submit_pending_staging(job_type, std::move(request),
 										std::move(completion));
 }
 
-OperationRunner::Submission
-OperationRunner::submit_direct_import(
-	const PhotoImportSessionRequest& request, Completion completion) {
-	return impl->submit_direct_import(request, std::move(completion));
-}
-
-OperationRunner::Submission OperationRunner::submit_item_save(
-	const ItemSaveWithPendingPhotosRequest& request, Completion completion) {
-	return impl->submit_item_save(request, std::move(completion));
-}
-
-OperationRunner::Submission
-OperationRunner::submit_storage_save(
-	const StorageSaveWithPendingPhotosRequest& request, Completion completion) {
-	return impl->submit_storage_save(request, std::move(completion));
-}
-
-OperationRunner::Submission OperationRunner::submit_jpeg_export(
-	const catalog::PhotoExportRequest& request, Completion completion) {
-	return impl->submit_jpeg_export(request, std::move(completion));
-}
-
-OperationRunner::Submission
-OperationRunner::submit_backup_export(
-	const BackupExportSessionRequest& request, bool diagnostic_archive,
-	Completion completion) {
-	return impl->submit_backup_export(request, diagnostic_archive,
+OperationRunner::Submission OperationRunner::submit_direct_import(
+	PhotoImportSessionRequest request, Completion completion) {
+	return impl->submit_direct_import(std::move(request),
 									  std::move(completion));
 }
 
-OperationRunner::Submission
-OperationRunner::submit_backup_import_staging(
-	const BackupImportStagingSessionRequest& request, Completion completion) {
-	return impl->submit_backup_import_staging(request, std::move(completion));
+OperationRunner::Submission OperationRunner::submit_item_save(
+	ItemSaveWithPendingPhotosRequest request, Completion completion) {
+	return impl->submit_item_save(std::move(request), std::move(completion));
 }
 
-OperationRunner::Submission
-OperationRunner::submit_backup_import_replacement(
-	const BackupImportReplacementSessionRequest& request,
+OperationRunner::Submission OperationRunner::submit_storage_save(
+	StorageSaveWithPendingPhotosRequest request, Completion completion) {
+	return impl->submit_storage_save(std::move(request), std::move(completion));
+}
+
+OperationRunner::Submission OperationRunner::submit_jpeg_export(
+	catalog::PhotoExportRequest request, Completion completion) {
+	return impl->submit_jpeg_export(std::move(request), std::move(completion));
+}
+
+OperationRunner::Submission OperationRunner::submit_backup_export(
+	BackupExportSessionRequest request, bool diagnostic_archive,
 	Completion completion) {
-	return impl->submit_backup_import_replacement(request,
+	return impl->submit_backup_export(std::move(request), diagnostic_archive,
+									  std::move(completion));
+}
+
+OperationRunner::Submission OperationRunner::submit_backup_import_staging(
+	BackupImportStagingSessionRequest request, Completion completion) {
+	return impl->submit_backup_import_staging(std::move(request),
+											  std::move(completion));
+}
+
+OperationRunner::Submission OperationRunner::submit_backup_import_replacement(
+	BackupImportReplacementSessionRequest request, Completion completion) {
+	return impl->submit_backup_import_replacement(std::move(request),
 												  std::move(completion));
 }
 
