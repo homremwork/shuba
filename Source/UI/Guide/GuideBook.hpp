@@ -62,6 +62,7 @@ enum class GuidePage : std::uint8_t {
 	ReviewRisk,
 	Warning,
 	Damaged,
+	IssueList,
 	SafeMode,
 	History,
 	HistoryEmpty,

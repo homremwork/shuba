@@ -340,6 +340,10 @@ Component::Component(CatalogSessionState session_state,
 					[this](core::StableIdentifier storage_id) {
 						open_storage_detail(std::move(storage_id));
 					},
+				.open_report_record = [this](const auto& owner, const auto& photo_id) {
+					if (route_coordinator && !shell_operation.active())
+						route_coordinator->open_report_record(owner,photo_id);
+				},
 				.open_photo_viewer =
 					[this](const domain::PhotoOwner& owner,
 						   const std::optional<core::StableIdentifier>& photo_id) {

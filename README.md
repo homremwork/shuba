@@ -48,6 +48,10 @@ Shuba — локальное Android-приложение для учёта ли
 
 При добавлении нескольких фото надпись **3 / 5** означает, что Shuba обрабатывает третье фото. Процент показывает ход текущего шага. На следующем шаге отсчёт может начаться заново. Для остановки нажмите **Отмена**, когда она доступна, и дождитесь результата. Уже сохранённые фотографии останутся в каталоге. При восстановлении каталога держите приложение открытым до завершения замены.
 
+### Проверка записей
+
+Откройте **Ещё → Копии и восстановление → Посмотреть проблемы**. Нажмите на название предмета или хранилища. Если отсутствует файл, в альбоме откроется соответствующая фотография. Если потеряна связь с хранилищем, её можно изменить в карточке. Нажмите **Назад**, чтобы вернуться к отчёту. Для непрочитанных записей откройте технические сведения. Сохраните отдельный ZIP перед восстановлением.
+
 ### Как вернуться к прежнему каталогу
 
 Откройте **Ещё → Копии и восстановление → Найти прежние каталоги**. Выберите копию и сравните количество предметов, хранилищ и фотографий. Кнопка «Назад» вернёт вас к списку без замены каталога. При наличии предупреждений их нужно принять отдельно.
@@ -135,6 +139,10 @@ In **Storages**, tap **Filters** to choose one or more types, a direct parent, a
 ### Following a task
 
 When adding several photos, **3 / 5** means Shuba is working on the third photo. A percentage shows how far the current step has progressed and can start over when the next step begins. Tap **Cancel** when available and wait for the result. Photos already saved in the catalog stay there. Keep Shuba open while it installs a restored catalog.
+
+### Checking affected records
+
+Open **More → Backup and recovery → View issues**. Tap an item or storage name to open its details. A missing file opens the album at that photo. For a broken location, edit the record and choose a new storage or clear the link. **Back** returns to the report. Check technical details for unreadable entries and save a separate ZIP before restoring anything.
 
 ### Going back to an earlier catalog
 

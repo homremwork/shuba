@@ -31,6 +31,7 @@ private:
 	};
 	std::optional<Key> current;
 	int form_offset{};
+	int report_offset{};
 	std::vector<Entry> positions;
 };
 
@@ -52,6 +53,9 @@ public:
 	void select_root(RootDestination destination_value);
 	void open_item_detail(core::StableIdentifier item_id);
 	void open_storage_detail(core::StableIdentifier storage_id);
+	void open_report_record(
+		const domain::PhotoOwner& owner,
+		const std::optional<core::StableIdentifier>& photo_id);
 	void open_photo_viewer(
 		const domain::PhotoOwner& owner,
 		const std::optional<core::StableIdentifier>& requested_photo_id);

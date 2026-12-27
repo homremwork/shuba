@@ -2001,7 +2001,7 @@ msgid "On a different photo, choose Set as main to change the preview used for t
 msgstr "Откройте другое фото и нажмите «Сделать главной», чтобы изменить изображение в списке."
 
 msgctxt "guide.photo_export.title"
-msgid "Export a JPEG copy"
+msgid "Export a JPEG copy of a photo"
 msgstr "Экспортируйте фото в JPEG"
 
 msgctxt "guide.photo_export.body"
@@ -3527,6 +3527,82 @@ msgstr "Выйдите без сохранения"
 msgctxt "guide.settings_discard.body"
 msgid "Discard changes returns to More. The catalog keeps the last saved currency shortcut and JPEG quality."
 msgstr "При отказе от изменений откроется раздел «Ещё». В каталоге останутся сохранённые ранее валюта и качество JPEG."
+
+msgctxt "recovery.records.title"
+msgid "Open a record"
+msgstr "Открыть запись"
+
+msgctxt "recovery.records.photo"
+msgid "Photo file missing. Check an earlier backup or add another copy."
+msgstr "Нет файла фото. Проверьте прежнюю копию каталога или добавьте фото снова."
+
+msgctxt "recovery.records.several_main"
+msgid "Several main photos. Choose one in the viewer."
+msgstr "Несколько главных фото. Выберите одно при просмотре."
+
+msgctxt "recovery.records.position"
+msgid "Some photos share a position. They are shown in date order."
+msgstr "У нескольких фото одна позиция. Они показаны по дате."
+
+msgctxt "recovery.records.next"
+msgid "Next issues"
+msgstr "Следующие проблемы"
+
+msgctxt "recovery.records.previous"
+msgid "Previous issues"
+msgstr "Предыдущие проблемы"
+
+msgctxt "recovery.report.media_scan"
+msgid "Shuba couldn’t check every photo file. Keep your backups until you can verify the photos."
+msgstr "Не удалось проверить все файлы фото. Сохраните резервные копии, пока не проверите фотографии."
+
+msgctxt "recovery.counts.no_owner"
+msgid "Photos without an item or storage"
+msgstr "Фото без предмета или хранилища"
+
+msgctxt "recovery.counts.ignored"
+msgid "Other files in the photo folder"
+msgstr "Другие файлы в папке фото"
+
+msgctxt "recovery.report.unlinked"
+msgid "Some data has no record you can open. Save a ZIP before trying an earlier catalog. Technical details list the affected entries."
+msgstr "Для части данных нет доступной записи. Сохраните ZIP перед восстановлением прежнего каталога. Список ошибок есть в технических данных."
+
+msgctxt "recovery.report.resolved"
+msgid "Shuba found no remaining issues when it reloaded this catalog."
+msgstr "После повторного открытия каталога ошибок не обнаружено."
+
+msgctxt "guide.recovery.affected.title"
+msgid "Open an affected record"
+msgstr "Откройте запись с ошибкой"
+
+msgctxt "guide.recovery.affected.body"
+msgid "Tap a name to open the item or storage. For a missing file, the album points to that photo. Back returns you to this report."
+msgstr "Нажмите на название предмета или хранилища. Если нет файла, в альбоме откроется нужное фото. Кнопка «Назад» вернёт вас к отчёту."
+
+msgctxt "guide.recovery.location.title"
+msgid "Repair a missing location"
+msgstr "Исправьте место хранения"
+
+msgctxt "guide.recovery.location.body"
+msgid "On the record, tap Edit. Choose a different storage or clear the link and save. To break a loop, set one storage to Top level."
+msgstr "Измените или уберите хранилище и сохраните запись. Чтобы разорвать цикл, для одного хранилища выберите «Верхний уровень»."
+
+msgctxt "guide.recovery.details.title"
+msgid "Read skipped entries"
+msgstr "Проверьте пропущенные строки"
+
+msgctxt "guide.recovery.details.body"
+msgid "Open technical details for IDs and line numbers. An unreadable record has no link to open. Save a separate ZIP before restoring an earlier catalog."
+msgstr "В технических данных есть номера строк и идентификаторы. Нечитаемую запись открыть нельзя. Перед восстановлением прежнего каталога сохраните отдельный ZIP."
+
+msgctxt "guide.photo.quick_export.title"
+msgid "Save a JPEG from the album"
+msgstr "Сохраните JPEG из альбома"
+
+msgctxt "guide.photo.quick_export.body"
+msgid "Select a photo with the arrows and export it here. Choose a folder in Android. The original stays in Shuba."
+msgstr "Стрелками выберите фото и нажмите кнопку экспорта. Укажите папку в Android. Оригинал останется в приложении."
 
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."

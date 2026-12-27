@@ -21,6 +21,21 @@ std::optional<int> ScreenScrollHistory::transition(const RouteState& route,
 		.reviewing_discard = route.reviewing_discard};
 	if (current == next)
 		return std::nullopt;
+	// Only a trip from an expanded report owns its scroll offset. Opening an
+	// issue should show the record heading and selected photo even when this
+	// detail has a saved offset from an earlier visit through the catalog.
+	const auto& stack = route.contextual_return_locations;
+	if (next.destination != RootDestination::BackupRecovery
+		&& (stack.empty()
+			|| stack.front().destination != RootDestination::BackupRecovery))
+		report_offset = 0;
+	if (current && current->destination == RootDestination::BackupRecovery
+		&& !stack.empty()
+		&& stack.back().destination == RootDestination::BackupRecovery) {
+		report_offset = std::max(0, previous_y);
+		current		  = next;
+		return 0;
+	}
 	if (current && next.destination == current->destination
 		&& next.reviewing_discard != current->reviewing_discard) {
 		// Treat the confirmation as an overlay. Preserve a form offset only
@@ -58,11 +73,15 @@ std::optional<int> ScreenScrollHistory::transition(const RouteState& route,
 		}
 	}
 	current			 = next;
+	if (next.destination == RootDestination::BackupRecovery)
+		return std::exchange(report_offset, 0);
 	const auto saved = std::ranges::find(positions, next, &Entry::key);
 	return saved == positions.end() ? 0 : saved->offset;
 }
 
 void ScreenScrollHistory::forget(RootDestination destination) {
+	if (destination == RootDestination::BackupRecovery)
+		report_offset = 0;
 	if (current && current->destination == destination)
 		current.reset();
 	std::erase_if(positions, [destination](const Entry& entry) {
@@ -209,6 +228,47 @@ void RouteCoordinator::open_storage_detail(
 	route.selected_storage_id	  = std::move(storage_id);
 	route.destination			  = RootDestination::StorageDetail;
 	route.storage_detail		  = {};
+	refresh_all();
+}
+
+void RouteCoordinator::open_report_record(
+	const domain::PhotoOwner& owner,
+	const std::optional<core::StableIdentifier>& photo_id) {
+	if (route.destination != RootDestination::BackupRecovery
+		|| !backup.report.expanded || backup.detail_open()
+		|| backup.picker_generation || !session.ready_for_browsing())
+		return;
+	const bool item = owner.type == domain::PhotoOwnerType::Item;
+	if (item ? !catalog::find_item_envelope(session.repository, owner.id)
+			 : !catalog::find_storage_envelope(session.repository, owner.id))
+		return;
+	if (photo_id) {
+		const auto* photo =
+			catalog::find_photo_envelope(session.repository, *photo_id);
+		if (!photo || domain::owner_of(photo->record) != owner)
+			return;
+	}
+	route.remember_location({.destination	= RootDestination::BackupRecovery,
+							 .backup_report = backup.report});
+	backup = {};
+	feedback.clear_backup();
+	feedback.clear_edit();
+	feedback.clear_photo();
+	clear_photo_viewer_state();
+	route.selected_item_id.reset();
+	route.selected_storage_id.reset();
+	if (item) {
+		route.selected_item_id = owner.id;
+		route.destination	   = RootDestination::ItemDetail;
+	} else {
+		route.selected_storage_id = owner.id;
+		route.storage_detail	  = {};
+		route.destination		  = RootDestination::StorageDetail;
+	}
+	if (photo_id) {
+		route.selected_photo_owner = owner;
+		route.selected_photo_id	   = photo_id;
+	}
 	refresh_all();
 }
 
@@ -390,6 +450,8 @@ void RouteCoordinator::restore_contextual_return_location() {
 	route.contextual_return_locations.pop_back();
 	apply_location(location);
 	reset_transient_state_for_destination(location.destination, true);
+	if (location.destination == RootDestination::BackupRecovery)
+		backup.report = location.backup_report;
 	route.storage_detail	   = location.storage_detail;
 	route.selected_photo_owner = location.selected_photo_owner;
 	route.selected_photo_id	   = location.selected_photo_id;

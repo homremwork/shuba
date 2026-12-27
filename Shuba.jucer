@@ -307,6 +307,8 @@
                 file="Source/UI/Screens/ItemFinance.cpp"/>
           <FILE id="maintenancescreenscpp" name="MaintenanceScreens.cpp" compile="1"
                 resource="0" file="Source/UI/Screens/MaintenanceScreens.cpp"/>
+          <FILE id="recoveryreportcpp" name="RecoveryReport.cpp" compile="1"
+                resource="0" file="Source/UI/Screens/RecoveryReport.cpp"/>
           <FILE id="storagescreenscpp" name="StorageScreens.cpp" compile="1"
                 resource="0" file="Source/UI/Screens/StorageScreens.cpp"/>
         </GROUP>

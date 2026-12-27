@@ -130,6 +130,7 @@ using Message = localization::MessageId;
 		case Page::History:
 		case Page::HistoryEmpty:
 		case Page::Damaged:
+		case Page::IssueList:
 		case Page::SafeMode:
 			return D::BackupRecovery;
 	}
@@ -234,7 +235,9 @@ private:
 		session.paths	= platform::AppPrivatePaths{};
 		session.source	= CatalogSessionStartupSource::ExistingCatalog;
 		session.load_status = persistence::CatalogLoadStatus::Normal;
-		if (page == Page::Damaged || page == Page::Warning) {
+		if (page == Page::Damaged || page == Page::Warning
+			|| page == Page::IssueList) {
+			backup.report.expanded = page == Page::IssueList;
 			session.load_status = persistence::CatalogLoadStatus::Degraded;
 			session.startup_diagnostics.push_back(
 				{.code	  = "photo_missing",
@@ -299,7 +302,8 @@ private:
 			.media = {.readable_photo_media_files = {
 						  "media/photos/guide-front.jxl",
 						  "media/photos/guide-detail.jxl"}}};
-		if (page == Page::Damaged || page == Page::Warning)
+		if (page == Page::Damaged || page == Page::Warning
+			|| page == Page::IssueList)
 			input.media.readable_photo_media_files.pop_back();
 		session.repository =
 			catalog::build_catalog_repository(std::move(input));

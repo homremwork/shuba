@@ -100,18 +100,25 @@ std::vector<Property> backup_issues(
 		pending ? pending->photos_skipped : load.photos.summary.rejected_lines);
 	const auto& summary = pending ? pending->derived_recovery_summary
 								  : current.repository.recovery_summary;
-	const auto missing	= [](const auto& issue) {
-		 return issue.code == "missing_photo_media";
+	const auto count	= [&](std::string_view code) {
+		   const auto matches = [code](const auto& issue) {
+			   return issue.code == code;
+		   };
+		   return static_cast<std::uint64_t>(
+			   pending ? std::ranges::count_if(pending->diagnostics, matches)
+					   : std::ranges::count_if(current.repository.diagnostics,
+											   matches));
 	};
-	const auto missing_photos = static_cast<std::uint64_t>(
-		pending
-			? std::ranges::count_if(pending->diagnostics, missing)
-			: std::ranges::count_if(current.repository.diagnostics, missing));
+	const auto missing_photos = count("missing_photo_media");
+	const auto no_owner		  = count("missing_photo_owner");
 	add(BackupText::RecoveryMediaMissing, missing_photos);
+	add(BackupText::RecoveryNoOwner, no_owner);
 	add(BackupText::RecoveryBroken,
 		summary.broken_reference_count
-			- std::min(summary.broken_reference_count, missing_photos));
+			- std::min(summary.broken_reference_count,
+					   missing_photos + no_owner));
 	add(BackupText::RecoveryOrphan, summary.orphan_media_count);
+	add(BackupText::RecoveryUnrecognized, count("unexpected_photo_media_file"));
 	return issues;
 }
 }	 // namespace
@@ -223,6 +230,8 @@ void ScreenRenderer::add_backup_details() {
 		text(report.technical ? Message::RecoveryDetailsHide
 							  : Message::RecoveryReportDetails),
 		48, report.technical ? Icon::Up : Icon::Down);
+	if (!pending && !list)
+		mark_guide_target(toggle, GuideTarget::IssueDetails);
 	toggle.onClick = [this] {
 		backup.report.technical = !backup.report.technical;
 		backup.report.page		= 0;
@@ -470,10 +479,15 @@ void ScreenRenderer::build_backup_recovery_content() {
 		retry.onClick = [this] { retry_normal_startup(); };
 		retry.setEnabled(enabled && paths);
 	}
-	if (session.degraded() || !feedback.backup_diagnostics.empty()
-		|| !session.repository.diagnostics.empty()
-		|| !session.load_result.diagnostics.empty()
-		|| !session.startup_diagnostics.empty()) {
+	const bool issues = session.degraded()
+						|| !feedback.backup_diagnostics.empty()
+						|| !session.repository.diagnostics.empty()
+						|| !session.load_result.diagnostics.empty()
+						|| !session.startup_diagnostics.empty();
+	if (!issues && backup.report.expanded && session.ready_for_browsing())
+		content->add_label(text(Message::RecoveryIssuesResolved), 52,
+						   selected_colour(), true);
+	if (issues) {
 		auto& report = content->add_button(
 			text(backup.report.expanded ? Message::RecoveryReportHide
 										: Message::RecoveryReportShow),
@@ -493,6 +507,7 @@ void ScreenRenderer::build_backup_recovery_content() {
 					warning_panel_colour());
 			content->add_properties(
 				backup_issues(session, localization, nullptr));
+			add_recovery_records();
 			add_backup_details();
 		}
 	}

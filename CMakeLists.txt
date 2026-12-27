@@ -281,6 +281,7 @@ add_library(shuba_juce_platform STATIC
 	Source/UI/Screens/PhotoViewerScreen.cpp
 	Source/UI/Screens/ItemFinance.cpp
 	Source/UI/Screens/MaintenanceScreens.cpp
+	Source/UI/Screens/RecoveryReport.cpp
 	Source/UI/Screens/StorageScreens.cpp
 	Source/UI/AppShell/ChromeComponent.cpp
 	Source/UI/AppShell/ContentComponent.cpp

@@ -1092,7 +1092,7 @@ constexpr std::array static_message_table{
 				  "On a different photo, choose Set as main to change the "
 				  "preview used for this record."},
 	StaticMessage{MessageId::GuideTitlePhotoExport, "guide.photo_export.title",
-				  "Export a JPEG copy"},
+				  "Export a JPEG copy of a photo"},
 	StaticMessage{
 		MessageId::GuideTextPhotoExport, "guide.photo_export.body",
 		"Choose Export photo as JPEG and pick a destination. The copy contains "
@@ -2061,6 +2061,61 @@ constexpr std::array static_message_table{
 				  "guide.settings_discard.body",
 				  "Discard changes returns to More. The catalog keeps the last "
 				  "saved currency shortcut and JPEG quality."},
+	StaticMessage{MessageId::RecoveryRecords, "recovery.records.title",
+				  "Open a record"},
+	StaticMessage{
+		MessageId::RecoveryMissingPhoto, "recovery.records.photo",
+		"Photo file missing. Check an earlier backup or add another copy."},
+	StaticMessage{MessageId::RecoverySeveralMain,
+				  "recovery.records.several_main",
+				  "Several main photos. Choose one in the viewer."},
+	StaticMessage{
+		MessageId::RecoverySamePosition, "recovery.records.position",
+		"Some photos share a position. They are shown in date order."},
+	StaticMessage{MessageId::RecoveryRecordsNext, "recovery.records.next",
+				  "Next issues"},
+	StaticMessage{MessageId::RecoveryRecordsBack, "recovery.records.previous",
+				  "Previous issues"},
+	StaticMessage{MessageId::RecoveryMediaOffline, "recovery.report.media_scan",
+				  "Shuba couldn’t check every photo file. Keep your backups "
+				  "until you can verify the photos."},
+	StaticMessage{MessageId::RecoveryNoOwner, "recovery.counts.no_owner",
+				  "Photos without an item or storage"},
+	StaticMessage{MessageId::RecoveryUnrecognized, "recovery.counts.ignored",
+				  "Other files in the photo folder"},
+	StaticMessage{
+		MessageId::RecoveryUnlinkedHelp, "recovery.report.unlinked",
+		"Some data has no record you can open. Save a ZIP before trying an "
+		"earlier catalog. Technical details list the affected entries."},
+	StaticMessage{
+		MessageId::RecoveryIssuesResolved, "recovery.report.resolved",
+		"Shuba found no remaining issues when it reloaded this catalog."},
+	StaticMessage{MessageId::GuideTitleAffected,
+				  "guide.recovery.affected.title", "Open an affected record"},
+	StaticMessage{
+		MessageId::GuideTextAffected, "guide.recovery.affected.body",
+		"Tap a name to open the item or storage. For a missing file, the album "
+		"points to that photo. Back returns you to this report."},
+	StaticMessage{MessageId::GuideTitleBrokenPlace,
+				  "guide.recovery.location.title", "Repair a missing location"},
+	StaticMessage{
+		MessageId::GuideTextBrokenPlace, "guide.recovery.location.body",
+		"On the record, tap Edit. Choose a different storage or clear the link "
+		"and save. To break a loop, set one storage to Top level."},
+	StaticMessage{MessageId::GuideTitleIssueDetails,
+				  "guide.recovery.details.title", "Read skipped entries"},
+	StaticMessage{MessageId::GuideTextIssueDetails,
+				  "guide.recovery.details.body",
+				  "Open technical details for IDs and line numbers. An "
+				  "unreadable record has no link to open. Save a separate ZIP "
+				  "before restoring an earlier catalog."},
+	StaticMessage{MessageId::GuideTitleQuickJpeg,
+				  "guide.photo.quick_export.title",
+				  "Save a JPEG from the album"},
+	StaticMessage{MessageId::GuideTextQuickJpeg,
+				  "guide.photo.quick_export.body",
+				  "Select a photo with the arrows and export it here. Choose a "
+				  "folder in Android. The original stays in Shuba."},
 	StaticMessage{MessageId::ShellOperationBusy, "shell.operation.busy",
 				  "An operation is already in progress."},
 	StaticMessage{MessageId::ShellOperationHeading, "shell.operation.heading",

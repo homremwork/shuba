@@ -111,6 +111,8 @@ ScreenRenderer::ScreenRenderer(Dependencies dependencies)
 	, open_item_detail_handler(std::move(dependencies.actions.open_item_detail))
 	, open_storage_detail_handler(
 		  std::move(dependencies.actions.open_storage_detail))
+	, open_report_record_handler(
+		  std::move(dependencies.actions.open_report_record))
 	, open_photo_viewer_handler(
 		  std::move(dependencies.actions.open_photo_viewer))
 	, open_new_item_form_handler(
@@ -640,6 +642,7 @@ void ScreenRenderer::add_owner_photos(const domain::PhotoOwner& owner) {
 				juce_text(localization.text(Message::DetailsExportPhoto)), 52,
 				Icon::Export);
 			save.setEnabled(enabled);
+			mark_guide_target(save, GuideTarget::AlbumExport);
 			save.onClick = [this, id = *selected] { request_export_photo(id); };
 		}
 	}

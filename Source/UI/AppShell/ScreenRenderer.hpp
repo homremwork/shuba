@@ -71,6 +71,9 @@ public:
 		std::function<void(core::StableIdentifier)> open_storage_detail;
 		std::function<void(const domain::PhotoOwner&,
 						   const std::optional<core::StableIdentifier>&)>
+			open_report_record;
+		std::function<void(const domain::PhotoOwner&,
+						   const std::optional<core::StableIdentifier>&)>
 			open_photo_viewer;
 		std::function<void(std::optional<core::StableIdentifier>)>
 			open_new_item_form;
@@ -256,6 +259,7 @@ private:
 	void request_import_backup();
 	void retry_normal_startup();
 	void add_backup_details();
+	void add_recovery_records();
 	void build_backup_review();
 	void build_local_catalogs();
 	void confirm_staged_backup_import();
@@ -296,6 +300,9 @@ private:
 	std::function<void()> discard_changes_handler;
 	std::function<void(core::StableIdentifier)> open_item_detail_handler;
 	std::function<void(core::StableIdentifier)> open_storage_detail_handler;
+	std::function<void(const domain::PhotoOwner&,
+					   const std::optional<core::StableIdentifier>&)>
+		open_report_record_handler;
 	std::function<void(const domain::PhotoOwner&,
 					   const std::optional<core::StableIdentifier>&)>
 		open_photo_viewer_handler;

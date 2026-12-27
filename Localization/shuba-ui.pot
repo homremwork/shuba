@@ -1911,7 +1911,7 @@ msgid "On a different photo, choose Set as main to change the preview used for t
 msgstr ""
 
 msgctxt "guide.photo_export.title"
-msgid "Export a JPEG copy"
+msgid "Export a JPEG copy of a photo"
 msgstr ""
 
 msgctxt "guide.photo_export.body"
@@ -3436,6 +3436,82 @@ msgstr ""
 
 msgctxt "guide.settings_discard.body"
 msgid "Discard changes returns to More. The catalog keeps the last saved currency shortcut and JPEG quality."
+msgstr ""
+
+msgctxt "recovery.records.title"
+msgid "Open a record"
+msgstr ""
+
+msgctxt "recovery.records.photo"
+msgid "Photo file missing. Check an earlier backup or add another copy."
+msgstr ""
+
+msgctxt "recovery.records.several_main"
+msgid "Several main photos. Choose one in the viewer."
+msgstr ""
+
+msgctxt "recovery.records.position"
+msgid "Some photos share a position. They are shown in date order."
+msgstr ""
+
+msgctxt "recovery.records.next"
+msgid "Next issues"
+msgstr ""
+
+msgctxt "recovery.records.previous"
+msgid "Previous issues"
+msgstr ""
+
+msgctxt "recovery.report.media_scan"
+msgid "Shuba couldn’t check every photo file. Keep your backups until you can verify the photos."
+msgstr ""
+
+msgctxt "recovery.counts.no_owner"
+msgid "Photos without an item or storage"
+msgstr ""
+
+msgctxt "recovery.counts.ignored"
+msgid "Other files in the photo folder"
+msgstr ""
+
+msgctxt "recovery.report.unlinked"
+msgid "Some data has no record you can open. Save a ZIP before trying an earlier catalog. Technical details list the affected entries."
+msgstr ""
+
+msgctxt "recovery.report.resolved"
+msgid "Shuba found no remaining issues when it reloaded this catalog."
+msgstr ""
+
+msgctxt "guide.recovery.affected.title"
+msgid "Open an affected record"
+msgstr ""
+
+msgctxt "guide.recovery.affected.body"
+msgid "Tap a name to open the item or storage. For a missing file, the album points to that photo. Back returns you to this report."
+msgstr ""
+
+msgctxt "guide.recovery.location.title"
+msgid "Repair a missing location"
+msgstr ""
+
+msgctxt "guide.recovery.location.body"
+msgid "On the record, tap Edit. Choose a different storage or clear the link and save. To break a loop, set one storage to Top level."
+msgstr ""
+
+msgctxt "guide.recovery.details.title"
+msgid "Read skipped entries"
+msgstr ""
+
+msgctxt "guide.recovery.details.body"
+msgid "Open technical details for IDs and line numbers. An unreadable record has no link to open. Save a separate ZIP before restoring an earlier catalog."
+msgstr ""
+
+msgctxt "guide.photo.quick_export.title"
+msgid "Save a JPEG from the album"
+msgstr ""
+
+msgctxt "guide.photo.quick_export.body"
+msgid "Select a photo with the arrows and export it here. Choose a folder in Android. The original stays in Shuba."
 msgstr ""
 
 msgctxt "shell.operation.busy"

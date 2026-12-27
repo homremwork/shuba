@@ -70,6 +70,15 @@ struct StorageDetailState final {
 						   const StorageDetailState&) = default;
 };
 
+struct BackupReportState final {
+	bool expanded{};
+	bool technical{};
+	std::size_t page{};
+	std::size_t records_page{};
+	friend bool operator==(const BackupReportState&,
+						   const BackupReportState&) = default;
+};
+
 struct RouteLocation final {
 	RootDestination destination{RootDestination::Catalog};
 	std::optional<core::StableIdentifier> selected_item_id;
@@ -77,6 +86,7 @@ struct RouteLocation final {
 	std::optional<domain::PhotoOwner> selected_photo_owner;
 	std::optional<core::StableIdentifier> selected_photo_id;
 	StorageDetailState storage_detail;
+	BackupReportState backup_report;
 
 	friend bool operator==(const RouteLocation&,
 						   const RouteLocation&) = default;
@@ -245,12 +255,6 @@ struct FeedbackState final {
 		backup_diagnostics.clear();
 		backup_warning = false;
 	}
-};
-
-struct BackupReportState final {
-	bool expanded{};
-	bool technical{};
-	std::size_t page{};
 };
 
 struct LocalCatalogHistory final {

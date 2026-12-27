@@ -3,6 +3,7 @@
 #include "UI/Session/CatalogStartupSession.hpp"
 #include "UI/View/ScreenText.hpp"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,124 @@ juce::String all_text(ScreenHarness& screen) {
 	for (auto* child : screen.content.getChildren())
 		result += child->getTitle() + "\n";
 	return result;
+}
+
+TEST_CASE(
+	"Recovery links select the affected album and stay out of incoming reviews",
+	"[ui][backup][guide]") {
+	const auto id = [](const std::string& value) {
+		return *core::StableIdentifier::try_create_file_safe(value);
+	};
+	for (const auto language : {Language::English, Language::Russian}) {
+		ScreenHarness screen(language, 264);
+		const auto shared = id("shared");
+		catalog::CatalogRepositoryInput input{
+			.items	  = {{.record = {.id		   = shared,
+									 .display_name = "Coat",
+									 .storage_id   = id("lost")}}},
+			.storages = {{.record = {.id				= shared,
+									 .display_name		= "Bedroom",
+									 .parent_storage_id = id("missing")}}},
+			.photos =
+				{{.record = {.id	   = id("cover"),
+							 .owner_id = shared,
+							 .is_main  = true}},
+				 {.record = {.id		 = id("second"),
+							 .owner_id	 = shared,
+							 .sort_order = 1}},
+				 {.record = {.id		 = id("third"),
+							 .owner_type = domain::PhotoOwnerType::Storage,
+							 .owner_id	 = shared}},
+				 {.record = {.id = id("orphan"), .owner_id = id("absent")}}},
+			.media = {
+				.readable_photo_media_files = {"media/photos/cover.jxl"}}};
+		screen.load(std::move(input));
+		screen.session.load_status	  = Status::Degraded;
+		screen.backup.report.expanded = true;
+		std::vector<domain::PhotoOwner> owners;
+		std::vector<std::optional<core::StableIdentifier>> photos;
+		screen.actions.open_report_record = [&](const auto& owner,
+												const auto& photo) {
+			owners.push_back(owner);
+			photos.push_back(photo);
+		};
+		draw(screen);
+		auto* link =
+			ui::find_guide_target(screen.content, Target::AffectedRecord);
+		REQUIRE(link);
+		REQUIRE(ui::find_guide_target(screen.content, Target::IssueDetails));
+		CHECK(ui::guide_page(screen.session, screen.route, screen.filters,
+							 screen.item, screen.storage, screen.display,
+							 screen.backup)
+			  == ui::GuidePage::IssueList);
+		CHECK_FALSE(all_text(screen).contains("missing_photo_media"));
+		CHECK(all_text(screen).contains(
+			ui::juce_text(screen.loc.text(Message::RecoveryNoOwner))));
+		for (auto* button : screen.children<juce::Button>()) {
+			if (button->getButtonText() == "Coat"
+				|| button->getButtonText() == "Bedroom") {
+				REQUIRE(button->onClick);
+				button->onClick();
+			}
+		}
+		REQUIRE(owners.size() == 4);
+		CHECK(owners[0].type == domain::PhotoOwnerType::Item);
+		CHECK(owners[1].type == domain::PhotoOwnerType::Storage);
+		CHECK(photos[0] == id("second"));
+		CHECK(photos[1] == id("third"));
+		CHECK_FALSE(photos[2]);
+		CHECK_FALSE(photos[3]);
+		screen.backup.pending_import_staging.emplace();
+		draw(screen);
+		CHECK_FALSE(
+			ui::find_guide_target(screen.content, Target::AffectedRecord));
+		CHECK_FALSE(
+			ui::find_guide_target(screen.content, Target::IssueDetails));
+	}
+}
+
+TEST_CASE("An issue page stays in range after a correction", "[ui][backup]") {
+	ScreenHarness screen;
+	catalog::CatalogRepositoryInput input;
+	const auto make_id = [](int n) {
+		return *core::StableIdentifier::try_create_file_safe(
+			"row-" + std::to_string(n));
+	};
+	for (int n = 0; n < 6; ++n)
+		input.items.push_back(
+			{.record = {.id			  = make_id(n),
+						.display_name = "Lost " + std::to_string(n),
+						.storage_id	  = make_id(20)}});
+	screen.load(input);
+	screen.session.load_status	  = Status::Degraded;
+	screen.backup.report.expanded = true;
+	draw(screen);
+	CHECK(all_text(screen).contains("Lost 4"));
+	CHECK_FALSE(all_text(screen).contains("Lost 5"));
+	const auto next =
+		ui::juce_text(screen.loc.text(Message::RecoveryRecordsNext));
+	const auto previous =
+		ui::juce_text(screen.loc.text(Message::RecoveryRecordsBack));
+	const auto buttons = screen.children<juce::Button>();
+	const auto found   = std::ranges::find_if(buttons, [&](const auto* button) {
+		  return button->getButtonText() == next + "  1 / 2";
+	  });
+	REQUIRE(found != buttons.end());
+	REQUIRE((*found)->isEnabled());
+	const auto advance = (*found)->onClick;
+	REQUIRE(advance);
+	advance();
+	draw(screen);
+	CHECK(all_text(screen).contains(previous + "  2 / 2"));
+	CHECK(all_text(screen).contains("Lost 5"));
+	CHECK_FALSE(all_text(screen).contains("Lost 4"));
+	input.items.back().record.storage_id.reset();
+	screen.load(std::move(input));
+	draw(screen);
+	CHECK(screen.backup.report.records_page == 0);
+	CHECK(all_text(screen).contains("Lost 4"));
+	CHECK_FALSE(all_text(screen).contains(next));
+	CHECK_FALSE(all_text(screen).contains(previous));
 }
 
 TEST_CASE(

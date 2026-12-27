@@ -79,6 +79,49 @@ struct RouteCoordinatorFixture final {
 }
 }	 // namespace
 
+TEST_CASE("Back from an affected record restores the report and its position",
+		  "[b30][back-navigation][recovery]") {
+	using namespace shuba;
+	using D = ui::RootDestination;
+	RouteCoordinatorFixture f;
+	f.session.load_status = persistence::CatalogLoadStatus::Degraded;
+	f.session.paths		  = platform::AppPrivatePaths{};
+	const auto owner	  = domain::PhotoOwner{.id = make_identifier("coat")};
+	const auto photo	  = make_identifier("missing-photo");
+	f.session.repository  = catalog::build_catalog_repository(
+		 {.items  = {{.record = {.id = owner.id, .display_name = "Coat"}}},
+		  .photos = {{.record = {.id = photo, .owner_id = owner.id}}}});
+	f.coordinator.select_root(D::BackupRecovery);
+	f.backup.report = {
+		.expanded = true, .technical = true, .page = 1, .records_page = 2};
+	const auto report = f.backup.report;
+	ui::ScreenScrollHistory history;
+	CHECK(history.transition(f.route, false, 0) == 0);
+	f.backup.history.emplace();
+	f.coordinator.open_report_record(owner, photo);
+	REQUIRE(f.route.destination == D::BackupRecovery);
+	f.backup.history.reset();
+	f.coordinator.open_report_record(owner, make_identifier("unrelated"));
+	REQUIRE(f.route.destination == D::BackupRecovery);
+	f.coordinator.open_report_record(owner, photo);
+	REQUIRE(f.route.destination == D::ItemDetail);
+	CHECK(history.transition(f.route, false, 432) == 0);
+	CHECK(f.route.selected_item_id == owner.id);
+	CHECK(f.route.selected_photo_id == photo);
+	CHECK(f.route.selected_photo_owner == owner);
+	REQUIRE(restore_contextual_location(f));
+	CHECK(f.route.destination == D::BackupRecovery);
+	CHECK(f.backup.report == report);
+	CHECK(history.transition(f.route, false, 119) == 432);
+	CHECK_FALSE(f.route.selected_item_id);
+	CHECK_FALSE(f.route.selected_photo_id);
+	f.coordinator.select_root(D::More);
+	CHECK(history.transition(f.route, false, 455) == 0);
+	f.coordinator.select_root(D::BackupRecovery);
+	CHECK(history.transition(f.route, false, 100) == 0);
+	CHECK_FALSE(f.backup.report.expanded);
+}
+
 TEST_CASE(
 	"B30 Back policy preserves Android defaults only at Catalog and guarded "
 	"states",

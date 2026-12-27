@@ -165,6 +165,8 @@ constexpr std::array photos_steps{
 			  Message::GuideTextPhotoStored},
 	GuideStep{Page::Item, Target::Carousel, Message::GuideTitlePhotoOpen,
 			  Message::GuideTextPhotoOpen},
+	GuideStep{Page::Item, Target::AlbumExport, Message::GuideTitleQuickJpeg,
+			  Message::GuideTextQuickJpeg},
 	GuideStep{Page::Viewer, Target::Zoom, Message::GuideTitlePhotoZoom,
 			  Message::GuideTextPhotoZoom},
 	GuideStep{Page::Viewer, Target::Rotate, Message::GuideTitlePhotoRotate,
@@ -255,6 +257,12 @@ constexpr std::array recovery_steps{
 			  Message::GuideTextReviewIssue},
 	GuideStep{Page::Damaged, Target::Report, Message::GuideTitleInspect,
 			  Message::GuideTextInspect},
+	GuideStep{Page::IssueList, Target::AffectedRecord,
+			  Message::GuideTitleAffected, Message::GuideTextAffected},
+	GuideStep{Page::EditItem, Target::AssignStorage,
+			  Message::GuideTitleBrokenPlace, Message::GuideTextBrokenPlace},
+	GuideStep{Page::IssueList, Target::IssueDetails,
+			  Message::GuideTitleIssueDetails, Message::GuideTextIssueDetails},
 	GuideStep{Page::Damaged, Target::Diagnostics,
 			  Message::GuideTitleDiagnostics, Message::GuideTextDiagnostics},
 	GuideStep{Page::SafeMode, Target::Retry, Message::GuideTitleRetry,
@@ -589,6 +597,7 @@ GuidePosition guide_entry(GuidePage page,
 				return Topic::Backup;
 			case Page::Warning:
 			case Page::SafeMode:
+			case Page::IssueList:
 			case Page::Damaged:
 				return Topic::Recovery;
 			case Page::History:
@@ -748,6 +757,8 @@ GuidePage guide_page(const CatalogSessionState& session,
 			if (session.source
 				== CatalogSessionStartupSource::StartupCrashSafeMode)
 				return Page::SafeMode;
+			if (backup.report.expanded && session.ready_for_browsing())
+				return Page::IssueList;
 			return session.degraded() || session.fatal() ? Page::Damaged
 														 : Page::Backup;
 	}
@@ -776,6 +787,7 @@ bool same_guide_screen(GuidePage step, GuidePage live) noexcept {
 			case Page::ReviewLocalRisk:
 				return Page::ReviewLocal;
 			case Page::Damaged:
+			case Page::IssueList:
 			case Page::SafeMode:
 				return Page::Backup;
 			default:
