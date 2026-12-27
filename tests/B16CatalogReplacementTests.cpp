@@ -708,3 +708,97 @@ TEST_CASE("B16 skips rollback retention cleanup when rollback is used",
 									/ "p00000000000000000001-old"));
 	REQUIRE(count_directories(harness.layout.catalog_rollbacks_root) == 2U);
 }
+
+TEST_CASE(
+	"Replacement refuses reused work or rollback paths before touching the "
+	"active catalog",
+	"[b16][interruption]") {
+	ReplacementHarness harness;
+	harness.identifiers.script_operation_identifier("reused");
+	write_catalog_files(harness.layout.active_catalog_root, make_id("old"),
+						"old-item", "Old");
+	const auto stage = harness.staged_root("incoming");
+	write_catalog_files(stage, make_id("new"), "new-item", "New");
+	std::filesystem::path evidence;
+	SECTION("old parked catalog") {
+		evidence=harness.layout.operation_tmp_root/"catalog-replacement/reused/active-before-replacement/manifest.json";
+	}
+	SECTION("existing rollback") {
+		evidence = harness.layout.catalog_rollbacks_root
+				   / "p00000000000000002000-reused/manifest.json";
+	}
+	write_text(evidence, "keep-existing-data");
+	auto result = harness.use_case().replace_with_staged_import(
+		{.app_private_root		= harness.app_private_root,
+		 .staged_catalog_root	= stage,
+		 .replacement_confirmed = true},
+		harness.progress, harness.cancellation);
+	CHECK_FALSE(result.succeeded());
+	CHECK_FALSE(result.active_catalog_parked);
+	CHECK(std::filesystem::exists(stage / "manifest.json"));
+	CHECK(read_text(harness.layout.active_catalog_root / "data/items.jsonl")
+			  .find("old-item")
+		  != std::string::npos);
+	REQUIRE(std::filesystem::exists(evidence));
+	CHECK(read_text(evidence) == "keep-existing-data");
+}
+
+TEST_CASE(
+	"A replacement can only promote an isolated private staging directory",
+	"[b16][catalog-replacement][paths]") {
+	ReplacementHarness harness;
+	write_catalog_files(harness.layout.active_catalog_root, make_id("old"),
+						"old-item", "Old");
+	const auto external = harness.temporary.path() / "external";
+	write_catalog_files(external, make_id("external"), "external-item",
+						"Other");
+	auto source = harness.staged_root("incoming");
+	write_catalog_files(source, make_id("new"), "new-item", "New");
+
+	SECTION("an external directory") {
+		source = external;
+	}
+	SECTION("a symlink below a staged catalog") {
+		std::filesystem::create_directory_symlink(external,
+												  source / "unrelated");
+	}
+	SECTION("a symlink in the staging path") {
+		const auto link = harness.layout.operation_tmp_root / "linked";
+		std::filesystem::create_directory_symlink(source.parent_path(), link);
+		source = link / source.filename();
+	}
+	SECTION("the active root itself") {
+		source = harness.layout.active_catalog_root;
+	}
+	SECTION("the whole operation directory") {
+		source = harness.layout.operation_tmp_root;
+	}
+	SECTION("a symlink in the active root would copy unrelated data") {
+		std::filesystem::create_directory_symlink(
+			external, harness.layout.active_catalog_root / "unrelated");
+	}
+	SECTION("the rollback directory is a link") {
+		std::filesystem::create_directory_symlink(
+			external, harness.layout.catalog_rollbacks_root);
+	}
+	SECTION("the replacement work directory is a link") {
+		std::filesystem::create_directory_symlink(
+			external,
+			harness.layout.operation_tmp_root / "catalog-replacement");
+	}
+	auto result = harness.use_case().replace_with_staged_import(
+		{.app_private_root			= harness.app_private_root,
+		 .staged_catalog_root		= source,
+		 .replacement_confirmed		= true,
+		 .degraded_import_confirmed = true},
+		harness.progress, harness.cancellation);
+	CHECK_FALSE(result.succeeded());
+	CHECK_FALSE(result.active_catalog_parked);
+	CHECK_FALSE(result.rollback_copy_created);
+	CHECK_FALSE(result.staged_catalog_moved);
+	CHECK(read_text(harness.layout.active_catalog_root / "data/items.jsonl")
+			  .find("old-item")
+		  != std::string::npos);
+	CHECK(read_text(external / "data/items.jsonl").find("external-item")
+		  != std::string::npos);
+}

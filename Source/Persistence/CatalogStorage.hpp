@@ -16,6 +16,10 @@
 namespace shuba::persistence {
 inline constexpr auto catalog_rollbacks_directory_name =
 	std::string_view{"catalog-rollbacks"};
+inline constexpr std::string_view replacement_work_directory_name{
+	"catalog-replacement"};
+inline constexpr std::string_view parked_catalog_directory_name{
+	"active-before-replacement"};
 inline constexpr auto operation_tmp_directory_name =
 	std::string_view{"operation-tmp"};
 inline constexpr auto data_directory_path	= std::string_view{"data"};
@@ -104,6 +108,11 @@ struct CatalogStartupCleanupRequest final {
 	const EmptyCatalogInitializationRequest& request);
 [[nodiscard]] CatalogStorageResult commit_metadata_file(
 	const CatalogMetadataCommitRequest& request);
+// Only real directories and regular files may be promoted or copied as a
+// catalog.
+[[nodiscard]] bool is_regular_catalog_tree(const std::filesystem::path& root);
+[[nodiscard]] CatalogStorageResult recover_interrupted_catalog_replacement(
+	const std::filesystem::path& app_private_root);
 [[nodiscard]] CatalogStorageResult cleanup_startup_temporary_files(
 	const std::filesystem::path& app_private_root);
 [[nodiscard]] CatalogStorageResult cleanup_startup_temporary_files(

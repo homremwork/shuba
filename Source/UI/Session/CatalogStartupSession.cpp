@@ -170,6 +170,33 @@ void append_core_diagnostics(CatalogSessionState& state,
 		.previous_attempt_count	 = previous_attempt_count};
 }
 
+struct StartupInspection final {
+	StartupAttemptMarkerReadResult marker;
+	bool blocked{};
+};
+
+[[nodiscard]] StartupInspection inspect_before_initialization(
+	const platform::AppPrivatePaths& paths, bool honor_safe_mode, bool retry) {
+	StartupInspection result;
+	if (honor_safe_mode) {
+		result.marker = read_startup_attempt_marker(paths);
+		if (!retry && result.marker.safe_mode_required())
+			return result;
+	}
+	// Before writing a new marker or sweeping operation-tmp, repair the
+	// gap between the two directory renames. A restored root brings its
+	// own crash marker, which must receive the usual safe mode handling.
+	auto restored = persistence::recover_interrupted_catalog_replacement(
+		paths.app_private_root);
+	if (restored.changed_canonical_file && honor_safe_mode)
+		result.marker = read_startup_attempt_marker(paths);
+	result.marker.diagnostics.insert(result.marker.diagnostics.end(),
+									 restored.diagnostics.begin(),
+									 restored.diagnostics.end());
+	result.blocked = restored.failed();
+	return result;
+}
+
 [[nodiscard]] CatalogSessionState invoke_catalog_session_loader(
 	const GuardedCatalogSessionLoadRequest& request,
 	const platform::AppPrivatePaths& paths) {
@@ -852,18 +879,18 @@ CatalogSessionState load_catalog_session(
 										 paths.diagnostics.begin(),
 										 paths.diagnostics.end());
 	}
-	if (request.honor_startup_safe_mode) {
-		StartupAttemptMarkerReadResult marker_result =
-			read_startup_attempt_marker(*state.paths);
-		state.startup_diagnostics.insert(state.startup_diagnostics.end(),
-										 marker_result.diagnostics.begin(),
-										 marker_result.diagnostics.end());
-		if (marker_result.safe_mode_required()) {
-			marker_result.diagnostics = std::move(state.startup_diagnostics);
-			return make_startup_crash_safe_mode_session(
-				std::move(*state.paths), std::move(marker_result),
-				request.clock.now());
-		}
+	auto inspection = inspect_before_initialization(
+		*state.paths, request.honor_startup_safe_mode, false);
+	append_core_diagnostics(state, inspection.marker.diagnostics);
+	if (inspection.blocked) {
+		state.source = CatalogSessionStartupSource::LoadFailed;
+		return state;
+	}
+	if (inspection.marker.safe_mode_required()) {
+		inspection.marker.diagnostics = std::move(state.startup_diagnostics);
+		return make_startup_crash_safe_mode_session(
+			std::move(*state.paths), std::move(inspection.marker),
+			request.clock.now());
 	}
 
 	CatalogStorageResult cleanup = persistence::cleanup_startup_temporary_files(
@@ -941,11 +968,19 @@ CatalogSessionState load_guarded_catalog_session(
 		return state;
 	}
 
-	StartupAttemptMarkerReadResult marker_result =
-		read_startup_attempt_marker(*paths.value);
+	auto inspection = inspect_before_initialization(
+		*paths.value, true, request.retry_requested_by_user);
+	auto& marker_result = inspection.marker;
 	marker_result.diagnostics.insert(marker_result.diagnostics.begin(),
 									 paths.diagnostics.begin(),
 									 paths.diagnostics.end());
+	if (inspection.blocked) {
+		CatalogSessionState state;
+		state.source			  = CatalogSessionStartupSource::LoadFailed;
+		state.paths				  = std::move(*paths.value);
+		state.startup_diagnostics = std::move(marker_result.diagnostics);
+		return state;
+	}
 	if (request.android_previous_exit_service != nullptr
 		&& (marker_result.safe_mode_required()
 			|| request.retry_requested_by_user)) {

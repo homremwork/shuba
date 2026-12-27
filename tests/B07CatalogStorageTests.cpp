@@ -409,3 +409,23 @@ TEST_CASE("B07 startup cleanup removes safe temp leftovers only",
 	REQUIRE(std::filesystem::exists(layout.operation_tmp_root));
 	REQUIRE(read_text(keep_file) == "not ours");
 }
+
+TEST_CASE("Startup cleanup never sweeps a parked catalog as a temporary file",
+		  "[b07][catalog-storage][cleanup][interruption]") {
+	using namespace shuba::persistence;
+	TemporaryDirectory temp{"shuba-b07-parked"};
+	const auto layout = make_catalog_container_layout(temp.app_private_root());
+	const auto work	  = layout.operation_tmp_root / "catalog-replacement";
+	const auto dirty =
+		work / "op-102" / "active-before-replacement" / "data" / "items.jsonl";
+	const auto completed = work / "op-103";
+	write_text(dirty, "unrestored catalog rows");
+	std::filesystem::create_directories(completed);
+	const auto unrelated = layout.operation_tmp_root / "stale.bin";
+	write_text(unrelated, "temporary");
+	CHECK(cleanup_startup_temporary_files(temp.app_private_root()).succeeded());
+	CHECK_FALSE(std::filesystem::exists(unrelated));
+	CHECK_FALSE(std::filesystem::exists(completed));
+	REQUIRE(std::filesystem::is_regular_file(dirty));
+	CHECK(read_text(dirty) == "unrestored catalog rows");
+}

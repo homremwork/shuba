@@ -527,11 +527,76 @@ void append_cleanup_warning(CatalogStorageResult& result, std::string code,
 		std::move(message), path, error));
 }
 
+namespace fs = std::filesystem;
+
+// A missing path is expected on first launch. A symlink (including a broken
+// one) or an unreadable path must never be treated as an empty directory.
+[[nodiscard]] fs::file_type path_kind(const fs::path& path) {
+	std::error_code error;
+	return fs::symlink_status(path, error).type();
+}
+
+[[nodiscard]] CatalogStorageResult interrupted_replacement_error(
+	const fs::path& path, const std::error_code& error = {}) {
+	return make_failure(
+		core::OperationResultCategory::ReplacementFailure,
+		filesystem_diagnostic(core::DiagnosticSeverity::FatalCatalogError,
+							  "catalog-replacement-interrupted-blocked",
+							  "The previous catalog could not be restored "
+							  "safely. The remaining files have been kept.",
+							  path, error));
+}
+
+[[nodiscard]] bool directory_or_missing(const fs::path& path) {
+	const auto kind = path_kind(path);
+	return kind == fs::file_type::not_found || kind == fs::file_type::directory;
+}
+
+// The Android and test providers may have recreated media/photos before
+// startup. Only remove these known, empty directories, never a file, link
+// or a tree. The final rename can replace an empty directory atomically.
+[[nodiscard]] bool clear_empty_media_directories(const fs::path& root,
+												 std::error_code& error) {
+	const auto media = root / "media";
+	if (!directory_or_missing(media) || !directory_or_missing(media / "photos"))
+		return false;
+	for (const auto& path : {media / "photos", media}) {
+		if (path_kind(path) == fs::file_type::not_found)
+			continue;
+		if (!fs::remove(path, error) || error)
+			return false;
+	}
+	return true;
+}
+
+void prune_empty_replacement_jobs(const fs::path& work) {
+	if (path_kind(work) != fs::file_type::directory)
+		return;
+	std::error_code error;
+	for (fs::directory_iterator it{work, error}, end; !error && it != end;
+		 it.increment(error)) {
+		if (path_kind(it->path()) != fs::file_type::directory
+			|| !core::validate_file_safe_identifier_text(
+				it->path().filename().string()))
+			continue;
+		// Never recurse. A nonempty job may be the only pre-import catalog.
+		std::error_code ignored;
+		fs::remove(it->path(), ignored);
+	}
+}
+
 void cleanup_directory_contents(
 	CatalogStorageResult& result, const std::filesystem::path& directory,
 	const std::vector<std::filesystem::path>& protected_paths) {
 	result.cleanup_attempted = true;
-	auto error				 = std::error_code{};
+	if (!directory_or_missing(directory)
+		|| !directory_or_missing(directory.parent_path())) {
+		append_cleanup_warning(result, "temp_cleanup_failed",
+							   "Temporary cleanup requires a real directory.",
+							   directory, {});
+		return;
+	}
+	auto error = std::error_code{};
 	std::filesystem::create_directories(directory, error);
 	if (error) {
 		append_cleanup_warning(
@@ -570,7 +635,8 @@ void cleanup_metadata_temp_files(CatalogStorageResult& result,
 								 const std::filesystem::path& directory) {
 	result.cleanup_attempted = true;
 	auto error				 = std::error_code{};
-	if (!std::filesystem::exists(directory, error) || error)
+	if (path_kind(directory) != fs::file_type::directory
+		|| !directory_or_missing(directory.parent_path()))
 		return;
 
 	auto iterator = std::filesystem::directory_iterator{directory, error};
@@ -906,6 +972,80 @@ CatalogStorageResult commit_metadata_file(
 	return result;
 }
 
+bool is_regular_catalog_tree(const fs::path& root) {
+	if (path_kind(root) != fs::file_type::directory)
+		return false;
+	std::error_code error;
+	for (fs::recursive_directory_iterator it{root, error}, end;
+		 !error && it != end; it.increment(error)) {
+		const auto status = it->symlink_status(error);
+		if (error
+			|| (!fs::is_regular_file(status) && !fs::is_directory(status)))
+			return false;
+	}
+	return !error;
+}
+
+CatalogStorageResult recover_interrupted_catalog_replacement(
+	const std::filesystem::path& app_private_root) {
+	const auto layout  = make_catalog_container_layout(app_private_root);
+	const auto& active = layout.active_catalog_root;
+	if (app_private_root.empty() || !directory_or_missing(app_private_root)
+		|| !directory_or_missing(active)
+		|| !directory_or_missing(layout.operation_tmp_root))
+		return interrupted_replacement_error(app_private_root);
+	const auto work =
+		layout.operation_tmp_root / replacement_work_directory_name;
+	if (path_kind(work) == fs::file_type::not_found)
+		return {};
+	core::Diagnostic existing;
+	if (active_catalog_contains_canonical_metadata(active, existing)) {
+		if (!existing.code.empty())
+			return interrupted_replacement_error(active);
+		// Even incomplete active metadata takes precedence. Recovery must
+		// never roll a later edit back or silently choose between catalogs.
+		return {};
+	}
+	if (path_kind(work) != fs::file_type::directory)
+		return interrupted_replacement_error(work);
+
+	std::optional<fs::path> parked;
+	std::error_code error;
+	for (fs::directory_iterator it{work, error}, end; !error && it != end;
+		 it.increment(error)) {
+		if (path_kind(it->path()) != fs::file_type::directory)
+			return interrupted_replacement_error(it->path());
+		const auto candidate = it->path() / parked_catalog_directory_name;
+		const auto kind		 = path_kind(candidate);
+		if (kind == fs::file_type::not_found)
+			continue;
+		if (parked || kind != fs::file_type::directory
+			|| !core::validate_file_safe_identifier_text(
+				it->path().filename().string())
+			|| path_kind(candidate / manifest_file_path)
+				   != fs::file_type::regular
+			|| !is_regular_catalog_tree(candidate))
+			return interrupted_replacement_error(candidate);
+		parked = candidate;
+	}
+	if (error)
+		return interrupted_replacement_error(work, error);
+	if (!parked)
+		return {};
+	if (!clear_empty_media_directories(active, error))
+		return interrupted_replacement_error(active, error);
+
+	fs::rename(*parked, active, error);
+	if (error)
+		return interrupted_replacement_error(active, error);
+	return {.diagnostics			= {make_diagnostic(
+				   core::DiagnosticSeverity::RecoverableWarning,
+				   "catalog-replacement-interrupted-restored",
+				   "An interrupted import left no active catalog. The previous "
+						   "catalog was restored.")},
+			.changed_canonical_file = true};
+}
+
 CatalogStorageResult cleanup_startup_temporary_files(
 	const CatalogStartupCleanupRequest& request) {
 	const auto layout = make_catalog_container_layout(request.app_private_root);
@@ -918,8 +1058,15 @@ CatalogStorageResult cleanup_startup_temporary_files(
 									   active_catalog_tmp_directory_path}},
 							   request.protected_paths);
 	result.operation_tmp_cleanup_attempted = true;
+	auto protected_paths				   = request.protected_paths;
+	const auto work =
+		layout.operation_tmp_root / replacement_work_directory_name;
+	protected_paths.push_back(work);
+	if (directory_or_missing(layout.operation_tmp_root)
+		&& !path_has_cleanup_protection(work, request.protected_paths))
+		prune_empty_replacement_jobs(work);
 	cleanup_directory_contents(result, layout.operation_tmp_root,
-							   request.protected_paths);
+							   protected_paths);
 	result.metadata_temp_cleanup_attempted = true;
 	cleanup_metadata_temp_files(result, layout.active_catalog_root);
 	cleanup_metadata_temp_files(

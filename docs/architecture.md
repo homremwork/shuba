@@ -96,11 +96,13 @@ Metadata changes pass through [`commit_metadata_file()`](../Source/Persistence/C
 - **Degraded:** a usable catalog exists, but skipped records, broken references, missing media, or other warnings require visible recovery context.
 - **Fatal:** normal editing must not continue. Preserve evidence, present safe recovery actions, and avoid overwriting uncertain state.
 
-Startup first cleans only owned temporary paths, then uses the guarded flow in [`load_guarded_catalog_session()`](../Source/UI/Session/CatalogStartupSession.hpp:63). Startup markers, prior-exit artifacts, caught startup exceptions, and safe-mode state are evidence-preserving safeguards. Do not convert a fatal startup into an empty catalog automatically.
+[Guarded startup](../Source/UI/Session/CatalogStartupSession.cpp) checks for an earlier crash before loading data. An unresolved marker opens safe mode. A retry or normal launch checks for an interrupted import before writing a fresh marker or cleaning temporary files. Previous exit records, startup reports, and parked catalogs are recovery evidence.
 
 ### Import replacement
 
-A backup import is never copied directly over the active catalog. [`BackupArchiveUseCase::stage_and_validate_import()`](../Source/Catalog/BackupArchive.hpp:150) stages the selected archive into app-private temporary storage, extracts it under controlled paths, and validates it. [`CatalogReplacementUseCase::replace_with_staged_import()`](../Source/Catalog/CatalogReplacement.hpp:82) requires explicit replacement confirmation; degraded imports also require explicit acknowledgement. It parks/replaces at directory scope, validates the result, and retains one full-catalog rollback copy by default through [`default_full_catalog_rollback_retention`](../Source/Catalog/CatalogReplacement.hpp:18).
+[Backup staging](../Source/Catalog/BackupArchive.cpp) copies a selected archive into app-private storage and validates it. [Catalog replacement](../Source/Catalog/CatalogReplacement.cpp) requires explicit confirmation, with a separate acknowledgement for degraded imports. It checks the staging location and rejects links and special files. It reserves a new working directory and copies the current catalog into a fresh rollback directory. The default retention is one full rollback.
+
+Replacement parks the active directory, moves the staged catalog into place, and validates the installed copy. If the process stops between those two moves, [startup recovery](../Source/Persistence/CatalogStorage.cpp) can move one unambiguous parked catalog back into an empty location. Existing metadata always takes precedence. Multiple candidates, links, or unexpected files block automatic restoration. Startup cleanup removes only empty replacement job directories and preserves the parked data. The [startup](../tests/B17CatalogSessionTests.cpp) and [replacement](../tests/B16CatalogReplacementTests.cpp) tests cover these boundaries.
 
 ## Photos and long operations
 

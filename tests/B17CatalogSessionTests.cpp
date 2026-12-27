@@ -3,7 +3,9 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -142,4 +144,131 @@ TEST_CASE("B17 debug startup preserves existing canonical empty catalog") {
 	REQUIRE_FALSE(debug_load.demo_catalog_active);
 	REQUIRE(debug_load.repository.items.empty());
 	REQUIRE(debug_load.repository.storages.empty());
+}
+
+TEST_CASE(
+	"An interruption between catalog renames restores a unique parked catalog "
+	"before initialization",
+	"[b17][interruption]") {
+	using namespace shuba;
+	TemporaryDirectory temp{"shuba-b17-interrupted-replacement"};
+	platform::LinuxFakePathProvider provider{temp.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	core::ManualClock clock{core::EpochMilliseconds{10000}};
+	const auto before = load_session(provider, identifiers, clock, true);
+	REQUIRE(before.ready_for_browsing());
+	REQUIRE_FALSE(before.repository.items.empty());
+	const auto active = before.paths->active_catalog_root;
+	const auto work = before.paths->operation_tmp_root / "catalog-replacement";
+	const auto parked = work / "op-110" / "active-before-replacement";
+	std::filesystem::create_directories(parked.parent_path());
+	std::filesystem::rename(active, parked);
+	REQUIRE_FALSE(std::filesystem::exists(active));
+	const auto has_notice = [](const ui::CatalogSessionState& current,
+							   std::string_view code) {
+		return std::ranges::any_of(
+			current.startup_diagnostics,
+			[&](const auto& issue) { return issue.code == code; });
+	};
+	auto guarded = [&] {
+		return ui::load_guarded_catalog_session(
+			{.path_provider			  = provider,
+			 .identifiers			  = identifiers,
+			 .clock					  = clock,
+			 .app_version			  = "test",
+			 .platform				  = "host",
+			 .debug_demo_seed_enabled = true});
+	};
+	const auto check_recovery = [&](const ui::CatalogSessionState& after) {
+		CHECK(after.ready_for_browsing());
+		CHECK(after.source == ui::CatalogSessionStartupSource::ExistingCatalog);
+		CHECK_FALSE(after.initialized_empty_catalog);
+		CHECK_FALSE(after.demo_catalog_seeded);
+		CHECK(after.demo_catalog_active);
+		CHECK(has_notice(after, "catalog-replacement-interrupted-restored"));
+		CHECK(after.repository.items.size() == before.repository.items.size());
+		CHECK(std::filesystem::is_regular_file(active / "manifest.json"));
+		CHECK_FALSE(std::filesystem::exists(parked));
+	};
+	SECTION("Normal startup") {
+		check_recovery(load_session(provider, identifiers, clock, false));
+		const auto again = load_session(provider, identifiers, clock, false);
+		CHECK(again.ready_for_browsing());
+		CHECK_FALSE(
+			has_notice(again, "catalog-replacement-interrupted-restored"));
+	}
+	SECTION(
+		"Guarded Android startup writes its marker only after restoring the "
+		"old root") {
+		check_recovery(guarded());
+		CHECK(std::filesystem::exists(
+			active / "recovery/startup/active-startup-attempt.json"));
+	}
+	SECTION("Multiple candidates are left in place for recovery") {
+		const auto second = work / "op-111" / "active-before-replacement";
+		std::filesystem::create_directories(second.parent_path());
+		std::filesystem::copy(parked, second,
+							  std::filesystem::copy_options::recursive);
+		const auto result = guarded();
+		CHECK(result.fatal());
+		CHECK_FALSE(result.initialized_empty_catalog);
+		CHECK(has_notice(result, "catalog-replacement-interrupted-blocked"));
+		CHECK(std::filesystem::exists(second / "manifest.json"));
+		CHECK(std::filesystem::exists(parked / "manifest.json"));
+		CHECK_FALSE(std::filesystem::exists(active / "manifest.json"));
+	}
+	SECTION("An unexpected existing file is never overwritten") {
+		std::filesystem::create_directories(active / "media/photos");
+		std::ofstream(active / "media/photos/leftover.jxl") << "evidence";
+		const auto result = load_session(provider, identifiers, clock, false);
+		CHECK(result.fatal());
+		CHECK(has_notice(result, "catalog-replacement-interrupted-blocked"));
+		CHECK(std::filesystem::exists(parked / "manifest.json"));
+		CHECK_FALSE(std::filesystem::exists(active / "manifest.json"));
+		CHECK(std::filesystem::exists(active / "media/photos/leftover.jxl"));
+	}
+	SECTION("A symlink cannot be promoted in place of a catalog") {
+		const auto external = temp.path() / "external";
+		std::filesystem::rename(parked, external);
+		std::filesystem::create_directory_symlink(external, parked);
+		auto result = guarded();
+		CHECK(result.fatal());
+		CHECK(std::filesystem::is_symlink(parked));
+		CHECK(std::filesystem::exists(external / "manifest.json"));
+		CHECK_FALSE(std::filesystem::is_symlink(active));
+		CHECK_FALSE(std::filesystem::exists(active / "manifest.json"));
+	}
+	SECTION("A link inside the parked catalog blocks automatic recovery") {
+		std::filesystem::create_directory_symlink(temp.path(), parked / "loop");
+		auto result = guarded();
+		CHECK(result.fatal());
+		CHECK(std::filesystem::is_symlink(parked / "loop"));
+		CHECK_FALSE(std::filesystem::exists(active / "manifest.json"));
+	}
+	SECTION("A restored startup marker still opens crash safe mode") {
+		const auto marker =
+			parked / "recovery/startup/active-startup-attempt.json";
+		std::filesystem::create_directories(marker.parent_path());
+		std::ofstream(marker) << "invalid interrupted marker";
+		auto result = guarded();
+		CHECK(result.source
+			  == ui::CatalogSessionStartupSource::StartupCrashSafeMode);
+		CHECK(std::filesystem::exists(active / "manifest.json"));
+		CHECK_FALSE(std::filesystem::exists(parked));
+		CHECK_FALSE(result.demo_catalog_seeded);
+	}
+	SECTION(
+		"An already installed catalog takes precedence and recovery evidence "
+		"is preserved") {
+		std::filesystem::create_directories(active);
+		std::filesystem::copy(parked, active,
+							  std::filesystem::copy_options::recursive);
+		std::ofstream(active / "data/items.jsonl", std::ios::trunc);
+		const auto result = load_session(provider, identifiers, clock, false);
+		CHECK(result.ready_for_browsing());
+		CHECK(result.repository.items.empty());
+		CHECK_FALSE(
+			has_notice(result, "catalog-replacement-interrupted-restored"));
+		CHECK(std::filesystem::exists(parked / "manifest.json"));
+	}
 }
