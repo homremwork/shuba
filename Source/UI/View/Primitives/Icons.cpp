@@ -13,6 +13,26 @@ void trace_symbol(juce::Path& path, juce::Path& solid, Icon icon) {
 		solid.addEllipse(x - radius, y - radius, radius * 2, radius * 2);
 	};
 	switch (icon) {
+		case Icon::Settings:
+			path.addEllipse(8.5f, 8.5f, 7.0f, 7.0f);
+			// Eight teeth with a flat tip and rounded stroke joins.
+			for (int i = 0; i < 8; ++i) {
+				const auto angle = static_cast<float>(i)
+								   * juce::MathConstants<float>::pi / 4.0f;
+				const auto vertex = [&](float offset, float radius) {
+					return juce::Point<float>{12, 12}.getPointOnCircumference(
+						radius, angle + offset);
+				};
+				if (i == 0)
+					path.startNewSubPath(vertex(-0.26f, 8));
+				else
+					path.lineTo(vertex(-0.26f, 8));
+				path.lineTo(vertex(-0.14f, 10.5f));
+				path.lineTo(vertex(0.14f, 10.5f));
+				path.lineTo(vertex(0.26f, 8));
+			}
+			path.closeSubPath();
+			break;
 		case Icon::Progress:
 			path.addRoundedRectangle(2, 8, 20, 8, 4);
 			solid.addRoundedRectangle(4.5f, 10.5f, 9.0f, 3.0f, 1.5f);

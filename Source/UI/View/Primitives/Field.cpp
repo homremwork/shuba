@@ -1,6 +1,8 @@
 #include "UI/View/Primitives/Field.hpp"
 
+#include "UI/View/GuideTarget.hpp"
 #include "UI/View/Primitives/Palette.hpp"
+#include "UI/View/Primitives/TouchGuards.hpp"
 
 #include <utility>
 
@@ -18,8 +20,27 @@ FieldComponent::FieldComponent(FieldModel model) : field(std::move(model)) {
 	if (field.currency != nullptr) {
 		field.editor.setKeyboardType(juce::TextInputTarget::decimalKeyboard);
 		attach(*field.currency,
-			   field.label + juce_text(" · ") + field.currency_label,
-			   field.currency_label, false);
+			   field.label + juce_text(" · ") + field.currency_label, {},
+			   false);
+		if (field.suggested_currency.isNotEmpty()) {
+			shortcut = std::make_unique<TouchSafeTextButton>(
+				"+ " + field.suggested_currency);
+			style_text_button(*shortcut);
+			shortcut->setTitle(field.shortcut_label);
+			shortcut->setTooltip(field.shortcut_label);
+			shortcut->setColour(juce::TextButton::textColourOffId,
+								accent_colour());
+			mark_guide_target(*shortcut, GuideTarget::CurrencyShortcut);
+			shortcut->onClick = [this] {
+				// Recheck both editors even if a text change is still queued.
+				if (offer_currency()) {
+					field.currency->setText(field.suggested_currency);
+					update_shortcut();
+				}
+			};
+			addChildComponent(*shortcut);
+			update_shortcut();
+		}
 	}
 }
 
@@ -54,14 +75,36 @@ int FieldComponent::preferred_height() const noexcept {
 		   + (field.error.isEmpty() ? 0 : error_height);
 }
 
+bool FieldComponent::offer_currency() const {
+	return field.enabled && field.currency
+		   && !field.editor.getText().trim().isEmpty()
+		   && field.currency->getText().trim().isEmpty();
+}
+
+void FieldComponent::update_shortcut() {
+	if (!shortcut)
+		return;
+	const bool suggested = offer_currency();
+	if (shortcut->isVisible() == suggested)
+		return;
+	shortcut->setVisible(suggested);
+	resized();
+	repaint();
+}
+
 void FieldComponent::resized() {
 	auto area = getLocalBounds();
 	area.removeFromTop(label_height);
 	area = area.removeFromTop(field.multiline ? multiline_height
 											  : single_line_height);
 	if (field.currency != nullptr) {
+		if (shortcut && shortcut->isVisible()) {
+			shortcut->setBounds(area.removeFromRight(
+				juce::jlimit(56, 90, area.getWidth() / 4)));
+			area.removeFromRight(6);
+		}
 		field.currency->setBounds(
-			area.removeFromRight(juce::jmin(114, area.getWidth() / 3)));
+			area.removeFromRight(juce::jlimit(72, 114, area.getWidth() / 3)));
 		area.removeFromRight(8);
 	}
 	field.editor.setBounds(area);
@@ -74,7 +117,8 @@ void FieldComponent::paint(juce::Graphics& graphics) {
 											 : error_colour());
 	graphics.setFont(juce::FontOptions(14.5f, juce::Font::bold));
 	if (field.currency != nullptr) {
-		const auto unit = label.removeFromRight(field.currency->getWidth());
+		const auto unit =
+			label.removeFromRight(label.getRight() - field.currency->getX());
 		graphics.drawFittedText(field.currency_label, unit,
 								juce::Justification::centredLeft, 1, 0.9f);
 		label.removeFromRight(6);
@@ -91,6 +135,7 @@ void FieldComponent::paint(juce::Graphics& graphics) {
 }
 
 void FieldComponent::textEditorTextChanged(juce::TextEditor&) {
+	update_shortcut();
 	if (field.error.isEmpty())
 		return;
 	field.error.clear();

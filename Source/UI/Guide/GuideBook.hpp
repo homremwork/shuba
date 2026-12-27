@@ -34,6 +34,7 @@ enum class GuideTopic : std::uint8_t {
 	Fix,
 	Work,
 	StorageFind,
+	Settings,
 	Count,
 };
 
@@ -81,6 +82,9 @@ enum class GuidePage : std::uint8_t {
 	WorkingPhotos,
 	WorkingZip,
 	Installing,
+	Settings,
+	Quality,
+	SettingsDiscard,
 	Other,
 };
 

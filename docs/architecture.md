@@ -160,6 +160,10 @@ Fullscreen drawing is retained, but interactive content is constrained by all fo
 
 [`PlatformServices.hpp`](../Source/Platform/PlatformServices.hpp:16) is the contract between core/use-case code and the platform. Its permission model expects app-private storage and picker grants. Broad media-library and camera capabilities are deliberately unsupported by default. Keep Java/Kotlin restricted to unavoidable JUCE/Android glue; business decisions remain in C++.
 
+### Catalog settings
+
+[Catalog settings](../Source/UI/Screens/CatalogSettingsScreen.cpp) uses the same draft, discard review and keyboard visibility rules as the other forms. Selecting a preset or restoring defaults updates the draft. Only Save submits a worker operation. A failed write keeps the editors open. The saved currency is an explicit shortcut for an empty currency field next to an amount. The button checks both fields again when tapped to avoid overwriting a recent edit. No exchange rate, conversion or automatic change to an item is involved.
+
 ### Guided workflows
 
 [`GuideBook`](../Source/UI/Guide/GuideBook.cpp) maps the current screen to a chapter and step. Only a successful startup that creates a new, empty catalog opens the tour automatically. Returning users, demo catalogs and recovery sessions keep their normal startup routes. This uses the existing startup result and adds no preferences to the catalog or its backups.

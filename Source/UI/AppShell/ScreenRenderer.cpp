@@ -191,6 +191,8 @@ juce::String ScreenRenderer::screen_title() const {
 				return M::NavigationAdd;
 			case D::More:
 				return M::NavigationMore;
+			case D::Settings:
+				return M::SettingsTitle;
 			case D::ItemDetail:
 				return M::TitleItemDetail;
 			case D::StorageDetail:
@@ -276,6 +278,8 @@ void ScreenRenderer::build_screen() {
 			return build_add_content();
 		case D::More:
 			return build_more_content();
+		case D::Settings:
+			return build_settings_content();
 		case D::ItemDetail:
 			return build_item_detail_content();
 		case D::StorageDetail:

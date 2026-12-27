@@ -6,6 +6,7 @@
 #include "Core/Identifier.hpp"
 #include "Domain/Domain.hpp"
 #include "UI/Session/BackupRecoveryTypes.hpp"
+#include "UI/Session/CatalogSettingsSession.hpp"
 #include "UI/Session/EntityEditTypes.hpp"
 #include "UI/Session/ItemFinanceFields.hpp"
 #include "UI/Session/PhotoSessionTypes.hpp"
@@ -29,6 +30,7 @@ enum class RootDestination : std::uint8_t {
 	StorageForm,
 	PhotoViewer,
 	BackupRecovery,
+	Settings,
 };
 
 [[nodiscard]] constexpr bool supports_filters(
@@ -100,6 +102,7 @@ struct RouteState final {
 	RootDestination recovery_origin{RootDestination::More};
 	AddLocationState add_location;
 	bool reviewing_discard{};
+	CatalogSettingsIssue settings_issue{CatalogSettingsIssue::None};
 
 	void remember_location(const RouteLocation& location);
 	void finish_form_save(

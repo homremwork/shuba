@@ -3294,6 +3294,150 @@ msgctxt "backup.warning.empty_replacement"
 msgid "This copy has no readable records. Replacing your catalog will leave it with no items, storages or photos."
 msgstr ""
 
+msgctxt "settings.title"
+msgid "Catalog settings"
+msgstr ""
+
+msgctxt "settings.summary"
+msgid "Currency shortcut {currency} · JPEG quality {quality}%"
+msgstr ""
+
+msgctxt "settings.currency"
+msgid "Suggested currency"
+msgstr ""
+
+msgctxt "settings.currency.hint"
+msgid "Enter an amount, then tap + next to the currency field to use this label. Saved prices stay the same."
+msgstr ""
+
+msgctxt "settings.quality"
+msgid "JPEG export quality, 1–100"
+msgstr ""
+
+msgctxt "settings.quality.hint"
+msgid "Lower values make smaller JPEGs. Higher values keep more detail. Originals and backups are unchanged."
+msgstr ""
+
+msgctxt "settings.reset"
+msgid "Use defaults"
+msgstr ""
+
+msgctxt "settings.reset.hint"
+msgid "BYN and 90% quality. Save to apply."
+msgstr ""
+
+msgctxt "settings.save"
+msgid "Save settings"
+msgstr ""
+
+msgctxt "settings.saved"
+msgid "Catalog settings saved."
+msgstr ""
+
+msgctxt "settings.saved.warning"
+msgid "Settings saved, but Shuba couldn’t maintain all previous copies. Export a backup for safekeeping."
+msgstr ""
+
+msgctxt "settings.discard"
+msgid "Your unsaved settings will be lost. Other catalog data will stay the same."
+msgstr ""
+
+msgctxt "settings.error.currency"
+msgid "Enter a currency label, such as BYN or EUR."
+msgstr ""
+
+msgctxt "settings.error.quality"
+msgid "Enter a whole number from 1 to 100."
+msgstr ""
+
+msgctxt "settings.error.unavailable"
+msgid "Settings couldn’t be read. Restart Shuba and check the catalog before trying again."
+msgstr ""
+
+msgctxt "settings.error.conflict"
+msgid "The catalog changed. Restart Shuba to load the latest settings before editing."
+msgstr ""
+
+msgctxt "settings.error.failed"
+msgid "Settings couldn’t be saved. Check free space and try again."
+msgstr ""
+
+msgctxt "settings.progress"
+msgid "Saving settings"
+msgstr ""
+
+msgctxt "settings.shortcut"
+msgid "Use {currency} for this amount"
+msgstr ""
+
+msgctxt "guide.topic.settings"
+msgid "Currency and JPEG quality"
+msgstr ""
+
+msgctxt "guide.settings_open.title"
+msgid "Set up this catalog"
+msgstr ""
+
+msgctxt "guide.settings_open.body"
+msgid "Open Catalog settings in More. These choices travel with your catalog when you restore it from a backup."
+msgstr ""
+
+msgctxt "guide.settings_currency.title"
+msgid "Choose a currency shortcut"
+msgstr ""
+
+msgctxt "guide.settings_currency.body"
+msgid "Enter the label you use most, such as BYN or EUR. The shortcut helps with new amounts. It never converts prices."
+msgstr ""
+
+msgctxt "guide.settings_quality.title"
+msgid "Adjust JPEG quality"
+msgstr ""
+
+msgctxt "guide.settings_quality.body"
+msgid "Type a whole number from 1 to 100 or tap a preset. Try 70 for smaller files or 90 for more detail. Stored photos stay intact."
+msgstr ""
+
+msgctxt "guide.settings_reset.title"
+msgid "Return to the defaults"
+msgstr ""
+
+msgctxt "guide.settings_reset.body"
+msgid "Use defaults puts BYN and 90 back in the form. You can still change either value or leave without saving."
+msgstr ""
+
+msgctxt "guide.settings_save.title"
+msgid "Save your choices"
+msgstr ""
+
+msgctxt "guide.settings_save.body"
+msgid "Save to use the new shortcut and JPEG quality. Cancel lets you check unsaved changes before you leave."
+msgstr ""
+
+msgctxt "guide.settings_shortcut.title"
+msgid "Fill in a currency"
+msgstr ""
+
+msgctxt "guide.settings_shortcut.body"
+msgid "After entering an amount, tap + to use the suggested currency or type another label. The shortcut leaves existing currencies alone."
+msgstr ""
+
+msgctxt "guide.settings_keep.title"
+msgid "Keep editing settings"
+msgstr ""
+
+msgctxt "guide.settings_keep.body"
+msgid "Tap Keep editing or press Back to check the settings you entered. Nothing has been saved yet."
+msgstr ""
+
+msgctxt "guide.settings_discard.title"
+msgid "Leave without saving"
+msgstr ""
+
+msgctxt "guide.settings_discard.body"
+msgid "Discard changes returns to More. The catalog keeps the last saved currency shortcut and JPEG quality."
+msgstr ""
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr ""

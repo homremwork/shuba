@@ -144,7 +144,7 @@ TEST_CASE(
 				  Destination::More, Destination::ItemDetail,
 				  Destination::StorageDetail, Destination::PhotoViewer,
 				  Destination::ItemForm, Destination::StorageForm,
-				  Destination::BackupRecovery}) {
+				  Destination::BackupRecovery, Destination::Settings}) {
 				CAPTURE(static_cast<int>(destination));
 				for (const bool alternate : {false, true}) {
 					const bool filters =

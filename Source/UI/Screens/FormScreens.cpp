@@ -335,7 +335,9 @@ void ScreenRenderer::build_discard_review() {
 		return juce_text(localization.text(id));
 	};
 	content->add_empty_state(Icon::Warning, text(Message::FormsDiscardTitle),
-							 text(Message::FormsDiscardHint));
+							 text(route.destination == RootDestination::Settings
+									  ? Message::SettingsDiscard
+									  : Message::FormsDiscardHint));
 	auto& keep =
 		content->add_button(text(Message::FormsContinue), 54, Icon::Edit);
 	mark_guide_target(keep, GuideTarget::ContinueDraft);

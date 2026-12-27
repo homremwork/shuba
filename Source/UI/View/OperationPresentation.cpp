@@ -48,6 +48,8 @@ Message heading_for(Job job) {
 			return Message::ProgressFind;
 		case Job::ReviewLocalCopy:
 			return Message::ProgressLocal;
+		case Job::SaveSettings:
+			return Message::SettingsProgress;
 	}
 	return Message::ShellOperationHeading;
 }

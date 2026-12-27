@@ -140,6 +140,15 @@ TEST_CASE(
 	CHECK_FALSE(same_guide_screen(Page::Review, context()));
 	CHECK(same_guide_screen(Page::Backup, Page::SafeMode));
 	CHECK(same_guide_screen(Page::Backup, Page::Damaged));
+	screen.route.destination = D::Settings;
+	CHECK(context() == Page::Settings);
+	CHECK(guide_entry(context()).topic == Topic::Settings);
+	screen.route.settings_issue = CatalogSettingsIssue::Quality;
+	CHECK(context() == Page::Quality);
+	CHECK(same_guide_screen(Page::Settings, context()));
+	screen.route.reviewing_discard = true;
+	CHECK(context() == Page::SettingsDiscard);
+	CHECK_FALSE(same_guide_screen(Page::Settings, context()));
 }
 
 TEST_CASE(

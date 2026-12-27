@@ -3,6 +3,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
+#include <memory>
 
 namespace shuba::ui {
 struct FieldModel final {
@@ -11,6 +12,8 @@ struct FieldModel final {
 	juce::String placeholder;
 	juce::TextEditor* currency{};
 	juce::String currency_label;
+	juce::String suggested_currency;
+	juce::String shortcut_label;
 	bool multiline{};
 	bool enabled{true};
 	juce::String error;
@@ -35,7 +38,10 @@ private:
 	void attach(juce::TextEditor& editor, const juce::String& name,
 				const juce::String& placeholder, bool multiline);
 	void detach(juce::TextEditor& editor);
+	[[nodiscard]] bool offer_currency() const;
+	void update_shortcut();
 
 	FieldModel field;
+	std::unique_ptr<juce::TextButton> shortcut;
 };
 }	 // namespace shuba::ui

@@ -44,6 +44,7 @@ enum class Icon : std::uint8_t {
 	Retry,
 	History,
 	Progress,
+	Settings,
 };
 
 // Coordinates are in a square 24-unit view box. Rectangular touch targets

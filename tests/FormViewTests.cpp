@@ -202,6 +202,111 @@ TEST_CASE(
 	CHECK_FALSE(screen.find(Message::FormsTagsClearAll));
 }
 
+TEST_CASE(
+	"Currency suggestions fit narrow price fields and never replace a saved "
+	"label",
+	"[ui][forms][settings][currency]") {
+	using Target = ui::GuideTarget;
+	for (const auto language :
+		 {localization::Language::English, localization::Language::Russian}) {
+		ScreenHarness screen(language, 258);
+		screen.load({});
+		screen.session.settings.default_currency = "руб.";
+		screen.route.destination	 = ui::RootDestination::ItemForm;
+		screen.item.listing_expanded = true;
+		screen.item.finance_expanded = true;
+		screen.editors.listing_price.load({"75", ""});
+		screen.editors.acquisition_cost.load({"12.50", ""});
+		screen.editors.sale_price.load({"120", "EUR"});
+		screen.editors.original_price.load({"", ""});
+		screen.editors.expenses.load({"3", " "});
+		const auto shortcut = [&](Target target) -> juce::Button* {
+			auto* row = ui::find_guide_target(screen.content, target);
+			REQUIRE(row);
+			return dynamic_cast<juce::Button*>(
+				ui::find_guide_target(*row, Target::CurrencyShortcut));
+		};
+		screen.draw(&ui::ScreenRenderer::build_item_form_content);
+		CHECK_FALSE(shortcut(Target::OriginalPrice));
+		CHECK_FALSE(shortcut(Target::SalePrice));
+		for (const auto target :
+			 {Target::AskingPrice, Target::AcquisitionCost, Target::Expenses}) {
+			auto* button = shortcut(target);
+			REQUIRE(button);
+			CHECK(button->getTitle()
+				  == ui::juce_text(screen.loc.currency_shortcut("руб.")));
+			CHECK(button->getWidth() >= 44);
+			CHECK(button->getHeight() >= 44);
+			auto& row = *button->getParentComponent();
+			CHECK(row.getLocalBounds().contains(button->getBounds()));
+			for (auto* editor : row.getChildren()) {
+				if (!dynamic_cast<juce::TextEditor*>(editor))
+					continue;
+				CHECK(editor->getWidth() >= 68);
+				CHECK(row.getLocalBounds().contains(editor->getBounds()));
+				CHECK_FALSE(
+					editor->getBounds().intersects(button->getBounds()));
+			}
+			const auto use = button->onClick;
+			use();
+			CHECK_FALSE(shortcut(target));
+		}
+		const auto input = screen.editors.finance_fields();
+		CHECK(input.listing_price == ui::MoneyInput{"75", "руб."});
+		CHECK(input.acquisition_cost == ui::MoneyInput{"12.50", "руб."});
+		CHECK(input.sale_price == ui::MoneyInput{"120", "EUR"});
+		CHECK(input.expenses == ui::MoneyInput{"3", "руб."});
+		screen.editors.expenses.load({"50", ""});
+		screen.operation.state = ui::ShellOperationState::Running;
+		screen.draw(&ui::ScreenRenderer::build_item_form_content);
+		CHECK_FALSE(shortcut(Target::Expenses));
+	}
+}
+
+TEST_CASE("JPEG presets follow manual edits and cannot change a saving form",
+		  "[ui][forms][settings][quality]") {
+	for (const auto language :
+		 {localization::Language::English, localization::Language::Russian}) {
+		ScreenHarness screen(language, 258);
+		screen.route.destination = ui::RootDestination::Settings;
+		screen.session.settings.jpeg_export.quality = 85;
+		screen.editors.load_settings(screen.session.settings);
+		screen.draw(&ui::ScreenRenderer::build_screen);
+		auto& quality  = screen.editors.settings_quality;
+		auto& currency = screen.editors.settings_currency;
+		auto matches   = [&](const juce::String& expected) {
+			  int count = 0;
+			  for (auto* button : screen.children<juce::TextButton>()) {
+				  if (!button->getButtonText().endsWith("%"))
+					  continue;
+				  CHECK(button->getToggleState()
+						== (button->getButtonText() == expected));
+				  CHECK(button->getHeight() >= 44);
+				  CHECK(button->getWidth() >= 44);
+				  ++count;
+			  }
+			  CHECK(count == 4);
+		};
+		matches("85%");
+		for (const auto* value : {"37", "100", "90", "1", "abc"}) {
+			quality.setText(value, false);
+			quality.onTextChange();
+			matches(juce::String(value) + "%");
+		}
+		currency.setText(ui::juce_text("€"), false);
+		screen.press(Message::SettingsReset);
+		CHECK(screen.editors.settings_fields()
+			  == ui::CatalogSettingsFields{"BYN", "90"});
+		CHECK(screen.session.settings.jpeg_export.quality == 85);
+		screen.operation.state = ui::ShellOperationState::Running;
+		screen.draw(&ui::ScreenRenderer::build_screen);
+		CHECK_FALSE(quality.isEnabled());
+		CHECK_FALSE(currency.isEnabled());
+		for (const auto* button : screen.children<juce::Button>())
+			CHECK_FALSE(button->isEnabled());
+	}
+}
+
 TEST_CASE("A running operation freezes all form mutations", "[ui][forms]") {
 	ScreenHarness screen;
 	screen.load(sample_catalog());

@@ -149,6 +149,7 @@ public:
 	void build_backup_recovery_content();
 	void build_add_content();
 	void build_more_content();
+	void build_settings_content();
 
 private:
 	void build_storage_filter_panel();

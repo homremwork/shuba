@@ -555,6 +555,14 @@ void ScreenRenderer::build_more_content() {
 							text(Message::MoreGuideHint));
 	guides.setEnabled(enabled);
 	guides.onClick = show_guides_handler;
+	auto& settings =
+		content->add_button(text(Message::SettingsTitle), 84, Icon::Settings,
+							juce_text(localization.settings_summary(
+								session.settings.default_currency,
+								session.settings.jpeg_export.quality)));
+	mark_guide_target(settings, GuideTarget::Settings);
+	settings.setEnabled(enabled && session.ready_for_browsing());
+	settings.onClick = [this] { select_root(RootDestination::Settings); };
 	content->add_label(text(Message::MoreScopeNote), 54, panel_colour());
 }
 }	 // namespace shuba::ui

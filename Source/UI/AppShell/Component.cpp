@@ -159,6 +159,8 @@ Component::Component(CatalogSessionState session_state,
 			edit_coordinator->save_item_form();
 		else if (route.destination == RootDestination::StorageForm)
 			edit_coordinator->save_storage_form();
+		else if (route.destination == RootDestination::Settings)
+			save_settings();
 	},
 			.select_catalog = [this] { select_root(RootDestination::Catalog); },
 			.select_storages =
@@ -592,7 +594,10 @@ bool Component::handle_system_back() {
 		.contextual_return_available =
 			!route.contextual_return_locations.empty(),
 		.form_has_changes =
-			edit_coordinator && edit_coordinator->has_unsaved_changes(),
+			route.destination == RootDestination::Settings
+				? editors.settings_fields()
+					  != catalog_settings_fields(session.settings)
+				: edit_coordinator && edit_coordinator->has_unsaved_changes(),
 		.reviewing_discard = route.reviewing_discard,
 		.form_return_destination =
 			route.form_return_destination.value_or(RootDestination::Catalog)});
@@ -655,7 +660,75 @@ void Component::select_root(RootDestination destination_value) {
 		return;
 	if (catalog_filter_state.panel_visible)
 		catalog_filter_state.close_panel();
+	if (destination_value == RootDestination::Settings) {
+		if (!session.ready_for_browsing()
+			|| route.destination != RootDestination::More)
+			return;
+		editors.load_settings(session.settings);
+	}
 	route_coordinator->select_root(destination_value);
+}
+
+void Component::save_settings() {
+	using Issue	  = CatalogSettingsIssue;
+	using Message = localization::MessageId;
+	if (route.destination != RootDestination::Settings
+		|| route.reviewing_discard || shell_operation.active())
+		return;
+	const auto fields	 = editors.settings_fields();
+	route.settings_issue = validate_catalog_settings(fields);
+	if (route.settings_issue != Issue::None) {
+		refresh_all();
+		editors.reveal(route.settings_issue == Issue::Currency
+						   ? editors.settings_currency
+						   : editors.settings_quality);
+		return;
+	}
+	if (!session.ready_for_browsing() || !session.catalog_id) {
+		route.settings_issue		 = Issue::Unavailable;
+		feedback.reveal_edit_message = true;
+		refresh_all();
+		return;
+	}
+	const auto submission = shell_operation_runner->submit_settings(
+		{.root		 = session.paths->active_catalog_root,
+		 .catalog_id = *session.catalog_id,
+		 .expected	 = session.settings,
+		 .fields	 = fields},
+		[this](OperationRunner::CompletionResult completion) {
+		if (shell_operation.generation != completion.generation
+			|| shell_operation.job_type != completion.job_type)
+			return;
+		shell_operation.state = ShellOperationState::Applying;
+		auto result =
+			std::get<CatalogSettingsResult>(std::move(completion.value));
+		if (result.saved) {
+			session.settings = std::move(*result.saved);
+			route_coordinator->return_from_form(RootDestination::More);
+			feedback.edit_message = localization.text(
+				result.diagnostics.empty() ? Message::SettingsSaved
+										   : Message::SettingsSavedWarning);
+			for (auto& diagnostic : result.diagnostics)
+				feedback.edit_diagnostics.push_back(
+					{.severity = diagnostic.severity,
+					 .code	   = std::move(diagnostic.code),
+					 .message  = std::move(diagnostic.message),
+					 .technical_details =
+						 std::move(diagnostic.technical_details)});
+		} else {
+			route.settings_issue = result.issue;
+		}
+		feedback.reveal_edit_message = true;
+		complete_shell_operation();
+	});
+	if (!submission.accepted) {
+		route.settings_issue		 = Issue::Busy;
+		feedback.reveal_edit_message = true;
+		refresh_all();
+		return;
+	}
+	begin_shell_operation(ShellOperationJobType::SaveSettings,
+						  submission.generation);
 }
 
 void Component::open_item_detail(core::StableIdentifier item_id) {
@@ -893,14 +966,18 @@ void Component::apply_shell_operation_failure(
 		.technical_details = std::move(details)};
 	const std::string message =
 		localization.text(localization::MessageId::ShellOperationFailed);
-	if (job_type == ShellOperationJobType::PhotoSetMain
-		|| job_type == ShellOperationJobType::PhotoDelete
-		|| job_type == ShellOperationJobType::JpegExport
-		|| job_type == ShellOperationJobType::DirectImport
-		|| job_type == ShellOperationJobType::PendingItemStaging
-		|| job_type == ShellOperationJobType::PendingStorageStaging
-		|| job_type == ShellOperationJobType::ItemSaveWithPendingPhotos
-		|| job_type == ShellOperationJobType::StorageSaveWithPendingPhotos) {
+	if (job_type == ShellOperationJobType::SaveSettings) {
+		route.settings_issue		 = CatalogSettingsIssue::WriteFailed;
+		feedback.reveal_edit_message = true;
+	} else if (job_type == ShellOperationJobType::PhotoSetMain
+			   || job_type == ShellOperationJobType::PhotoDelete
+			   || job_type == ShellOperationJobType::JpegExport
+			   || job_type == ShellOperationJobType::DirectImport
+			   || job_type == ShellOperationJobType::PendingItemStaging
+			   || job_type == ShellOperationJobType::PendingStorageStaging
+			   || job_type == ShellOperationJobType::ItemSaveWithPendingPhotos
+			   || job_type
+					  == ShellOperationJobType::StorageSaveWithPendingPhotos) {
 		feedback.clear_photo();
 		feedback.photo_diagnostics = {diagnostic};
 		feedback.photo_message	   = message;
@@ -998,6 +1075,7 @@ void Component::preview_ready(ImagePreviewSize size) {
 	if (route.destination == RootDestination::Catalog
 		|| route.destination == RootDestination::Storages
 		|| route.destination == RootDestination::More
+		|| route.destination == RootDestination::Settings
 		|| route.destination == RootDestination::Add
 		|| route.destination == RootDestination::BackupRecovery)
 		return;

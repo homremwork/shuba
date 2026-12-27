@@ -274,6 +274,7 @@ add_library(shuba_juce_platform STATIC
 	Source/UI/Guide/GuideExample.cpp
 	Source/UI/Guide/GuideOverlay.cpp
 	Source/UI/Screens/CatalogScreens.cpp
+	Source/UI/Screens/CatalogSettingsScreen.cpp
 	Source/UI/Screens/FormScreens.cpp
 	Source/UI/Screens/FormPhotos.cpp
 	Source/UI/Screens/PhotoViewerScreen.cpp

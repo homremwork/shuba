@@ -15,7 +15,8 @@ using Message	  = localization::MessageId;
 
 [[nodiscard]] bool is_form(Destination destination) {
 	return destination == Destination::ItemForm
-		   || destination == Destination::StorageForm;
+		   || destination == Destination::StorageForm
+		   || destination == Destination::Settings;
 }
 
 [[nodiscard]] bool is_detail(Destination destination) {
@@ -218,12 +219,12 @@ void ChromeComponent::update_model(const Model& model) {
 	catalog_draft_count_label.setTitle(model.catalog_draft_result_count);
 	set_label(back_button, juce_text(localization.text(
 							   filtering ? Message::Close : Message::Back)));
-	set_label(form_save_button,
-			  juce_text(localization.text(model.save_warning
-											  ? Message::FormsSaveAnyway
-										  : destination == Destination::ItemForm
-											  ? Message::SaveItem
-											  : Message::SaveStorage)));
+	const auto save =
+		destination == Destination::Settings   ? Message::SettingsSave
+		: model.save_warning				   ? Message::FormsSaveAnyway
+		: destination == Destination::ItemForm ? Message::SaveItem
+											   : Message::SaveStorage;
+	set_label(form_save_button, juce_text(localization.text(save)));
 
 	for (auto* child : getChildren())
 		child->setEnabled(!model.shell_operation_active);

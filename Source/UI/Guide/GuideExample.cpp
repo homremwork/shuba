@@ -83,6 +83,10 @@ using Message = localization::MessageId;
 			return D::Add;
 		case Page::More:
 			return D::More;
+		case Page::Settings:
+		case Page::Quality:
+		case Page::SettingsDiscard:
+			return D::Settings;
 		case Page::StorageFilters:
 		case Page::Storages:
 			return D::Storages;
@@ -330,7 +334,10 @@ private:
 				operation.latest_progress->photo = PhotoBatchPosition{3, 5};
 		}
 		route.destination		  = destination(page);
-		route.reviewing_discard	  = page == Page::Discard;
+		route.reviewing_discard =
+			page == Page::Discard || page == Page::SettingsDiscard;
+		if (route.destination == RootDestination::Settings)
+			editors.load_settings(session.settings);
 		route.selected_item_id	  = jacket;
 		route.selected_storage_id = wardrobe;
 		filters.panel_visible =
@@ -464,6 +471,8 @@ private:
 				|| page == Page::AmountError || page == Page::CurrencyError;
 			item.finance_expanded = page == Page::Finance;
 			editors.load_item(item.draft);
+			if (step.target == GuideTarget::CurrencyShortcut)
+				editors.listing_price.load({"85", {}});
 			if (page == Page::InvalidDate || page == Page::AmountError
 				|| page == Page::CurrencyError) {
 				if (page == Page::InvalidDate)

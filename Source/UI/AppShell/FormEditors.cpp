@@ -43,6 +43,17 @@ void FormEditors::load_storage(const StorageDraft& draft) {
 	set_text(storage_notes_editor, draft.notes);
 }
 
+void FormEditors::load_settings(const persistence::SettingsRecord& settings) {
+	const auto fields = catalog_settings_fields(settings);
+	set_text(settings_currency, fields.currency);
+	set_text(settings_quality, fields.jpeg_quality);
+}
+
+CatalogSettingsFields FormEditors::settings_fields() const {
+	return {settings_currency.getText().toStdString(),
+			settings_quality.getText().toStdString()};
+}
+
 ItemFinanceFields FormEditors::finance_fields() const {
 	return {
 		.listed_on		  = listed_on.getText().toStdString(),

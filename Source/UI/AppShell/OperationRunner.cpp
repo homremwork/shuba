@@ -275,6 +275,13 @@ public:
 						  .completion = std::move(completion)});
 	}
 
+	[[nodiscard]] Submission submit_settings(CatalogSettingsRequest&& request,
+											 Completion completion) {
+		return submit(Job{.type		  = ShellOperationJobType::SaveSettings,
+						  .value	  = std::move(request),
+						  .completion = std::move(completion)});
+	}
+
 	[[nodiscard]] Submission submit_jpeg_export(
 		catalog::PhotoExportRequest&& request, Completion completion) {
 		return submit(Job{.type	 = ShellOperationJobType::JpegExport,
@@ -388,7 +395,7 @@ private:
 					 StorageSaveJob, PhotoEditJob, JpegExportJob,
 					 BackupExportJob, BackupImportStagingJob,
 					 BackupImportReplacementJob, DiscardReviewJob,
-					 LocalCatalogJob>
+					 LocalCatalogJob, CatalogSettingsRequest>
 			value;
 		Completion completion;
 	};
@@ -587,6 +594,10 @@ private:
 													 concrete_job.photo_id)
 						   : set_main_photo_in_session(request,
 													   concrete_job.photo_id);
+			} else if constexpr (std::same_as<JobType,
+											  CatalogSettingsRequest>) {
+				return save_catalog_settings(concrete_job, operation_gate,
+											 identifiers, clock);
 			} else if constexpr (std::same_as<JobType, JpegExportJob>) {
 				auto codec = require_service(
 					worker_service_factory.make_internal_photo_codec());
@@ -820,6 +831,11 @@ OperationRunner::Submission OperationRunner::submit_photo_edit(
 	core::StableIdentifier photo_id, Completion completion) {
 	return impl->submit_photo_edit(type, session, std::move(photo_id),
 								   std::move(completion));
+}
+
+OperationRunner::Submission OperationRunner::submit_settings(
+	CatalogSettingsRequest request, Completion completion) {
+	return impl->submit_settings(std::move(request), std::move(completion));
 }
 
 OperationRunner::Submission OperationRunner::submit_jpeg_export(

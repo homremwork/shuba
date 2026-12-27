@@ -80,6 +80,10 @@ public:
 	[[nodiscard]] std::string missing_storage_label(
 		std::string_view identifier) const;
 	[[nodiscard]] std::string draft_result_count(std::uint64_t count) const;
+	[[nodiscard]] std::string settings_summary(std::string_view currency,
+											   int quality) const;
+	[[nodiscard]] std::string currency_shortcut(
+		std::string_view currency) const;
 	[[nodiscard]] std::string photo_deck_tab(bool staged,
 											 std::uint64_t count) const;
 	[[nodiscard]] std::string photo_deck_selection_summary(

@@ -111,6 +111,7 @@ BackDecision decide_back_navigation(
 					   : BackDecision{};
 		case RootDestination::ItemForm:
 		case RootDestination::StorageForm:
+		case RootDestination::Settings:
 			if (state.reviewing_discard)
 				return {.action = BackAction::KeepEditing};
 			if (state.tag_clear_confirmation_pending)
@@ -170,6 +171,10 @@ void RouteCoordinator::select_root(RootDestination destination_value) {
 				: RootDestination::More;
 	if (destination_value != RootDestination::Add)
 		route.add_location = {};
+	if (destination_value == RootDestination::Settings) {
+		route.form_return_destination = RootDestination::More;
+		route.settings_issue		  = CatalogSettingsIssue::None;
+	}
 	leave_current_form_if_needed(destination_value);
 	route.contextual_return_locations.clear();
 	route.destination = destination_value;
@@ -318,6 +323,7 @@ RouteCoordinator::current_location() const {
 				.storage_detail		  = route.storage_detail};
 		case RootDestination::ItemForm:
 		case RootDestination::StorageForm:
+		case RootDestination::Settings:
 		case RootDestination::PhotoViewer:
 		case RootDestination::BackupRecovery:
 			return std::nullopt;
@@ -430,9 +436,11 @@ void RouteCoordinator::reset_transient_state_for_destination(
 	if (destination_changed)
 		photo_display.pending_delete_photo_id.reset();
 	if (route.destination != RootDestination::ItemForm
-		&& route.destination != RootDestination::StorageForm) {
+		&& route.destination != RootDestination::StorageForm
+		&& route.destination != RootDestination::Settings) {
 		route.form_return_destination.reset();
 		route.reviewing_discard = false;
+		route.settings_issue	= CatalogSettingsIssue::None;
 	}
 	if (destination_value != RootDestination::BackupRecovery) {
 		backup = {};

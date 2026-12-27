@@ -665,6 +665,125 @@ TEST_CASE("JPEG exports use the active catalog quality after reload",
 	CHECK((snapshot.at(output.string()) == snapshot.at(expected.string())));
 }
 
+TEST_CASE(
+	"Settings explain invalid fields and preserve edits until an explicit "
+	"decision",
+	"[ui][shell][settings][guide]") {
+	ShellFixture fixture;
+	ui::Component shell(fixture.load(), fixture.services);
+	shell.setSize(320, 568);
+	REQUIRE(shell.handle_system_back());
+	fixture.press(shell, Message::NavigationMore);
+	const auto original = fixture.snapshot();
+	fixture.press(shell, Message::SettingsTitle);
+	auto& currency = guided_input(shell, Target::SuggestedCurrency);
+	auto& quality  = guided_input(shell, Target::ExportQuality);
+	CHECK(currency.getText() == "BYN");
+	CHECK(quality.getText() == "90");
+	check_form_help(fixture, shell, ui::GuidePage::Settings);
+	currency.setText(" ", false);
+	quality.setText("105", false);
+	fixture.press(shell, Message::SettingsSave);
+	CHECK(currency.getDescription()
+		  == ui::juce_text(fixture.loc.text(Message::SettingsCurrencyError)));
+	check_form_help(fixture, shell, ui::GuidePage::Settings);
+	currency.setText("EUR", false);
+	fixture.press(shell, Message::SettingsSave);
+	CHECK(quality.getDescription()
+		  == ui::juce_text(fixture.loc.text(Message::SettingsQualityError)));
+	check_form_help(fixture, shell, ui::GuidePage::Quality);
+	shell.setSize(620, 320);
+	fixture.press(shell, juce::String{"70%"});
+	CHECK(quality.getText() == "70");
+	CHECK(currency.getText() == "EUR");
+	shell.setSize(320, 568);
+	REQUIRE(shell.handle_system_back());
+	REQUIRE(ui::find_guide_target(shell, Target::ContinueDraft));
+	check_form_help(fixture, shell, ui::GuidePage::SettingsDiscard);
+	REQUIRE(shell.handle_system_back());
+	CHECK_FALSE(ui::find_guide_target(shell, Target::ContinueDraft));
+	CHECK(quality.getText() == "70");
+	CHECK(currency.getText() == "EUR");
+	CHECK(fixture.snapshot() == original);
+
+	SECTION("discarding does not create even a previous metadata copy") {
+		fixture.press(shell, Message::Cancel);
+		fixture.press(shell, Message::FormsDiscard);
+		CHECK(fixture.snapshot() == original);
+		fixture.press(shell, Message::SettingsTitle);
+		CHECK(quality.getText() == "90");
+		CHECK(currency.getText() == "BYN");
+		REQUIRE(shell.handle_system_back());
+		CHECK(ui::find_guide_target(shell, Target::Settings));
+	}
+	SECTION("a changed file blocks replacement without losing either edit") {
+		const auto root = fixture.files.active_catalog_root();
+		std::ofstream{root / "settings.json"} << R"({"defaultCurrency":"CHF"})";
+		const auto changed = fixture.snapshot();
+		fixture.press(shell, Message::SettingsSave);
+		wait_for_control(shell, Target::Save);
+		CHECK(has_title(
+			shell, ui::juce_text(fixture.loc.text(Message::SettingsConflict))));
+		CHECK(quality.getText() == "70");
+		CHECK(currency.getText() == "EUR");
+		CHECK(fixture.snapshot() == changed);
+	}
+	SECTION("saving changes future shortcuts and resetting still needs Save") {
+		fixture.press(shell, Message::SettingsSave);
+		wait_for_control(shell, Target::Settings);
+		CHECK(has_title(
+			shell, ui::juce_text(fixture.loc.text(Message::SettingsSaved))));
+		auto stored = fixture.load();
+		CHECK(stored.settings.default_currency == "EUR");
+		CHECK(stored.settings.jpeg_export.quality == 70);
+		const auto saved = fixture.snapshot();
+		fixture.press(shell, Message::SettingsTitle);
+		CHECK(quality.getText() == "70");
+		CHECK(currency.getText() == "EUR");
+		fixture.press(shell, Message::SettingsReset);
+		CHECK(quality.getText() == "90");
+		CHECK(currency.getText() == "BYN");
+		REQUIRE(shell.handle_system_back());
+		fixture.press(shell, Message::FormsDiscard);
+		CHECK(fixture.snapshot() == saved);
+		fixture.press(shell, Message::NavigationAdd);
+		fixture.press(shell, Message::TitleAddItem);
+		guided_input(shell, Target::Name).setText("New coat", false);
+		guided_input(shell, Target::Classification).setText("Outerwear", false);
+		fixture.press(shell, Message::FormsListingExpand);
+		auto& amount = guided_input(shell, Target::AskingPrice);
+		auto& unit	 = guided_input(shell, Target::AskingPrice, 1);
+		CHECK_FALSE(ui::find_guide_target(shell, Target::CurrencyShortcut));
+		amount.setText("85");
+		wait_for_control(shell, Target::CurrencyShortcut);
+		REQUIRE(unit.isEmpty());
+		auto* shortcut = dynamic_cast<juce::Button*>(
+			ui::find_guide_target(shell, Target::CurrencyShortcut));
+		REQUIRE(shortcut);
+		CHECK(shortcut->getTitle()
+			  == ui::juce_text(fixture.loc.currency_shortcut("EUR")));
+		const auto use = shortcut->onClick;
+		REQUIRE(use);
+		unit.setText("GBP", false);
+		use();
+		CHECK(unit.getText() == "GBP");
+		unit.setText("", false);
+		use();
+		CHECK(unit.getText() == "EUR");
+		CHECK_FALSE(ui::find_guide_target(shell, Target::CurrencyShortcut));
+		fixture.press(shell, Message::SaveItem);
+		fixture.press(shell, Message::FormsSaveAnyway);
+		stored = fixture.load();
+		REQUIRE(stored.repository.items.size() == 1);
+		const auto& price =
+			stored.repository.items.front().record.listing.price;
+		REQUIRE(price);
+		CHECK(price->currency == "EUR");
+		CHECK(price->units == 85);
+		CHECK(stored.settings.jpeg_export.quality == 70);
+	}
+}
+
 void press_copy(ui::Component& shell) {
 	auto* button = dynamic_cast<juce::Button*>(
 		ui::find_guide_target(shell, Target::LocalCopy));

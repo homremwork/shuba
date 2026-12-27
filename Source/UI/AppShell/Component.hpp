@@ -110,6 +110,7 @@ private:
 	void refresh_controls();
 	void refresh_content();
 	void select_root(RootDestination destination_value);
+	void save_settings();
 	void open_item_detail(core::StableIdentifier item_id);
 	void open_storage_detail(core::StableIdentifier storage_id);
 	void open_photo_viewer(

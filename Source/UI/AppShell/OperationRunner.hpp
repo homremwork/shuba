@@ -6,6 +6,7 @@
 #include "Core/OperationGate.hpp"
 #include "Platform/PlatformServices.hpp"
 #include "UI/Session/BackupRecoveryTypes.hpp"
+#include "UI/Session/CatalogSettingsSession.hpp"
 #include "UI/Session/PhotoSessionTypes.hpp"
 
 #include <cstdint>
@@ -31,6 +32,7 @@ enum class ShellOperationJobType : std::uint8_t {
 	DiscardBackupReview,
 	FindLocalCopies,
 	ReviewLocalCopy,
+	SaveSettings,
 };
 
 enum class ShellOperationState : std::uint8_t {
@@ -107,7 +109,7 @@ public:
 		catalog::PhotoExportResult, BackupExportSessionResult,
 		BackupImportStagingSessionResult, BackupImportReplacementSessionResult,
 		core::OperationResult, catalog::LocalCatalogList,
-		catalog::BackupImportStagingResult>;
+		catalog::BackupImportStagingResult, CatalogSettingsResult>;
 	struct CompletionResult final {
 		ShellOperationJobType job_type;
 		std::uint64_t generation{};
@@ -151,6 +153,8 @@ public:
 		core::StableIdentifier photo_id, Completion completion);
 	[[nodiscard]] Submission submit_jpeg_export(
 		catalog::PhotoExportRequest request, Completion completion);
+	[[nodiscard]] Submission submit_settings(CatalogSettingsRequest request,
+											 Completion completion);
 	[[nodiscard]] Submission submit_backup_export(
 		BackupExportSessionRequest request, bool diagnostic_archive,
 		Completion completion);

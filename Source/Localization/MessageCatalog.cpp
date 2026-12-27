@@ -1970,6 +1970,97 @@ constexpr std::array static_message_table{
 				  "backup.warning.empty_replacement",
 				  "This copy has no readable records. Replacing your catalog "
 				  "will leave it with no items, storages or photos."},
+	StaticMessage{MessageId::SettingsTitle, "settings.title",
+				  "Catalog settings"},
+	StaticMessage{MessageId::SettingsSummary, "settings.summary",
+				  "Currency shortcut {currency} · JPEG quality {quality}%"},
+	StaticMessage{MessageId::SettingsCurrency, "settings.currency",
+				  "Suggested currency"},
+	StaticMessage{MessageId::SettingsCurrencyHelp, "settings.currency.hint",
+				  "Enter an amount, then tap + next to the currency field to "
+				  "use this label. Saved prices stay the same."},
+	StaticMessage{MessageId::SettingsQuality, "settings.quality",
+				  "JPEG export quality, 1–100"},
+	StaticMessage{MessageId::SettingsQualityHelp, "settings.quality.hint",
+				  "Lower values make smaller JPEGs. Higher values keep more "
+				  "detail. Originals and backups are unchanged."},
+	StaticMessage{MessageId::SettingsReset, "settings.reset", "Use defaults"},
+	StaticMessage{MessageId::SettingsResetHint, "settings.reset.hint",
+				  "BYN and 90% quality. Save to apply."},
+	StaticMessage{MessageId::SettingsSave, "settings.save", "Save settings"},
+	StaticMessage{MessageId::SettingsSaved, "settings.saved",
+				  "Catalog settings saved."},
+	StaticMessage{MessageId::SettingsSavedWarning, "settings.saved.warning",
+				  "Settings saved, but Shuba couldn’t maintain all previous "
+				  "copies. Export a backup for safekeeping."},
+	StaticMessage{MessageId::SettingsDiscard, "settings.discard",
+				  "Your unsaved settings will be lost. Other catalog data will "
+				  "stay the same."},
+	StaticMessage{MessageId::SettingsCurrencyError, "settings.error.currency",
+				  "Enter a currency label, such as BYN or EUR."},
+	StaticMessage{MessageId::SettingsQualityError, "settings.error.quality",
+				  "Enter a whole number from 1 to 100."},
+	StaticMessage{MessageId::SettingsUnavailable, "settings.error.unavailable",
+				  "Settings couldn’t be read. Restart Shuba and check the "
+				  "catalog before trying again."},
+	StaticMessage{MessageId::SettingsConflict, "settings.error.conflict",
+				  "The catalog changed. Restart Shuba to load the latest "
+				  "settings before editing."},
+	StaticMessage{
+		MessageId::SettingsFailed, "settings.error.failed",
+		"Settings couldn’t be saved. Check free space and try again."},
+	StaticMessage{MessageId::SettingsProgress, "settings.progress",
+				  "Saving settings"},
+	StaticMessage{MessageId::SettingsShortcut, "settings.shortcut",
+				  "Use {currency} for this amount"},
+	StaticMessage{MessageId::GuideTopicSettings, "guide.topic.settings",
+				  "Currency and JPEG quality"},
+	StaticMessage{MessageId::GuideTitleSettingsOpen,
+				  "guide.settings_open.title", "Set up this catalog"},
+	StaticMessage{MessageId::GuideTextSettingsOpen, "guide.settings_open.body",
+				  "Open Catalog settings in More. These choices travel with "
+				  "your catalog when you restore it from a backup."},
+	StaticMessage{MessageId::GuideTitleSettingsCurrency,
+				  "guide.settings_currency.title",
+				  "Choose a currency shortcut"},
+	StaticMessage{MessageId::GuideTextSettingsCurrency,
+				  "guide.settings_currency.body",
+				  "Enter the label you use most, such as BYN or EUR. The "
+				  "shortcut helps with new amounts. It never converts prices."},
+	StaticMessage{MessageId::GuideTitleSettingsQuality,
+				  "guide.settings_quality.title", "Adjust JPEG quality"},
+	StaticMessage{
+		MessageId::GuideTextSettingsQuality, "guide.settings_quality.body",
+		"Type a whole number from 1 to 100 or tap a preset. Try 70 for smaller "
+		"files or 90 for more detail. Stored photos stay intact."},
+	StaticMessage{MessageId::GuideTitleSettingsReset,
+				  "guide.settings_reset.title", "Return to the defaults"},
+	StaticMessage{MessageId::GuideTextSettingsReset,
+				  "guide.settings_reset.body",
+				  "Use defaults puts BYN and 90 back in the form. You can "
+				  "still change either value or leave without saving."},
+	StaticMessage{MessageId::GuideTitleSettingsSave,
+				  "guide.settings_save.title", "Save your choices"},
+	StaticMessage{MessageId::GuideTextSettingsSave, "guide.settings_save.body",
+				  "Save to use the new shortcut and JPEG quality. Cancel lets "
+				  "you check unsaved changes before you leave."},
+	StaticMessage{MessageId::GuideTitleSettingsShortcut,
+				  "guide.settings_shortcut.title", "Fill in a currency"},
+	StaticMessage{
+		MessageId::GuideTextSettingsShortcut, "guide.settings_shortcut.body",
+		"After entering an amount, tap + to use the suggested currency or type "
+		"another label. The shortcut leaves existing currencies alone."},
+	StaticMessage{MessageId::GuideTitleSettingsKeep,
+				  "guide.settings_keep.title", "Keep editing settings"},
+	StaticMessage{MessageId::GuideTextSettingsKeep, "guide.settings_keep.body",
+				  "Tap Keep editing or press Back to check the settings you "
+				  "entered. Nothing has been saved yet."},
+	StaticMessage{MessageId::GuideTitleSettingsDiscard,
+				  "guide.settings_discard.title", "Leave without saving"},
+	StaticMessage{MessageId::GuideTextSettingsDiscard,
+				  "guide.settings_discard.body",
+				  "Discard changes returns to More. The catalog keeps the last "
+				  "saved currency shortcut and JPEG quality."},
 	StaticMessage{MessageId::ShellOperationBusy, "shell.operation.busy",
 				  "An operation is already in progress."},
 	StaticMessage{MessageId::ShellOperationHeading, "shell.operation.heading",

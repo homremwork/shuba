@@ -30,6 +30,12 @@ Shuba — локальное Android-приложение для учёта ли
 
 В отладочной сборке с демокаталогом запустите показ через **?**.
 
+### Валюта и качество JPEG
+
+Откройте **Ещё → Настройки каталога**, укажите валюту и нажмите **Сохранить**. Если в карточке предмета введена сумма, а поле валюты пустое, рядом появится кнопка **+ BYN** или выбранное вами обозначение. Нажмите её, чтобы заполнить поле, или введите другую валюту вручную. Сохранённые цены останутся прежними.
+
+Качество от 1 до 100 влияет только на новые копии JPEG. Для небольшого файла попробуйте 70, для более чёткого изображения выберите 90. Оригиналы в каталоге не изменятся. Настройки сохраняются в резервной копии. Чтобы вернуться к BYN и 90%, нажмите **Вернуть исходные значения**, затем **Сохранить**.
+
 ### Фильтры поиска
 
 В разделах **Каталог** и **Хранилища** нажмите на фильтр с крестиком, чтобы убрать его. Запрос и сортировка сохранятся. Кнопки категорий и типов хранилищ снимают выбор со всей группы. Чтобы изменить отдельные значения, откройте **Фильтры**.
@@ -111,6 +117,12 @@ Search for a task such as **delete a photo** and select a step. During a walkthr
 Tap **Show me** to close the guide and briefly highlight the button or field on your screen. You decide whether to use it. Close with **×** or Android Back to return to your original scroll position. Screens marked **Example** use sample data and have no **Show me** button.
 
 In a debug build with the demo catalog, start the walkthrough with **?**.
+
+### Currency and JPEG quality
+
+Open **More → Catalog settings**, enter a currency label and tap **Save settings**. When you enter an amount on an item and leave its currency blank, tap **+ BYN** (or your chosen label) to fill it in. You can also type a different currency. Saved prices stay the same.
+
+Quality from 1 to 100 applies only to new JPEG exports. Try 70 for smaller files or 90 for more detail. The photos in your catalog stay unchanged. A backup includes the settings. To return to BYN and 90% quality, tap **Use defaults** and then **Save settings**.
 
 ### Filtering search results
 

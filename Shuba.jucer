@@ -291,6 +291,8 @@
         <GROUP id="uiscreens01" name="Screens">
           <FILE id="catalogscreenscpp" name="CatalogScreens.cpp" compile="1"
                 resource="0" file="Source/UI/Screens/CatalogScreens.cpp"/>
+          <FILE id="catalogsettingsscreencpp" name="CatalogSettingsScreen.cpp"
+                compile="1" resource="0" file="Source/UI/Screens/CatalogSettingsScreen.cpp"/>
           <FILE id="formandphotoscreenscpp" name="FormScreens.cpp" compile="1"
                 resource="0" file="Source/UI/Screens/FormScreens.cpp"/>
           <FILE id="formphotoscpp" name="FormPhotos.cpp" compile="1" resource="0"

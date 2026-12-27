@@ -34,6 +34,12 @@ ChipGridComponent::ChipGridComponent(juce::String title_value,
 	}
 }
 
+void ChipGridComponent::set_selected_index(
+	std::optional<std::size_t> selected) {
+	for (std::size_t i = 0; i < buttons.size(); ++i)
+		buttons[i]->setToggleState(selected == i, juce::dontSendNotification);
+}
+
 int ChipGridComponent::preferred_height(int action_count,
 										int column_count_value,
 										bool has_title) noexcept {

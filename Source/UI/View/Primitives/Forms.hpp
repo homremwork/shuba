@@ -30,6 +30,7 @@ public:
 	ChipGridComponent(juce::String title_value,
 					  std::vector<Action> actions_value,
 					  int column_count_value);
+	void set_selected_index(std::optional<std::size_t> selected);
 
 	[[nodiscard]] static int preferred_height(int action_count,
 											  int column_count_value,

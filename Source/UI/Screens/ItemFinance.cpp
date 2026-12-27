@@ -88,14 +88,19 @@ void ScreenRenderer::add_listing_and_finance_fields() {
 	};
 	const auto money = [&](MoneyEditors& pair, Field field, Message label,
 						   GuideTarget target) {
-		content->add_field({.editor			= pair.amount,
-							.label			= text(label),
-							.placeholder	= text(Message::FormsAmount),
-							.currency		= &pair.currency,
-							.currency_label = text(Message::FormsCurrency),
-							.enabled		= enabled,
-							.error			= error_for(field),
-							.dismiss_error	= dismiss});
+		content->add_field(
+			{.editor		 = pair.amount,
+			 .label			 = text(label),
+			 .placeholder	 = text(Message::FormsAmount),
+			 .currency		 = &pair.currency,
+			 .currency_label = text(Message::FormsCurrency),
+			 .suggested_currency =
+				 juce_text(session.settings.default_currency).trim(),
+			 .shortcut_label = juce_text(localization.currency_shortcut(
+				 session.settings.default_currency)),
+			 .enabled		 = enabled,
+			 .error			 = error_for(field),
+			 .dismiss_error	 = dismiss});
 		mark_field(field, target);
 	};
 	const auto add_text = [&](juce::TextEditor& editor, Message label,

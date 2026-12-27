@@ -342,6 +342,30 @@ constexpr std::array storage_find_steps{
 			  Message::GuideTitlePlaceReset, Message::GuideTextPlaceReset},
 };
 
+constexpr std::array settings_steps{
+	GuideStep{Page::More, Target::Settings, Message::GuideTitleSettingsOpen,
+			  Message::GuideTextSettingsOpen},
+	GuideStep{Page::Settings, Target::SuggestedCurrency,
+			  Message::GuideTitleSettingsCurrency,
+			  Message::GuideTextSettingsCurrency},
+	GuideStep{Page::Quality, Target::ExportQuality,
+			  Message::GuideTitleSettingsQuality,
+			  Message::GuideTextSettingsQuality},
+	GuideStep{Page::Settings, Target::ResetSettings,
+			  Message::GuideTitleSettingsReset,
+			  Message::GuideTextSettingsReset},
+	GuideStep{Page::Settings, Target::Save, Message::GuideTitleSettingsSave,
+			  Message::GuideTextSettingsSave},
+	GuideStep{Page::Listing, Target::CurrencyShortcut,
+			  Message::GuideTitleSettingsShortcut,
+			  Message::GuideTextSettingsShortcut},
+	GuideStep{Page::SettingsDiscard, Target::ContinueDraft,
+			  Message::GuideTitleSettingsKeep, Message::GuideTextSettingsKeep},
+	GuideStep{Page::SettingsDiscard, Target::DiscardDraft,
+			  Message::GuideTitleSettingsDiscard,
+			  Message::GuideTextSettingsDiscard},
+};
+
 constexpr std::array chapters{
 	GuideChapter{Topic::Overview, Icon::Catalog, Message::GuideTopicOverview,
 				 overview_steps},
@@ -370,6 +394,8 @@ constexpr std::array chapters{
 				 work_steps},
 	GuideChapter{Topic::StorageFind, Icon::Filters,
 				 Message::GuideTopicStorageFind, storage_find_steps},
+	GuideChapter{Topic::Settings, Icon::Settings, Message::GuideTopicSettings,
+				 settings_steps},
 };
 static_assert(chapters.size() == static_cast<std::size_t>(Topic::Count));
 static_assert([] {
@@ -582,6 +608,10 @@ GuidePosition guide_entry(GuidePage page,
 			case Page::WorkingZip:
 			case Page::Installing:
 				return Topic::Work;
+			case Page::Settings:
+			case Page::Quality:
+			case Page::SettingsDiscard:
+				return Topic::Settings;
 			case Page::Catalog:
 			case Page::Other:
 				return Topic::Overview;
@@ -621,7 +651,9 @@ GuidePage guide_page(const CatalogSessionState& session,
 					 const PhotoDisplayState& photo_display,
 					 const BackupState& backup, bool save_warning) noexcept {
 	if (route.reviewing_discard)
-		return Page::Discard;
+		return route.destination == RootDestination::Settings
+				   ? Page::SettingsDiscard
+				   : Page::Discard;
 	if (route.destination == RootDestination::ItemForm
 		|| route.destination == RootDestination::StorageForm) {
 		if (photo_display.pending_delete_photo_id)
@@ -666,6 +698,10 @@ GuidePage guide_page(const CatalogSessionState& session,
 			return Page::Add;
 		case RootDestination::More:
 			return Page::More;
+		case RootDestination::Settings:
+			return route.settings_issue == CatalogSettingsIssue::Quality
+					   ? Page::Quality
+					   : Page::Settings;
 		case RootDestination::ItemDetail:
 			return Page::Item;
 		case RootDestination::StorageDetail:
@@ -732,6 +768,8 @@ bool same_guide_screen(GuidePage step, GuidePage live) noexcept {
 				return Page::StorageForm;
 			case Page::Warning:
 				return Page::Catalog;
+			case Page::Quality:
+				return Page::Settings;
 			case Page::ReviewRisk:
 				return Page::Review;
 			case Page::ReviewLocalRisk:
