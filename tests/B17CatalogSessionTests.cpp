@@ -357,3 +357,82 @@ TEST_CASE("Startup excludes redirected photo media from the catalog scan",
 	CHECK(fs::exists(external));
 	CHECK(fs::exists(source));
 }
+
+TEST_CASE("Private path setup checks every component before creating children",
+		  "[b17][paths][integrity]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	TemporaryDirectory temp{"shuba-b17-private-links"};
+	platform::LinuxFakePathProvider provider{temp.path()};
+	const auto root	   = temp.path() / "app-private";
+	const auto outside = temp.path() / "outside";
+	fs::create_directory(outside);
+	fs::path link;
+	SECTION("an app root cannot be redirected") {
+		link = root;
+	}
+	SECTION("a redirected catalog must not receive new media directories") {
+		link = root / "active-catalog";
+	}
+	SECTION("a linked operation directory cannot redirect staging and export") {
+		link = root / "operation-tmp";
+	}
+	SECTION("a linked staging area cannot hold files claimed by this app") {
+		link = root / "operation-tmp/staged-content";
+	}
+	SECTION("a linked export area is not usable") {
+		link = root / "operation-tmp/exports";
+	}
+	fs::create_directories(link.parent_path());
+	fs::create_directory_symlink(outside, link);
+	const auto paths = provider.resolve_app_private_paths();
+	CHECK(paths.failed());
+	CHECK_FALSE(paths.value);
+	CHECK(fs::is_symlink(link));
+	CHECK(fs::is_empty(outside));
+}
+
+TEST_CASE(
+	"A broken media location leaves catalog data available without following "
+	"it",
+	"[b17][paths][integrity]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	TemporaryDirectory temp{"shuba-b17-unavailable-media"};
+	platform::LinuxFakePathProvider provider{temp.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	core::ManualClock clock{core::EpochMilliseconds{10000}};
+	const auto before = load_session(provider, identifiers, clock, true);
+	REQUIRE(before.ready_for_browsing());
+	const auto& root   = before.paths->active_catalog_root;
+	const auto outside = temp.path() / "untouched";
+	fs::create_directory(outside);
+	fs::rename(root / "media", temp.path() / "original");
+	SECTION("a linked media root without a photos subdirectory") {
+		fs::create_directory_symlink(outside, root / "media");
+	}
+	SECTION("a plain file in place of a media directory") {
+		std::ofstream{root / "media"} << "unrecognized";
+	}
+	SECTION("a plain file in place of photos") {
+		fs::create_directory(root / "media");
+		std::ofstream{root / "media/photos"} << "unrecognized";
+	}
+	const auto after = load_session(provider, identifiers, clock, false);
+	CHECK(fs::is_empty(outside));
+	CHECK(after.ready_for_browsing());
+	CHECK(after.degraded());
+	CHECK(after.catalog_id == before.catalog_id);
+	CHECK(after.repository.items.size() == before.repository.items.size());
+	CHECK(after.repository.photos.size() == before.repository.photos.size());
+	CHECK(fs::exists(root / "media"));
+}
+
+TEST_CASE("A fresh parent can be created before the private path layout",
+		  "[b17][paths]") {
+	TemporaryDirectory temp{"shuba-b17-new-parent"};
+	shuba::platform::LinuxFakePathProvider provider{temp.path() / "fresh"};
+	const auto paths = provider.resolve_app_private_paths();
+	REQUIRE(paths.succeeded());
+	CHECK(std::filesystem::is_directory(paths.value->media_root));
+}

@@ -23,7 +23,6 @@
 #endif
 
 #include <algorithm>
-#include <array>
 #include <cerrno>
 #include <chrono>
 #include <cstdint>
@@ -95,26 +94,6 @@ namespace {
 
 [[nodiscard]] juce::File file_from_path(const std::filesystem::path& path) {
 	return juce::File{juce::String{path.string()}};
-}
-
-[[nodiscard]] PlatformValueResult<AppPrivatePaths> path_failure(
-	std::string code, std::string message, juce::Result result) {
-	return platform_value_failure<AppPrivatePaths>(
-		core::OperationResultCategory::TemporaryStorageFailure,
-		make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
-						std::move(code), std::move(message),
-						result.getErrorMessage().toStdString()));
-}
-
-[[nodiscard]] PlatformValueResult<AppPrivatePaths> ensure_directory(
-	const juce::File& directory, std::string code) {
-	juce::Result result = directory.createDirectory();
-	if (result.wasOk())
-		return PlatformValueResult<AppPrivatePaths>{};
-
-	return path_failure(std::move(code),
-						"Android app-private directory could not be created.",
-						std::move(result));
 }
 
 [[nodiscard]] std::optional<std::uint64_t> document_size(
@@ -393,38 +372,8 @@ JuceAndroidPathProvider::resolve_app_private_paths() const {
 	const juce::File app_private_root =
 		juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
 			.getChildFile("shuba-catalog");
-	const juce::File active_catalog_root =
-		app_private_root.getChildFile("active-catalog");
-	const juce::File operation_tmp_root =
-		app_private_root.getChildFile("operation-tmp");
-	const juce::File staged_content_root =
-		operation_tmp_root.getChildFile("staged-content");
-	const juce::File export_tmp_root =
-		operation_tmp_root.getChildFile("exports");
-	const juce::File media_root =
-		active_catalog_root.getChildFile("media").getChildFile("photos");
-
-	const std::array<std::pair<juce::File, std::string>, 5> directories{{
-		{active_catalog_root, "active-catalog-root-unavailable"},
-		{operation_tmp_root, "operation-tmp-root-unavailable"},
-		{staged_content_root, "staged-content-root-unavailable"},
-		{export_tmp_root, "export-tmp-root-unavailable"},
-		{media_root, "media-root-unavailable"},
-	}};
-	for (const std::pair<juce::File, std::string>& directory : directories) {
-		PlatformValueResult<AppPrivatePaths> created =
-			ensure_directory(directory.first, directory.second);
-		if (created.failed())
-			return created;
-	}
-
-	return platform_value_success(AppPrivatePaths{
-		.app_private_root	 = filesystem_path_from_file(app_private_root),
-		.active_catalog_root = filesystem_path_from_file(active_catalog_root),
-		.operation_tmp_root	 = filesystem_path_from_file(operation_tmp_root),
-		.staged_content_root = filesystem_path_from_file(staged_content_root),
-		.export_tmp_root	 = filesystem_path_from_file(export_tmp_root),
-		.media_root			 = filesystem_path_from_file(media_root)});
+	return prepare_app_private_paths(
+		filesystem_path_from_file(app_private_root));
 }
 
 struct JuceAndroidPhotoSelectionService::ActiveChooser final {

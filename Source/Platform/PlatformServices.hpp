@@ -345,6 +345,9 @@ struct AppPrivatePaths final {
 						   const AppPrivatePaths&) = default;
 };
 
+[[nodiscard]] PlatformValueResult<AppPrivatePaths> prepare_app_private_paths(
+	const std::filesystem::path& root);
+
 enum class PlatformContentHandleKind : std::uint8_t {
 	LocalFile,
 	OpaqueHandle,

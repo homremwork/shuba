@@ -6,8 +6,10 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <filesystem>
 #include <limits>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -356,6 +358,54 @@ std::string_view to_string(PlatformContentHandleKind kind) noexcept {
 	}
 
 	return "unknown platform content handle kind";
+}
+
+PlatformValueResult<AppPrivatePaths> prepare_app_private_paths(
+	const std::filesystem::path& root) {
+	namespace fs = std::filesystem;
+	AppPrivatePaths paths{
+		.app_private_root	 = root,
+		.active_catalog_root = root / "active-catalog",
+		.operation_tmp_root	 = root / "operation-tmp",
+		.staged_content_root = root / "operation-tmp/staged-content",
+		.export_tmp_root	 = root / "operation-tmp/exports",
+		.media_root			 = root / "active-catalog/media/photos"};
+	// The platform supplies the parent of the private root. From that root
+	// onwards only descend into a directory after checking it directly.
+	auto prepare = [&root](const fs::path& path) {
+		std::error_code error;
+		auto type = fs::symlink_status(path, error).type();
+		if (type == fs::file_type::not_found) {
+			if (path == root)
+				fs::create_directories(path, error);
+			else
+				fs::create_directory(path, error);
+			if (error)
+				return false;
+			type = fs::symlink_status(path, error).type();
+		}
+		return !error && type == fs::file_type::directory;
+	};
+	for (const auto* directory :
+		 {&paths.app_private_root, &paths.active_catalog_root,
+		  &paths.operation_tmp_root, &paths.staged_content_root,
+		  &paths.export_tmp_root}) {
+		if (!prepare(*directory)) {
+			return platform_value_failure<AppPrivatePaths>(
+				core::OperationResultCategory::TemporaryStorageFailure,
+				{.severity = core::DiagnosticSeverity::WriteBlockingError,
+				 .code	   = "path-root-unavailable",
+				 .message =
+					 "A private catalog directory could not be opened safely.",
+				 .technical_details = directory->string()});
+		}
+	}
+
+	// Photos are optional. Keep the metadata usable in recovery mode if the
+	// media tree is blocked. Its own scanner and writer report the problem.
+	if (prepare(paths.media_root.parent_path()))
+		prepare(paths.media_root);
+	return platform_value_success(std::move(paths));
 }
 
 ContentSourceDescriptor make_local_file_source(std::filesystem::path local_path,

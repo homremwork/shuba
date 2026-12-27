@@ -150,37 +150,7 @@ LinuxFakePathProvider::resolve_app_private_paths() const {
 							"Linux fake path root is empty."));
 	}
 
-	AppPrivatePaths paths{
-		.app_private_root	 = root / "app-private",
-		.active_catalog_root = root / "app-private" / "active-catalog",
-		.operation_tmp_root	 = root / "app-private" / "operation-tmp",
-		.staged_content_root =
-			root / "app-private" / "operation-tmp" / "staged-content",
-		.export_tmp_root = root / "app-private" / "operation-tmp" / "exports",
-		.media_root =
-			root / "app-private" / "active-catalog" / "media" / "photos"};
-
-	std::error_code error;
-	std::filesystem::create_directories(paths.active_catalog_root, error);
-	if (!error)
-		std::filesystem::create_directories(paths.operation_tmp_root, error);
-	if (!error)
-		std::filesystem::create_directories(paths.staged_content_root, error);
-	if (!error)
-		std::filesystem::create_directories(paths.export_tmp_root, error);
-	if (!error)
-		std::filesystem::create_directories(paths.media_root, error);
-
-	if (error) {
-		return platform_value_failure<AppPrivatePaths>(
-			core::OperationResultCategory::TemporaryStorageFailure,
-			make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
-							"path-root-unavailable",
-							"Linux fake path roots could not be created.",
-							error.message()));
-	}
-
-	return platform_value_success(std::move(paths));
+	return prepare_app_private_paths(root / "app-private");
 }
 
 const std::filesystem::path& LinuxFakePathProvider::root_path() const noexcept {
