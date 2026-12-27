@@ -249,6 +249,10 @@
                 file="Source/UI/View/ChoiceState.hpp"/>
           <FILE id="guidetargethpp" name="GuideTarget.hpp" compile="0" resource="0"
                 file="Source/UI/View/GuideTarget.hpp"/>
+          <FILE id="operationpresentationcpp" name="OperationPresentation.cpp"
+                compile="1" resource="0" file="Source/UI/View/OperationPresentation.cpp"/>
+          <FILE id="operationpresentationhpp" name="OperationPresentation.hpp"
+                compile="0" resource="0" file="Source/UI/View/OperationPresentation.hpp"/>
           <FILE id="screentextcpp" name="ScreenText.cpp" compile="1" resource="0"
                 file="Source/UI/View/ScreenText.cpp"/>
           <FILE id="screentexthpp" name="ScreenText.hpp" compile="0" resource="0"

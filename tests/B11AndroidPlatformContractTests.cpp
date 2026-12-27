@@ -154,6 +154,8 @@ TEST_CASE("R13 progress application cannot rebuild the routed content tree",
 	REQUIRE(stable_surface.find("refresh_all()") == std::string::npos);
 	REQUIRE(stable_surface.find("refresh_content()") == std::string::npos);
 	REQUIRE(stable_surface.find("clear_rows()") == std::string::npos);
+	REQUIRE(stable_surface.find("resized()") == std::string::npos);
+	REQUIRE(progress_application.find("resized()") == std::string::npos);
 }
 
 TEST_CASE("JI.4 preview completions use the shell timer refresh boundary",

@@ -25,6 +25,11 @@ bool OperationState::active() const noexcept {
 	return state != ShellOperationState::Idle;
 }
 
+bool OperationState::can_cancel() const noexcept {
+	return state == ShellOperationState::Running && latest_progress
+		   && latest_progress->event.cancellable;
+}
+
 namespace {
 class WorkerCancellationToken final : public platform::CancellationToken {
 public:
@@ -45,16 +50,35 @@ private:
 class WorkerProgressSink final : public platform::ProgressSink {
 public:
 	explicit WorkerProgressSink(
-		std::function<void(const platform::ProgressEvent&)> handler_value)
+		std::function<void(OperationProgress)> handler_value)
 		: handler(std::move(handler_value)) {}
 
 	void publish_progress(platform::ProgressEvent event) override {
+		using Phase = platform::ProgressMessageId;
+		// Nested service events count bytes, not photos. Keep the current
+		// selection position before the worker coalesces events. Each job
+		// owns its own sink, including when a later job reuses the same ID.
+		if (event.message_id == Phase::PendingPhotoSourceStarted
+			|| event.message_id == Phase::PhotoImportSourceStarted) {
+			photo.reset();
+			if (event.current_units && event.total_units
+				&& *event.current_units > 0
+				&& *event.current_units <= *event.total_units)
+				photo = PhotoBatchPosition{*event.current_units,
+										   *event.total_units};
+		} else if (event.message_id == Phase::PendingPhotoStagingCompleted
+				   || event.message_id == Phase::PhotoImportCompleted
+				   || event.operation_type
+						  != platform::ProgressOperationType::PhotoImport) {
+			photo.reset();
+		}
 		if (handler)
-			handler(event);
+			handler({std::move(event), photo});
 	}
 
 private:
-	std::function<void(const platform::ProgressEvent&)> handler;
+	std::function<void(OperationProgress)> handler;
+	std::optional<PhotoBatchPosition> photo;
 };
 
 class WorkerIdentifierSource final : public core::IdentifierSource {
@@ -421,9 +445,9 @@ private:
 	[[nodiscard]] Result execute(Job job) {
 		WorkerIdentifierSource identifiers;
 		core::SystemClock clock;
-		WorkerProgressSink progress{[this, generation = job.generation](
-										const platform::ProgressEvent& event) {
-			publish_progress(generation, event);
+		WorkerProgressSink progress{
+			[this, generation = job.generation](OperationProgress update) {
+			publish_progress(generation, std::move(update));
 		}};
 		// A worker creates only the services required by its job. A ZIP
 		// failure must not block a photo save, or the reverse.
@@ -657,18 +681,17 @@ private:
 
 	struct PendingProgress final {
 		std::uint64_t generation{};
-		platform::ProgressEvent event;
+		OperationProgress update;
 	};
 
-	void publish_progress(std::uint64_t generation,
-						  const platform::ProgressEvent& event) {
+	void publish_progress(std::uint64_t generation, OperationProgress update) {
 		bool schedule_delivery{};
 		{
 			const std::lock_guard<std::mutex> lock{progress_mutex};
 			if (stopping)
 				return;
 			latest_progress = PendingProgress{.generation = generation,
-											  .event	  = event};
+											  .update	  = std::move(update)};
 			if (!progress_delivery_queued) {
 				progress_delivery_queued = true;
 				schedule_delivery		 = true;
@@ -703,7 +726,7 @@ private:
 		}
 
 		if (delivery.has_value() && progress_handler)
-			progress_handler(delivery->generation, delivery->event);
+			progress_handler(delivery->generation, std::move(delivery->update));
 	}
 
 	void post_failure(ShellOperationJobType job_type, std::uint64_t generation,
@@ -746,8 +769,7 @@ private:
 
 	core::OperationGate& operation_gate;
 	const ShellOperationWorkerServiceFactory& worker_service_factory;
-	std::function<void(std::uint64_t, const platform::ProgressEvent&)>
-		progress_handler;
+	std::function<void(std::uint64_t, OperationProgress)> progress_handler;
 	Failure failure_handler;
 	WorkerCancellationToken cancellation;
 	mutable std::mutex mutex;

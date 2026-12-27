@@ -412,26 +412,29 @@ TEST_CASE("R13 runner coalesces a progress flood to the latest event",
 	TestFingerprintService fingerprinting;
 	std::atomic_uint32_t delivery_count{};
 	std::atomic_uint64_t latest_units{};
+	std::optional<shuba::ui::PhotoBatchPosition> position;
 	std::atomic_bool sentinel{};
 	std::atomic_bool completed{};
-	shuba::ui::OperationRunner runner{
-		shuba::ui::OperationRunner::Dependencies{
-			.operation_gate			= gate,
-			.worker_service_factory = factory,
-			.progress =
-				[&](std::uint64_t,
-					const shuba::platform::ProgressEvent& event) {
+	shuba::ui::OperationRunner runner{shuba::ui::OperationRunner::Dependencies{
+		.operation_gate			= gate,
+		.worker_service_factory = factory,
+		.progress =
+			[&](std::uint64_t, const shuba::ui::OperationProgress& update) {
 		delivery_count.fetch_add(1U, std::memory_order_acq_rel);
-		latest_units.store(event.current_units.value_or(0U),
+		position = update.photo;
+		latest_units.store(update.event.current_units.value_or(0U),
 						   std::memory_order_release);
 	},
-			.failure = {}}};
+		.failure = {}}};
 
+	auto request = make_request(session, identifiers, gate, staging,
+								fingerprinting, "flood.jpg");
+	request.sources.push_back(shuba::platform::make_opaque_content_source(
+		"content://r13/second", "second.jpg", 10U));
 	const shuba::ui::OperationRunner::Submission submission =
 		runner.submit_pending_staging(
 			shuba::ui::ShellOperationJobType::PendingItemStaging,
-			make_request(session, identifiers, gate, staging, fingerprinting,
-						 "flood.jpg"),
+			std::move(request),
 			[&](shuba::ui::OperationRunner::CompletionResult) {
 		completed.store(true, std::memory_order_release);
 	});
@@ -445,10 +448,12 @@ TEST_CASE("R13 runner coalesces a progress flood to the latest event",
 	REQUIRE(delivery_count.load(std::memory_order_acquire) == 1U);
 	REQUIRE(latest_units.load(std::memory_order_acquire)
 			== progress_event_count);
+	CHECK(position == shuba::ui::PhotoBatchPosition{1, 2});
 
 	point->release();
 	pump_messages_until(
 		[&completed] { return completed.load(std::memory_order_acquire); });
+	CHECK_FALSE(position);
 	REQUIRE_FALSE(gate.is_busy());
 }
 

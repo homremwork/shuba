@@ -40,14 +40,27 @@ enum class ShellOperationState : std::uint8_t {
 	Applying,
 };
 
+struct PhotoBatchPosition final {
+	std::uint64_t current{};
+	std::uint64_t total{};
+	friend bool operator==(const PhotoBatchPosition&,
+						   const PhotoBatchPosition&) = default;
+};
+
+struct OperationProgress final {
+	platform::ProgressEvent event;
+	std::optional<PhotoBatchPosition> photo;
+};
+
 struct OperationState final {
 	ShellOperationState state{ShellOperationState::Idle};
 	std::optional<ShellOperationJobType> job_type;
 	std::optional<core::OperationIdentifier> operation_id;
-	std::optional<platform::ProgressEvent> latest_progress;
+	std::optional<OperationProgress> latest_progress;
 	std::uint64_t generation{};
 
 	[[nodiscard]] bool active() const noexcept;
+	[[nodiscard]] bool can_cancel() const noexcept;
 };
 
 class ShellOperationWorkerServiceFactory {
@@ -111,8 +124,7 @@ public:
 	struct Dependencies final {
 		core::OperationGate& operation_gate;
 		const ShellOperationWorkerServiceFactory& worker_service_factory;
-		std::function<void(std::uint64_t, const platform::ProgressEvent&)>
-			progress;
+		std::function<void(std::uint64_t, OperationProgress)> progress;
 		Failure failure;
 	};
 

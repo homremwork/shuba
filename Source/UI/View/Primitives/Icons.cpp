@@ -13,6 +13,10 @@ void trace_symbol(juce::Path& path, juce::Path& solid, Icon icon) {
 		solid.addEllipse(x - radius, y - radius, radius * 2, radius * 2);
 	};
 	switch (icon) {
+		case Icon::Progress:
+			path.addRoundedRectangle(2, 8, 20, 8, 4);
+			solid.addRoundedRectangle(4.5f, 10.5f, 9.0f, 3.0f, 1.5f);
+			break;
 		case Icon::History:
 		case Icon::Retry:
 		case Icon::RotateLeft:

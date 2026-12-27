@@ -92,6 +92,10 @@ Search for a task such as **delete a photo** and select a step. During a walkthr
 
 The guide highlights controls without activating them. **Example** marks a screen that uses sample data. Tap **×** or use Android Back to return to your work. In a debug build with the demo catalog, start the walkthrough with **?**.
 
+### Following a task
+
+When adding several photos, **3 / 5** means Shuba is working on the third photo. A percentage shows how far the current step has progressed and can start over when the next step begins. Tap **Cancel** when available and wait for the result. Photos already saved in the catalog stay there. Keep Shuba open while it installs a restored catalog.
+
 ### Going back to an earlier catalog
 
 Open **More → Backup and recovery → Find earlier catalogs**. Choose a copy to compare item, storage and photo counts. Back returns to the list without changing your catalog. If Shuba finds problems, you must acknowledge the warning separately before confirming replacement.

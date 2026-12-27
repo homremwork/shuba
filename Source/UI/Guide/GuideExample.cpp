@@ -4,6 +4,7 @@
 #include "UI/AppShell/ChromeComponent.hpp"
 #include "UI/AppShell/ContentComponent.hpp"
 #include "UI/AppShell/ScreenRenderer.hpp"
+#include "UI/View/OperationPresentation.hpp"
 #include "UI/View/Primitives/Palette.hpp"
 #include "UI/View/Primitives/Theme.hpp"
 
@@ -87,6 +88,7 @@ using Message = localization::MessageId;
 		case Page::Storage:
 			return D::StorageDetail;
 		case Page::Item:
+		case Page::WorkingPhotos:
 			return D::ItemDetail;
 		case Page::ItemForm:
 		case Page::MissingName:
@@ -113,6 +115,8 @@ using Message = localization::MessageId;
 		case Page::DeletePhoto:
 			return D::PhotoViewer;
 		case Page::Backup:
+		case Page::WorkingZip:
+		case Page::Installing:
 		case Page::Review:
 		case Page::ReviewRisk:
 		case Page::ReviewLocalRisk:
@@ -177,6 +181,7 @@ public:
 			 .catalog_draft_result_count =
 				 juce_text(localization.result_count(1)),
 			 .session_fatal				   = session.fatal(),
+			 .shell_operation_active	   = operation.active(),
 			 .catalog_filter_panel_visible = filters.panel_visible,
 			 .reviewing_discard			   = route.reviewing_discard,
 			 .save_warning				   = feedback.edit_warning,
@@ -184,13 +189,26 @@ public:
 				 item.confirm_clear_tags || item.photo_deck.confirming_clear
 				 || display.pending_delete_photo_id.has_value(),
 			 .reviewing_backup = backup.detail_open()});
-		viewport.setBounds(chrome.layout_shell(safe));
+		auto area = chrome.layout_shell(safe);
+		if (operation.active()) {
+			auto& banner = progress.emplace(std::function<void()>{});
+			addAndMakeVisible(banner);
+			banner.setBounds(area.removeFromTop(
+				ShellOperationProgressComponent::preferred_height));
+			banner.update_model(
+				operation_progress_model(operation, localization));
+			area.removeFromTop(6);
+		}
+		viewport.setBounds(area);
 		content.set_viewport_height_hint(viewport.getHeight());
 		content.setSize(viewport.getWidth(), 1);
 		content.begin_rebuild();
 		renderer.build_screen();
 		content.end_rebuild();
-		const auto target = reveal_guide_target(chrome, viewport, step.target);
+		auto target = reveal_guide_target(chrome, viewport, step.target);
+		if (progress)
+			if (auto* control = find_guide_target(*progress, step.target))
+				target = getLocalArea(control, control->getLocalBounds());
 		return {createComponentSnapshot(getLocalBounds(), true, scale), target};
 	}
 
@@ -274,6 +292,31 @@ private:
 
 	void configure_page(const GuideStep& step) {
 		const auto page			  = step.page;
+		if (page == Page::WorkingPhotos || page == Page::WorkingZip
+			|| page == Page::Installing) {
+			const bool photos		  = page == Page::WorkingPhotos;
+			const bool saving		  = page == Page::Installing;
+			using Job				  = ShellOperationJobType;
+			using Phase				  = platform::ProgressMessageId;
+			operation.state			  = ShellOperationState::Running;
+			operation.job_type		  = photos	 ? Job::DirectImport
+										: saving ? Job::BackupImportReplacement
+												 : Job::BackupExport;
+			operation.latest_progress = OperationProgress{
+				.event = {.operation_id =
+							  core::OperationIdentifier::try_create_file_safe(
+								  "guide-progress")
+								  .value(),
+						  .message_id =
+							  photos   ? Phase::JpegXlEncodeStarted
+							  : saving ? Phase::CatalogReplacementMovingStaged
+									   : Phase::Copying,
+						  .current_units = 3750,
+						  .total_units	 = 10000,
+						  .cancellable	 = !saving}};
+			if (photos)
+				operation.latest_progress->photo = PhotoBatchPosition{3, 5};
+		}
 		route.destination		  = destination(page);
 		route.reviewing_discard	  = page == Page::Discard;
 		route.selected_item_id	  = jacket;
@@ -309,7 +352,7 @@ private:
 			}
 		}
 		if (page == Page::Catalog || page == Page::Warning || page == Page::Item
-			|| page == Page::Storage) {
+			|| page == Page::WorkingPhotos || page == Page::Storage) {
 			const auto pixels = jacket_pixels();
 			cache.put(make_internal_photo_preview_identity(front, {96, 96}),
 					  pixels);
@@ -450,6 +493,7 @@ private:
 	PhotoDisplayState display;
 	ImagePreviewCache cache;
 	OperationState operation;
+	std::optional<ShellOperationProgressComponent> progress;
 	FormEditors editors;
 	ChromeComponent chrome;
 	ContentComponent content;

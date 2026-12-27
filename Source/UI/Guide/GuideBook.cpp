@@ -300,6 +300,17 @@ constexpr std::array fix_steps{
 			  Message::GuideTextArchiveWarning},
 };
 
+constexpr std::array work_steps{
+	GuideStep{Page::WorkingPhotos, Target::Progress,
+			  Message::GuideTitleWorkPhotos, Message::GuideTextWorkPhotos},
+	GuideStep{Page::WorkingZip, Target::Progress, Message::GuideTitleWorkZip,
+			  Message::GuideTextWorkZip},
+	GuideStep{Page::WorkingPhotos, Target::CancelOperation,
+			  Message::GuideTitleWorkStop, Message::GuideTextWorkStop},
+	GuideStep{Page::Installing, Target::Progress, Message::GuideTitleWorkFinish,
+			  Message::GuideTextWorkFinish},
+};
+
 constexpr std::array chapters{
 	GuideChapter{Topic::Overview, Icon::Catalog, Message::GuideTopicOverview,
 				 overview_steps},
@@ -324,6 +335,8 @@ constexpr std::array chapters{
 	GuideChapter{Topic::Earlier, Icon::History, Message::GuideTopicLocal,
 				 earlier_steps},
 	GuideChapter{Topic::Fix, Icon::Warning, Message::GuideTopicFix, fix_steps},
+	GuideChapter{Topic::Work, Icon::Progress, Message::GuideTopicWork,
+				 work_steps},
 };
 static_assert(chapters.size() == static_cast<std::size_t>(Topic::Count));
 static_assert([] {
@@ -515,6 +528,10 @@ GuidePosition guide_entry(GuidePage page) {
 			case Page::OptionalWarning:
 			case Page::ArchiveWarning:
 				return Topic::Fix;
+			case Page::WorkingPhotos:
+			case Page::WorkingZip:
+			case Page::Installing:
+				return Topic::Work;
 			case Page::Catalog:
 			case Page::Other:
 				return Topic::Overview;

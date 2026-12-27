@@ -287,6 +287,7 @@ add_library(shuba_juce_platform STATIC
 	Source/UI/View/Primitives/Details.cpp
 	Source/UI/View/Primitives/Field.cpp
 	Source/UI/View/Primitives/OperationProgress.cpp
+	Source/UI/View/OperationPresentation.cpp
 	Source/UI/View/ScreenText.cpp)
 target_compile_features(shuba_juce_platform PUBLIC cxx_std_23)
 target_include_directories(shuba_juce_platform

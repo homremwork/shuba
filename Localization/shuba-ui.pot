@@ -2966,6 +2966,162 @@ msgctxt "guide.sample.shop"
 msgid "Local shop"
 msgstr ""
 
+msgctxt "work.photos.prepare"
+msgid "Preparing photos"
+msgstr ""
+
+msgctxt "work.photos.add"
+msgid "Adding photos"
+msgstr ""
+
+msgctxt "work.photos.cover"
+msgid "Changing cover photo"
+msgstr ""
+
+msgctxt "work.photos.remove"
+msgid "Deleting photo"
+msgstr ""
+
+msgctxt "work.save.item"
+msgid "Saving item"
+msgstr ""
+
+msgctxt "work.save.storage"
+msgid "Saving storage"
+msgstr ""
+
+msgctxt "work.jpeg"
+msgid "Exporting JPEG"
+msgstr ""
+
+msgctxt "work.backup"
+msgid "Creating backup"
+msgstr ""
+
+msgctxt "work.report"
+msgid "Saving diagnostics"
+msgstr ""
+
+msgctxt "work.review"
+msgid "Checking backup"
+msgstr ""
+
+msgctxt "work.restore"
+msgid "Restoring catalog"
+msgstr ""
+
+msgctxt "work.discard"
+msgid "Closing review"
+msgstr ""
+
+msgctxt "work.earlier.find"
+msgid "Looking for catalogs"
+msgstr ""
+
+msgctxt "work.earlier.review"
+msgid "Checking catalog"
+msgstr ""
+
+msgctxt "work.step.preparing"
+msgid "Getting ready…"
+msgstr ""
+
+msgctxt "work.step.copy"
+msgid "Copying data"
+msgstr ""
+
+msgctxt "work.step.duplicate"
+msgid "Checking for duplicates"
+msgstr ""
+
+msgctxt "work.step.open"
+msgid "Reading photo"
+msgstr ""
+
+msgctxt "work.step.compress"
+msgid "Encoding photo"
+msgstr ""
+
+msgctxt "work.step.catalog"
+msgid "Updating records"
+msgstr ""
+
+msgctxt "work.step.photo"
+msgid "Saving photo"
+msgstr ""
+
+msgctxt "work.step.verify"
+msgid "Checking files"
+msgstr ""
+
+msgctxt "work.step.pack"
+msgid "Writing ZIP"
+msgstr ""
+
+msgctxt "work.step.unpack"
+msgid "Unpacking ZIP"
+msgstr ""
+
+msgctxt "work.step.previous"
+msgid "Saving current catalog"
+msgstr ""
+
+msgctxt "work.step.load"
+msgid "Opening catalog"
+msgstr ""
+
+msgctxt "work.step.folder"
+msgid "Searching this device"
+msgstr ""
+
+msgctxt "work.step.finish"
+msgid "Finishing…"
+msgstr ""
+
+msgctxt "work.stopping"
+msgid "Stopping…"
+msgstr ""
+
+msgctxt "work.step.wait"
+msgid "Waiting for a safe point"
+msgstr ""
+
+msgctxt "guide.topic.work"
+msgid "Track or cancel a task"
+msgstr ""
+
+msgctxt "guide.work.photos.title"
+msgid "Follow a group of photos"
+msgstr ""
+
+msgctxt "guide.work.photos.body"
+msgid "The count shows which photo Shuba is working on. A large photo can take longer. Wait for the result to see which files were added."
+msgstr ""
+
+msgctxt "guide.work.zip.title"
+msgid "Watch the current step"
+msgstr ""
+
+msgctxt "guide.work.zip.body"
+msgid "The bar follows the current step, like copying or checking files. It can start again when the next step begins. Wait for the final message before closing the app."
+msgstr ""
+
+msgctxt "guide.work.stop.title"
+msgid "Cancel a running task"
+msgstr ""
+
+msgctxt "guide.work.stop.body"
+msgid "Tap Cancel when it appears. Shuba stops at a safe point. Photos already saved in the catalog stay there. Check the result before you retry."
+msgstr ""
+
+msgctxt "guide.work.finish.title"
+msgid "Let the catalog finish saving"
+msgstr ""
+
+msgctxt "guide.work.finish.body"
+msgid "While Shuba installs a catalog, Cancel is unavailable. Leave the app open. When saving finishes, check the records and any warnings."
+msgstr ""
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr ""
@@ -2976,10 +3132,6 @@ msgstr ""
 
 msgctxt "shell.operation.cancel"
 msgid "Cancel operation"
-msgstr ""
-
-msgctxt "shell.operation.cancelling"
-msgid "Operation cancellation requested."
 msgstr ""
 
 msgctxt "shell.operation.failed"

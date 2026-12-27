@@ -7,6 +7,7 @@
 #include "UI/Guide/GuideBook.hpp"
 #include "UI/Guide/GuideExample.hpp"
 #include "UI/Guide/GuideOverlay.hpp"
+#include "UI/View/OperationPresentation.hpp"
 #include "UI/View/Primitives/Palette.hpp"
 #include "UI/View/SafeArea.hpp"
 #include "UI/View/ScreenText.hpp"
@@ -171,14 +172,13 @@ Component::Component(CatalogSessionState session_state,
 		std::make_unique<ShellOperationProgressComponent>(
 			[this] { request_shell_operation_cancellation(); });
 	addChildComponent(*shell_operation_progress);
-	shell_operation_runner = std::make_unique<OperationRunner>(
-		OperationRunner::Dependencies{
+	shell_operation_runner =
+		std::make_unique<OperationRunner>(OperationRunner::Dependencies{
 			.operation_gate			= ui_operation_gate,
 			.worker_service_factory = shell_operation_worker_services,
 			.progress =
-				[this](std::uint64_t generation,
-					   const platform::ProgressEvent& event) {
-		apply_shell_operation_progress(generation, event);
+				[this](std::uint64_t generation, OperationProgress update) {
+		apply_shell_operation_progress(generation, std::move(update));
 	},
 			.failure = [this](ShellOperationJobType job_type,
 							  std::uint64_t generation, std::string failure) {
@@ -524,7 +524,8 @@ void Component::resized() {
 		bounds = chrome->layout_shell(bounds);
 	}
 	if (shell_operation_progress != nullptr && shell_operation.active()) {
-		shell_operation_progress->setBounds(bounds.removeFromTop(82));
+		shell_operation_progress->setBounds(bounds.removeFromTop(
+			ShellOperationProgressComponent::preferred_height));
 		bounds.removeFromTop(6);
 	} else if (shell_operation_progress != nullptr) {
 		shell_operation_progress->setBounds(0, 0, 0, 0);
@@ -906,61 +907,30 @@ void Component::apply_shell_operation_failure(
 }
 
 void Component::request_shell_operation_cancellation() {
-	if (!shell_operation.active() || shell_operation_runner == nullptr
-		|| !shell_operation.latest_progress.has_value()
-		|| !shell_operation.latest_progress->cancellable) {
+	if (!shell_operation.can_cancel() || shell_operation_runner == nullptr)
 		return;
-	}
 	shell_operation.state = ShellOperationState::CancellationRequested;
 	shell_operation_runner->request_cancellation();
-	const std::string cancelling_message =
-		localization.text(localization::MessageId::ShellOperationCancelling);
-	if (shell_operation.job_type == ShellOperationJobType::JpegExport
-		|| shell_operation.job_type == ShellOperationJobType::DirectImport
-		|| shell_operation.job_type == ShellOperationJobType::PendingItemStaging
-		|| shell_operation.job_type
-			   == ShellOperationJobType::PendingStorageStaging
-		|| shell_operation.job_type
-			   == ShellOperationJobType::ItemSaveWithPendingPhotos
-		|| shell_operation.job_type
-			   == ShellOperationJobType::StorageSaveWithPendingPhotos) {
-		feedback.photo_message = cancelling_message;
-	} else {
-		feedback.backup_message = cancelling_message;
-	}
 	update_shell_operation_progress_surface();
-	refresh_all();
 }
 
-void Component::apply_shell_operation_progress(
-	std::uint64_t generation, platform::ProgressEvent event) {
-	if (shell_operation.generation != generation || !shell_operation.active())
+void Component::apply_shell_operation_progress(std::uint64_t generation,
+											   OperationProgress update) {
+	if (shell_operation.generation != generation
+		|| shell_operation.state != ShellOperationState::Running)
 		return;
-	shell_operation.operation_id	= event.operation_id;
-	shell_operation.latest_progress = std::move(event);
+	shell_operation.operation_id	= update.event.operation_id;
+	shell_operation.latest_progress = std::move(update);
 	update_shell_operation_progress_surface();
 }
 
 void Component::update_shell_operation_progress_surface() {
 	if (shell_operation_progress == nullptr)
 		return;
-	const bool cancellation_available =
-		shell_operation.state == ShellOperationState::Running
-		&& shell_operation.latest_progress.has_value()
-		&& shell_operation.latest_progress->cancellable;
-	const juce::String summary = shell_operation.latest_progress.has_value()
-									 ? juce_text(localization.progress_summary(
-										   *shell_operation.latest_progress))
-									 : juce::String{};
-	shell_operation_progress->update_model(ShellOperationProgressModel{
-		.heading = juce_text(
-			localization.text(localization::MessageId::ShellOperationHeading)),
-		.summary	  = summary,
-		.cancel_label = juce_text(
-			localization.text(localization::MessageId::ShellOperationCancel)),
-		.active					= shell_operation.active(),
-		.cancellation_available = cancellation_available});
-	resized();
+	// Begin and completion already lay out the shell. A progress tick
+	// updates just the persistent banner, even while the user is scrolling.
+	shell_operation_progress->update_model(
+		operation_progress_model(shell_operation, localization));
 }
 
 std::optional<juce::String> Component::preview_failure_message(

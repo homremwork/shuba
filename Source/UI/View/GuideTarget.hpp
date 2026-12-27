@@ -90,6 +90,8 @@ enum class GuideTarget : std::uint8_t {
 	AcquisitionCost,
 	OriginalPrice,
 	Expenses,
+	Progress,
+	CancelOperation,
 };
 
 inline void mark_guide_target(juce::Component& component, GuideTarget target) {

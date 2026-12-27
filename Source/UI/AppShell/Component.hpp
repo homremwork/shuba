@@ -167,7 +167,7 @@ private:
 									   std::string details);
 	void request_shell_operation_cancellation();
 	void apply_shell_operation_progress(std::uint64_t generation,
-										platform::ProgressEvent event);
+										OperationProgress update);
 	void update_shell_operation_progress_surface();
 	[[nodiscard]] std::optional<juce::String> preview_failure_message(
 		const ImagePreviewRequestIdentity& identity) const;

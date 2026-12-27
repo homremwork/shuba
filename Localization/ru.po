@@ -3056,6 +3056,162 @@ msgctxt "guide.sample.shop"
 msgid "Local shop"
 msgstr "Магазин у дома"
 
+msgctxt "work.photos.prepare"
+msgid "Preparing photos"
+msgstr "Подготовка фото"
+
+msgctxt "work.photos.add"
+msgid "Adding photos"
+msgstr "Добавление фото"
+
+msgctxt "work.photos.cover"
+msgid "Changing cover photo"
+msgstr "Смена главного фото"
+
+msgctxt "work.photos.remove"
+msgid "Deleting photo"
+msgstr "Удаление фото"
+
+msgctxt "work.save.item"
+msgid "Saving item"
+msgstr "Сохранение предмета"
+
+msgctxt "work.save.storage"
+msgid "Saving storage"
+msgstr "Сохранение хранилища"
+
+msgctxt "work.jpeg"
+msgid "Exporting JPEG"
+msgstr "Экспорт в JPEG"
+
+msgctxt "work.backup"
+msgid "Creating backup"
+msgstr "Резервная копия"
+
+msgctxt "work.report"
+msgid "Saving diagnostics"
+msgstr "Архив диагностики"
+
+msgctxt "work.review"
+msgid "Checking backup"
+msgstr "Проверка копии"
+
+msgctxt "work.restore"
+msgid "Restoring catalog"
+msgstr "Восстановление"
+
+msgctxt "work.discard"
+msgid "Closing review"
+msgstr "Закрытие просмотра"
+
+msgctxt "work.earlier.find"
+msgid "Looking for catalogs"
+msgstr "Поиск каталогов"
+
+msgctxt "work.earlier.review"
+msgid "Checking catalog"
+msgstr "Проверка каталога"
+
+msgctxt "work.step.preparing"
+msgid "Getting ready…"
+msgstr "Подготовка…"
+
+msgctxt "work.step.copy"
+msgid "Copying data"
+msgstr "Копирование"
+
+msgctxt "work.step.duplicate"
+msgid "Checking for duplicates"
+msgstr "Проверка совпадений"
+
+msgctxt "work.step.open"
+msgid "Reading photo"
+msgstr "Чтение фото"
+
+msgctxt "work.step.compress"
+msgid "Encoding photo"
+msgstr "Кодирование фото"
+
+msgctxt "work.step.catalog"
+msgid "Updating records"
+msgstr "Обновление записей"
+
+msgctxt "work.step.photo"
+msgid "Saving photo"
+msgstr "Сохранение фото"
+
+msgctxt "work.step.verify"
+msgid "Checking files"
+msgstr "Проверка файлов"
+
+msgctxt "work.step.pack"
+msgid "Writing ZIP"
+msgstr "Создание ZIP"
+
+msgctxt "work.step.unpack"
+msgid "Unpacking ZIP"
+msgstr "Распаковка ZIP"
+
+msgctxt "work.step.previous"
+msgid "Saving current catalog"
+msgstr "Сохранение текущего каталога"
+
+msgctxt "work.step.load"
+msgid "Opening catalog"
+msgstr "Открытие каталога"
+
+msgctxt "work.step.folder"
+msgid "Searching this device"
+msgstr "Поиск на устройстве"
+
+msgctxt "work.step.finish"
+msgid "Finishing…"
+msgstr "Завершение…"
+
+msgctxt "work.stopping"
+msgid "Stopping…"
+msgstr "Отмена…"
+
+msgctxt "work.step.wait"
+msgid "Waiting for a safe point"
+msgstr "Ожидание безопасной остановки"
+
+msgctxt "guide.topic.work"
+msgid "Track or cancel a task"
+msgstr "Ход работы и отмена"
+
+msgctxt "guide.work.photos.title"
+msgid "Follow a group of photos"
+msgstr "Проверьте ход добавления фото"
+
+msgctxt "guide.work.photos.body"
+msgid "The count shows which photo Shuba is working on. A large photo can take longer. Wait for the result to see which files were added."
+msgstr "Счётчик показывает, какое фото сейчас обрабатывается. Большой снимок может занять больше времени. Когда работа завершится, проверьте, какие фото добавились."
+
+msgctxt "guide.work.zip.title"
+msgid "Watch the current step"
+msgstr "Следите за текущим этапом"
+
+msgctxt "guide.work.zip.body"
+msgid "The bar follows the current step, like copying or checking files. It can start again when the next step begins. Wait for the final message before closing the app."
+msgstr "Полоса показывает ход текущего этапа, например копирования или проверки. На следующем этапе отсчёт может начаться заново. Прежде чем закрыть приложение, дождитесь результата."
+
+msgctxt "guide.work.stop.title"
+msgid "Cancel a running task"
+msgstr "Остановите работу"
+
+msgctxt "guide.work.stop.body"
+msgid "Tap Cancel when it appears. Shuba stops at a safe point. Photos already saved in the catalog stay there. Check the result before you retry."
+msgstr "Если видна кнопка «Отмена», нажмите её и дождитесь остановки. Уже сохранённые в каталоге фотографии останутся там. Проверьте результат перед повторной попыткой."
+
+msgctxt "guide.work.finish.title"
+msgid "Let the catalog finish saving"
+msgstr "Дождитесь сохранения каталога"
+
+msgctxt "guide.work.finish.body"
+msgid "While Shuba installs a catalog, Cancel is unavailable. Leave the app open. When saving finishes, check the records and any warnings."
+msgstr "Во время замены каталога отмена недоступна. Оставьте приложение открытым. Дождитесь завершения, затем проверьте записи и предупреждения."
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr "Операция уже выполняется."
@@ -3067,10 +3223,6 @@ msgstr "Выполняется операция"
 msgctxt "shell.operation.cancel"
 msgid "Cancel operation"
 msgstr "Отменить операцию"
-
-msgctxt "shell.operation.cancelling"
-msgid "Operation cancellation requested."
-msgstr "Запрошена отмена операции."
 
 msgctxt "shell.operation.failed"
 msgid "Operation failed."

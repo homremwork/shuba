@@ -1,6 +1,9 @@
 #include "Localization/EmbeddedCatalog.hpp"
 #include "Localization/Facade.hpp"
 #include "ScreenHarness.hpp"
+#include "UI/AppShell/OperationRunner.hpp"
+#include "UI/View/GuideTarget.hpp"
+#include "UI/View/OperationPresentation.hpp"
 #include "UI/View/Primitives/Forms.hpp"
 #include "UI/View/Primitives/OperationProgress.hpp"
 #include "UI/View/Primitives/Palette.hpp"
@@ -11,6 +14,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace {
@@ -55,6 +59,124 @@ TEST_CASE("C5 lays out all five localized status choices as touch targets",
 			}
 			CHECK(screen.route.destination == ui::RootDestination::ItemForm);
 			CHECK(screen.session.repository.items.empty());
+		}
+	}
+}
+
+TEST_CASE(
+	"Progress separates the current photo, transfer bytes and cancellation",
+	"[ui][progress][localization]") {
+	using namespace shuba;
+	using Job	  = ui::ShellOperationJobType;
+	using State	  = ui::ShellOperationState;
+	using Phase	  = platform::ProgressMessageId;
+	using Message = localization::MessageId;
+	for (const auto language :
+		 {localization::Language::English, localization::Language::Russian}) {
+		test_support::ScreenHarness screen(language);
+		auto& loc		= screen.loc;
+		const auto text = [&](Message id) {
+			return ui::juce_text(loc.text(id));
+		};
+		ui::OperationState state;
+		const auto render = [&] {
+			return ui::operation_progress_model(state, loc);
+		};
+		CHECK_FALSE(render().active);
+		state.state	   = State::Running;
+		state.job_type = Job::PendingItemStaging;
+		CHECK(render().heading == text(Message::ProgressPhotosReady));
+		CHECK_FALSE(render().cancellation_available);
+		CHECK_FALSE(render().fraction);
+		state.latest_progress = ui::OperationProgress{
+			.event = {.operation_id =
+						  core::OperationIdentifier::try_create_file_safe(
+							  "test-progress")
+							  .value(),
+					  .operation_type =
+						  platform::ProgressOperationType::PhotoImport,
+					  .message_id	 = Phase::Copying,
+					  .current_units = 768,
+					  .total_units	 = 1024,
+					  .message		 = "provider/path/private.jpg",
+					  .cancellable	 = true},
+			.photo = ui::PhotoBatchPosition{3, 5}};
+		auto model = render();
+		REQUIRE(model.cancellation_available);
+		CHECK(model.summary.contains(text(Message::ProgressCopy)));
+		CHECK(model.summary.contains("3 / 5"));
+		CHECK_FALSE(model.summary.contains("private.jpg"));
+		CHECK_FALSE(model.summary.contains("768"));
+		REQUIRE(model.fraction);
+		CHECK(*model.fraction == 0.4);
+		ui::ShellOperationProgressComponent banner([] {});
+		banner.setSize(300,
+					   ui::ShellOperationProgressComponent::preferred_height);
+		banner.update_model(model);
+		auto* cancel =
+			ui::find_guide_target(banner, ui::GuideTarget::CancelOperation);
+		REQUIRE(cancel);
+		CHECK(cancel->getHeight() >= 44);
+		CHECK(cancel->getTitle() == text(Message::ShellOperationCancel));
+		CHECK(banner.getTitle() == model.heading);
+		CHECK(banner.getDescription() == model.summary);
+		auto& photo	  = *state.latest_progress->photo;
+		photo.current = 1;
+		CHECK(render().summary.contains("1 / 5"));
+		CHECK_FALSE(render().fraction);
+		photo.current = 5;
+		REQUIRE(render().fraction);
+		CHECK(*render().fraction == 0.8);
+		photo.current = 0;
+		CHECK_FALSE(render().summary.contains("0 / 5"));
+		photo.current = 6;
+		CHECK_FALSE(render().summary.contains("6 / 5"));
+		state.latest_progress->photo.reset();
+		state.job_type = Job::BackupExport;
+		auto& event	   = state.latest_progress->event;
+		model		   = render();
+		CHECK(model.heading == text(Message::ProgressBackup));
+		CHECK(model.summary.contains("75%"));
+		REQUIRE(model.fraction);
+		CHECK(*model.fraction == 0.75);
+		event.current_units = 29;
+		event.total_units	= 100;
+		CHECK(render().summary.contains("29%"));
+		event.total_units	= std::numeric_limits<std::uint64_t>::max();
+		event.current_units = *event.total_units - 1;
+		CHECK(render().summary.contains("99%"));
+		event.current_units = *event.total_units;
+		CHECK(render().summary.contains("100%"));
+		event.total_units = 0;
+		CHECK_FALSE(render().fraction);
+		event.total_units = 10;
+		CHECK_FALSE(render().fraction);
+		event.total_units.reset();
+		CHECK_FALSE(render().summary.contains("%"));
+		CHECK_FALSE(render().fraction);
+		event.message_id  = Phase::CatalogReplacementMovingStaged;
+		event.cancellable = false;
+		state.job_type	  = Job::BackupImportReplacement;
+		banner.update_model(render());
+		CHECK_FALSE(state.can_cancel());
+		CHECK_FALSE(cancel->isVisible());
+		CHECK_FALSE(render().fraction);
+		CHECK(render().heading == text(Message::ProgressReplace));
+		state.state		  = State::CancellationRequested;
+		event.cancellable = true;
+		CHECK_FALSE(state.can_cancel());
+		CHECK(render().heading == text(Message::ProgressStopping));
+		CHECK_FALSE(render().cancellation_available);
+		CHECK_FALSE(render().fraction);
+		state.state = State::Applying;
+		CHECK_FALSE(state.can_cancel());
+		CHECK(render().summary == text(Message::ProgressFinish));
+		state.state = State::Running;
+		for (int n = 0; n < static_cast<int>(Phase::Count); ++n) {
+			event.message_id = static_cast<Phase>(n);
+			const auto step	 = render();
+			CHECK(step.summary.isNotEmpty());
+			CHECK_FALSE(step.summary.contains("private.jpg"));
 		}
 	}
 }

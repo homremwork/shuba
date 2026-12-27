@@ -31,6 +31,7 @@ enum class GuideTopic : std::uint8_t {
 	Recovery,
 	Earlier,
 	Fix,
+	Work,
 	Count,
 };
 
@@ -73,6 +74,9 @@ enum class GuidePage : std::uint8_t {
 	AmountError,
 	OptionalWarning,
 	ArchiveWarning,
+	WorkingPhotos,
+	WorkingZip,
+	Installing,
 	Other,
 };
 
