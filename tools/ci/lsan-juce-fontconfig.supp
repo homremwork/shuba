@@ -1,6 +1,6 @@
-# JUCE 9.0.1 on Linux retains FreeType/fontconfig fallback state beyond
-# shutdownJuce_GUI(). The affected path begins in the JUCE implementation below,
-# not Shuba source: juce::FreeTypeTypeface::fromPattern().
+# JUCE 9.0.7 uses FcConfigSetDefaultSubstitute when fontconfig >= 2.17
+# provides it. On older Linux hosts the fallback to FcDefaultSubstitute in
+# juce::FreeTypeTypeface::fromPattern() retains state past shutdownJuce_GUI().
 #
 # Scope: Linux ASAN CTest runs only. The rule keeps detect_leaks=1 active and
 # excludes only reports whose stack includes this exact JUCE fallback function.

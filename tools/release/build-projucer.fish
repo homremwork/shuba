@@ -32,7 +32,7 @@ function shuba_projucer_validate_outputs --argument-names shuba_source_root shub
         return 1
     end
     set --local shuba_version ($shuba_executable --get-version $shuba_source_root/extras/Projucer/Projucer.jucer); or return 1
-    test "$shuba_version" = 9.0.1; or begin
+    test "$shuba_version" = 9.0.7; or begin
         shuba_fail 'Projucer executable reports an unexpected version'
         return 1
     end
@@ -51,8 +51,8 @@ function shuba_projucer_write_descriptor --argument-names shuba_project_root shu
         $shuba_project_root/tools/release/lib/repository-state.fish \
         $shuba_project_root/tools/release/lib/fingerprint.fish; or return 1
     begin
-        printf '%s\n' 'fingerprint_schema_version=2' 'juce_release_version=9.0.1' \
-            'juce_release_commit=e18f7f506c0b96f2c738a0bcd7fe6467a5005ad8'
+        printf '%s\n' 'fingerprint_schema_version=2' 'juce_release_version=9.0.7' \
+            'juce_release_commit=ae9ad0d7bc5f7a96d11c69b23c1560132aadb99a'
         printf 'juce_state_sha256=%s\n' (shuba_repository_state_digest $shuba_source_root)
         printf 'cmake.path=%s\ncmake.version=%s\ncmake.sha256=%s\n' $shuba_cmake_path $shuba_cmake_version (shuba_sha256_file $shuba_cmake_path)
         printf 'ninja.path=%s\nninja.version=%s\nninja.sha256=%s\n' $shuba_ninja_path $shuba_ninja_version (shuba_sha256_file $shuba_ninja_path)

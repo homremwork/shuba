@@ -14,8 +14,8 @@ function shuba_libjxl_usage
 end
 
 function shuba_libjxl_initialize_configuration
-    set --global shuba_libjxl_release_version 0.12.0
-    set --global shuba_libjxl_release_commit a7a9c787341cf703dede03c2009fa460cae5e5df
+    set --global shuba_libjxl_release_version 0.13.0
+    set --global shuba_libjxl_release_commit 5a7da83447212fe4900fc29ce97430b881caa67e
     set --global shuba_libjxl_output_inventory_version 2
     set --global shuba_libjxl_expected_archives \
         lib/libjxl.a lib/libjxl_cms.a lib/libjxl_dec.a lib/libjxl_threads.a \

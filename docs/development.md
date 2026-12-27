@@ -30,7 +30,9 @@ Use the project formatting configuration in [`.clang-format`](../.clang-format) 
 
 ## Host builds and tests
 
-The checked-in CI presets are the reproducible default for a complete host gate. They require Linux, Ninja, GNU C++, Catch2, gettext, pkg-config, and a validated libjxl 0.12 prefix. CI creates that prefix with [`build-libjxl-host.fish`](../tools/ci/build-libjxl-host.fish:1).
+The checked-in CI presets are the reproducible default for a complete host gate. They require Linux, Ninja, GNU C++, gettext, pkg-config, and a validated libjxl 0.13 prefix. CI creates that prefix with [`build-libjxl-host.fish`](../tools/ci/build-libjxl-host.fish:1).
+
+Host tests use Catch2 3.16.1. CMake looks for that exact version locally, then downloads its checksum-verified source archive on first configure. For an offline build, point `FETCHCONTENT_SOURCE_DIR_CATCH2` at an unpacked copy or use `-DSHUBA_USE_SYSTEM_CATCH2=ON` with an installed Catch2 3. Android builds do not need Catch2.
 
 For an ordinary local build, configure a separate ignored directory using the same relevant options as the change. A baseline example is:
 
@@ -42,7 +44,7 @@ cmake --build build/local-host --target shuba_headless_tests
 ctest --test-dir build/local-host --output-on-failure
 ```
 
-The real JPEG XL codec tests are enabled by default through [`SHUBA_ENABLE_REAL_JPEG_XL_CODEC_TESTS`](../CMakeLists.txt:14). They require `libjxl >= 0.12.0`; if the system does not provide a suitable host package, use the same fingerprinted host builder as CI instead of lowering the requirement.
+The real JPEG XL codec tests are enabled by default through [`SHUBA_ENABLE_REAL_JPEG_XL_CODEC_TESTS`](../CMakeLists.txt:14). They require `libjxl >= 0.13.0`; if the system does not provide a suitable host package, use the same fingerprinted host builder as CI instead of lowering the requirement.
 
 For the closest CI-equivalent host lane, first build or validate the prefix and then use the presets:
 
@@ -140,7 +142,7 @@ fish --no-config tools/ci/run-release-tool-tests.fish --hermetic
 fish --no-config tools/ci/run-release-tool-tests.fish --generated
 ```
 
-ThinLTO is not an active fallback or optional local switch. JUCE 9.0.1's Android exporter emits bare `-flto`; the pinned NDK Clang 21 lowers that spelling to full LTO rather than ThinLTO. Do not label it ThinLTO, add generated-file patches, or re-enable it without a new authority decision and complete pinned-toolchain evidence.
+ThinLTO is not an active fallback or optional local switch. JUCE 9.0.7's Android exporter emits bare `-flto`; the pinned NDK Clang 21 lowers that spelling to full LTO rather than ThinLTO. Do not label it ThinLTO, add generated-file patches, or re-enable it without a new authority decision and complete pinned-toolchain evidence.
 
 A host test pass cannot prove Android picker behavior, provider behavior, media responsiveness, safe-area layout, install/upgrade behavior, or runtime resource rendering. Device validation is required for a change that touches those boundaries; record device/API, tested APK identity, steps, expected/actual outcome, and safe screenshots/logs.
 

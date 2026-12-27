@@ -1,4 +1,20 @@
-find_package(Catch2 3 CONFIG REQUIRED)
+option(SHUBA_USE_SYSTEM_CATCH2 "Use an installed Catch2 3 instead of the pinned host test library." OFF)
+if(SHUBA_USE_SYSTEM_CATCH2)
+	find_package(Catch2 3 CONFIG REQUIRED)
+else()
+	find_package(Catch2 3.16.1 EXACT CONFIG QUIET)
+	if(NOT Catch2_FOUND)
+		include(FetchContent)
+		if(POLICY CMP0135)
+			cmake_policy(SET CMP0135 NEW)
+		endif()
+		FetchContent_Declare(Catch2
+			URL https://codeload.github.com/catchorg/Catch2/tar.gz/5010924c4d8e912e64fd64a11819eecacf572c06
+			URL_HASH SHA256=66e15ad3f8896fb1a4ef9a868b1de573be766f45c9495eb3c4ba4cc944ea4e22
+			TLS_VERIFY ON)
+		FetchContent_MakeAvailable(Catch2)
+	endif()
+endif()
 
 add_executable(shuba_headless_tests
 	B02HarnessSmokeTests.cpp

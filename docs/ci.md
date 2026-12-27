@@ -23,7 +23,7 @@ The CI lanes deliberately separate responsibilities:
 | Job | Contract |
 | --- | --- |
 | `Lint and release-tool tests` | Validates workflow/action pinning and runs hermetic black-box/mutation tests for release tooling. |
-| `Host libjxl cache` | Builds or revalidates the required host libjxl 0.12 prefix from the exact recursive source graph. |
+| `Host libjxl cache` | Builds or revalidates the required host libjxl 0.13 prefix from the exact recursive source graph. |
 | `GCC host tests and localization` | Configures the `ci-host` preset, builds tests, validates the source/POT/PO localization contract, and runs all registered CTest cases. |
 | `GCC AddressSanitizer` | Uses the isolated `ci-asan` preset with leak detection enabled. The sole documented LeakSanitizer exception is the ASAN-only [`lsan-juce-fontconfig.supp`](../tools/ci/lsan-juce-fontconfig.supp) rule for JUCE 9's Linux FreeType/fontconfig fallback static state; an expected-failure control confirms unrelated project leaks still fail. |
 | `Clang-Tidy and Cppcheck` | Configures the generated-resource/compilation database needed for the project static-check targets. Hosted analysis selects the image-provided Clang-Tidy 18 explicitly; the narrow compatibility overrides documented in the workflow do not alter GCC compilation. |

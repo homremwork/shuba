@@ -94,6 +94,12 @@ function shuba_generated_test_main
     shuba_generated_test_replace $shuba_case_root/Builds/Android/app/build.gradle 'compileSdk(34)' 'compileSdk(35)'; or return 1
     shuba_generated_test_require_verdict $shuba_case_root false wrong-generated-compile-SDK; or return 1
 
+    for shuba_key in minSdk targetSdk sourceCompatibility targetCompatibility
+        set shuba_case_root (shuba_generated_test_fixture); or return 1
+        shuba_generated_test_replace $shuba_case_root/Builds/Android/app/build.gradle "$shuba_key = " "$shuba_key = 1"; or return 1
+        shuba_generated_test_require_verdict $shuba_case_root false wrong-generated-$shuba_key; or return 1
+    end
+
     set shuba_case_root (shuba_generated_test_fixture); or return 1
     shuba_generated_test_replace $shuba_case_root/Builds/Android/app/build.gradle 'cFlags("-O3")' 'cFlags("-Ofast")'; or return 1
     shuba_generated_test_require_verdict $shuba_case_root false aggressive-generated-optimization; or return 1
@@ -107,7 +113,7 @@ function shuba_generated_test_main
     shuba_generated_test_require_verdict $shuba_case_root false changed-native-link-order; or return 1
 
     set shuba_case_root (shuba_generated_test_fixture); or return 1
-    shuba_generated_test_replace $shuba_case_root/Builds/Android/app/CMakeLists.txt 'JUCE_PROJUCER_VERSION=0x90001' 'JUCE_PROJUCER_VERSION=0x8000d'; or return 1
+    shuba_generated_test_replace $shuba_case_root/Builds/Android/app/CMakeLists.txt 'JUCE_PROJUCER_VERSION=0x90007' 'JUCE_PROJUCER_VERSION=0x90001'; or return 1
     shuba_generated_test_require_verdict $shuba_case_root false wrong-JUCE-9-Projucer-version; or return 1
 
     set shuba_case_root (shuba_generated_test_fixture); or return 1
@@ -117,6 +123,10 @@ function shuba_generated_test_main
     set shuba_case_root (shuba_generated_test_fixture); or return 1
     shuba_generated_test_replace $shuba_case_root/Builds/Android/app/CMakeLists.txt 'include_juce_graphics_libpng.c' 'include_juce_graphics_libpng_changed.c'; or return 1
     shuba_generated_test_require_verdict $shuba_case_root false missing-JUCE-9-native-C-CMake-source; or return 1
+
+    set shuba_case_root (shuba_generated_test_fixture); or return 1
+    shuba_generated_test_replace $shuba_case_root/Builds/Android/app/CMakeLists.txt 'include_juce_graphics_libwebp_dec.c' 'include_juce_graphics_libwebp_missing.c'; or return 1
+    shuba_generated_test_require_verdict $shuba_case_root false missing-WebP-decoder-source; or return 1
 
     set shuba_case_root (shuba_generated_test_fixture); or return 1
     sed -E 's/(ru_poSize = )[0-9]+/\11/' $shuba_case_root/JuceLibraryCode/BinaryData.h >$shuba_case_root/JuceLibraryCode/BinaryData.h.mutated; or return 1

@@ -38,7 +38,7 @@ function shuba_projucer_source_test_main
     git -C $shuba_origin config user.email 'shuba-test@example.invalid'; or return 1
 
     shuba_projucer_source_write_commit $shuba_origin original original >/dev/null; or return 1
-    git -C $shuba_origin tag 9.0.1; or return 1
+    git -C $shuba_origin tag 9.0.7; or return 1
     set --local shuba_expected_commit \
         (shuba_projucer_source_write_commit $shuba_origin expected expected); or return 1
     set --local shuba_wrong_commit \
@@ -51,8 +51,8 @@ function shuba_projucer_source_test_main
     git -C $shuba_source_root checkout --quiet $shuba_expected_commit; or return 1
     git -C $shuba_root add .gitmodules third_party/JUCE; or return 1
     git -C $shuba_root commit --quiet --message root; or return 1
-    git -C $shuba_source_root tag --delete 9.0.1 >/dev/null; or return 1
-    if git -C $shuba_source_root rev-parse --verify --quiet 'refs/tags/9.0.1' >/dev/null
+    git -C $shuba_source_root tag --delete 9.0.7 >/dev/null; or return 1
+    if git -C $shuba_source_root rev-parse --verify --quiet 'refs/tags/9.0.7' >/dev/null
         shuba_projucer_source_test_fail 'tagless fixture retained the descriptive release tag'
         return 1
     end

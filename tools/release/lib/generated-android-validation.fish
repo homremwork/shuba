@@ -217,6 +217,20 @@ function shuba_generated_check_project_authority --argument-names shuba_root shu
     set --global shuba_generated_source_count (count $shuba_project_sources)
 end
 
+# Check both the generated files and their inclusion in the native build
+# against one explicit inventory, independently of the checkout's contents.
+function shuba_generated_native_c_wrappers
+    printf '%s\n' include_juce_core_zlib.c \
+        include_juce_graphics_libjpg_1.c include_juce_graphics_libjpg_2.c \
+        include_juce_graphics_libjpg_3.c include_juce_graphics_libpng.c \
+        include_juce_graphics_libwebp_dec.c include_juce_graphics_libwebp_dsp_dec.c \
+        include_juce_graphics_libwebp_dsp_dec_avx2.c include_juce_graphics_libwebp_dsp_dec_sse41.c \
+        include_juce_graphics_libwebp_dsp_enc.c include_juce_graphics_libwebp_dsp_enc_avx2.c \
+        include_juce_graphics_libwebp_dsp_enc_sse41.c include_juce_graphics_libwebp_enc.c \
+        include_juce_graphics_libwebp_sharpyuv.c include_juce_graphics_libwebp_utils.c \
+        include_juce_graphics_lunasvg.c include_juce_graphics_Sheenbidi.c
+end
+
 function shuba_generated_check_file_inventories --argument-names shuba_root shuba_state_root
     set --local shuba_android_root $shuba_root/Builds/Android
     set --local shuba_android_stage $shuba_state_root/android-inventory
@@ -245,13 +259,11 @@ function shuba_generated_check_file_inventories --argument-names shuba_root shub
 
     shuba_generated_require_exact_inventory $shuba_root/JuceLibraryCode $shuba_state_root/juce-files \
         BinaryData.cpp BinaryData.h JuceHeader.h ReadMe.txt include_juce_core.cpp \
-        include_juce_core.mm include_juce_core_CompilationTime.cpp include_juce_core_zlib.c include_juce_cryptography.cpp \
+        include_juce_core.mm include_juce_core_CompilationTime.cpp include_juce_cryptography.cpp \
         include_juce_cryptography.mm include_juce_data_structures.cpp include_juce_data_structures.mm \
         include_juce_events.cpp include_juce_events.mm include_juce_graphics.cpp \
-        include_juce_graphics.mm include_juce_graphics_Harfbuzz.cpp include_juce_graphics_libjpg_1.c \
-        include_juce_graphics_libjpg_2.c include_juce_graphics_libjpg_3.c include_juce_graphics_libpng.c \
-        include_juce_graphics_lunasvg.c \
-        include_juce_graphics_Sheenbidi.c include_juce_gui_basics.cpp include_juce_gui_basics.mm \
+        include_juce_graphics.mm include_juce_graphics_Harfbuzz.cpp (shuba_generated_native_c_wrappers) \
+        include_juce_gui_basics.cpp include_juce_gui_basics.mm \
         include_juce_gui_basics_2.cpp include_juce_gui_basics_3.cpp include_juce_gui_basics_4.cpp \
         include_juce_gui_basics_5.cpp; or return 1
 
@@ -280,8 +292,6 @@ function shuba_generated_check_gradle --argument-names shuba_root
     for shuba_record in \
         "$shuba_build_gradle|classpath 'com.android.tools.build:gradle:"(shuba_contract_get android.gradle_plugin_version)"'|1" \
         "$shuba_app_gradle|compileSdk("(shuba_contract_get android.compile_sdk)")|1" \
-        "$shuba_app_gradle|minSdkVersion("(shuba_contract_get android.min_sdk)")|1" \
-        "$shuba_app_gradle|targetSdkVersion("(shuba_contract_get android.target_sdk)")|1" \
         "$shuba_app_gradle|applicationId(\""(shuba_contract_get app.application_id)"\")|1" \
         "$shuba_app_gradle|namespace = \""(shuba_contract_get app.application_id)"\"|1" \
         "$shuba_app_gradle|version = \""(shuba_contract_get android.cmake_version)"\"|1" \
@@ -299,10 +309,22 @@ function shuba_generated_check_gradle --argument-names shuba_root
         "$shuba_app_gradle|../../../Assets/Android/res|1" \
         "$shuba_settings|rootProject.name = '"(shuba_contract_get app.name)"'|1" \
         "$shuba_settings|include ':app'|1" \
-        "$shuba_settings|id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'|1" \
+        "$shuba_settings|org.gradle.toolchains.foojay-resolver-convention|0" \
         "$shuba_wrapper|gradle-"(shuba_contract_get android.gradle_version)"-all.zip|1"
         set --local shuba_fields (string split --max 2 '|' -- $shuba_record)
         shuba_generated_require_fixed_count $shuba_fields[1] $shuba_fields[2] $shuba_fields[3] "generated Gradle contract check failed for $shuba_fields[2]"; or return 1
+    end
+    for shuba_record in \
+        "minSdk|"(shuba_contract_get android.min_sdk) \
+        "targetSdk|"(shuba_contract_get android.target_sdk) \
+        "sourceCompatibility|JavaVersion.VERSION_"(shuba_contract_get android.java_runtime_version) \
+        "targetCompatibility|JavaVersion.VERSION_"(shuba_contract_get android.java_runtime_version)
+        set --local shuba_fields (string split '|' -- $shuba_record)
+        set --local shuba_lines (string match --regex -- "^\s*$shuba_fields[1]\s*=.*" <$shuba_app_gradle | string trim)
+        if test (count $shuba_lines) -ne 1; or test "$shuba_lines[1]" != "$shuba_fields[1] = $shuba_fields[2]"
+            shuba_fail "generated Gradle contract check failed for $shuba_fields[1]"
+            return 1
+        end
     end
     shuba_generated_require_fixed_count $shuba_app_gradle 'abiFilters("' 2 'unexpected generated ABI filter inventory'; or return 1
     for shuba_forbidden in -Ofast -ffast-math -funsafe-math-optimizations
@@ -363,7 +385,7 @@ function shuba_generated_check_native_cmake --argument-names shuba_root shuba_st
         'cmake_minimum_required(VERSION 3.22)|1' \
         'JUCE_ANDROID_API_VERSION='(shuba_contract_get android.target_sdk)'|1' \
         'JUCE_APP_VERSION='(shuba_contract_get app.version_name)'|3' \
-        'JUCE_PROJUCER_VERSION=0x90001|2' \
+        'JUCE_PROJUCER_VERSION=0x90007|2' \
         '[[-DNDEBUG=1]]|1' \
         '[[-DDEBUG=1]]|1' \
         'if(JUCE_BUILD_CONFIGURATION MATCHES "RELEASE")|1' \
@@ -394,10 +416,7 @@ function shuba_generated_check_native_cmake --argument-names shuba_root shuba_st
         ../../../build/libjxl-android-arm64/third_party/highway
         shuba_generated_require_fixed_count $shuba_cmake "\"$shuba_path\"" 22 "generated library path inventory is wrong for $shuba_path"; or return 1
     end
-    for shuba_wrapper in \
-        include_juce_core_zlib.c include_juce_graphics_libjpg_1.c include_juce_graphics_libjpg_2.c \
-        include_juce_graphics_libjpg_3.c include_juce_graphics_libpng.c include_juce_graphics_lunasvg.c \
-        include_juce_graphics_Sheenbidi.c
+    for shuba_wrapper in (shuba_generated_native_c_wrappers)
         shuba_generated_require_fixed_count $shuba_cmake "\"../../../JuceLibraryCode/$shuba_wrapper\"" 1 "generated native C source inventory is wrong for $shuba_wrapper"; or return 1
     end
     sed -n 's/^[[:space:]]*\[\[\([A-Za-z0-9_]*\)\]\][[:space:]]*$/\1/p' $shuba_cmake >$shuba_state_root/link-libraries
@@ -515,7 +534,7 @@ function shuba_validate_generated_android --argument-names shuba_root
     if test $shuba_validation_status -ne 0
         return $shuba_validation_status
     end
-    printf 'generated Android check: %s %s, API %s, %s, JUCE e18f7f506c0b, %s source files, zero requested permissions, and generated resources are consistent.\n' \
+    printf 'generated Android check: %s %s, API %s, %s, JUCE ae9ad0d7bc5f, %s source files, zero requested permissions, and generated resources are consistent.\n' \
         (shuba_contract_get app.name) \
         (shuba_contract_get app.version_name) \
         (shuba_contract_get android.target_sdk) \

@@ -1,6 +1,6 @@
 function shuba_projucer_validate_source --argument-names shuba_project_root shuba_source_root shuba_expected_commit
     if test -z "$shuba_expected_commit"
-        set shuba_expected_commit e18f7f506c0b96f2c738a0bcd7fe6467a5005ad8
+        set shuba_expected_commit ae9ad0d7bc5f7a96d11c69b23c1560132aadb99a
     end
     set --local shuba_submodule_line ($shuba_git_path -C $shuba_project_root submodule status -- third_party/JUCE); or return 1
     if not string match --regex --quiet "^ $shuba_expected_commit third_party/JUCE([ (]|\$)" -- $shuba_submodule_line
