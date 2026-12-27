@@ -342,8 +342,10 @@ template<class Dto>
 [[nodiscard]] std::optional<SchemaDiagnostic> read_json_dto(
 	Dto& dto, std::string_view json, std::string_view schema_name) {
 	auto input = std::string{json};
-	const auto error =
-		glz::read<glz::opts{.error_on_unknown_keys = false}>(dto, input);
+	// One complete JSON value per file/row. Even unrecognised values need
+	// valid JSON because we may copy their raw bytes into a future write.
+	constexpr glz::opts_validate options{{.error_on_unknown_keys = false}};
+	const auto error = glz::read<options>(dto, input);
 
 	if (!error)
 		return std::nullopt;
@@ -661,8 +663,7 @@ template<class Dto>
 				"Preserved unknown field has an empty key or raw JSON value.");
 		}
 
-		auto generic_value = glz::generic_u64{};
-		const auto error   = glz::read_json(generic_value, raw_json);
+		const auto error = glz::validate_json(raw_json);
 		if (error) {
 			return make_diagnostic(
 				SchemaIssue::MalformedKnownField, key,

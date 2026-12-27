@@ -134,6 +134,30 @@ TEST_CASE("B05 malformed known optional data rejects the whole entity row",
 	REQUIRE(missing_tag_key.diagnostic->field == "tags[0].key");
 }
 
+TEST_CASE("B05 raw fields must contain exactly one complete JSON value",
+		  "[b05][schema][unknown-fields]") {
+	using namespace shuba::persistence;
+	const auto source = std::string{
+		R"({"id":"storage-1","schemaVersion":1,"displayName":"Полка","storageType":"shelf","tags":[],"lifecycleStatus":"active","createdAt":1,"updatedAt":2,"extra":{"name":"red, \"XL\"","flags":[true,false,null]}})"};
+	auto parsed = parse_storage_record_json(source + " \t\r\n");
+	REQUIRE(parsed.succeeded());
+	REQUIRE_FALSE(parse_storage_record_json(source + "false").succeeded());
+	REQUIRE_FALSE(
+		parse_storage_record_json(source + std::string(1, '\0') + "junk")
+			.succeeded());
+	auto& extra = parsed.value->unknown_fields.at("extra");
+	REQUIRE(extra == R"({"name":"red, \"XL\"","flags":[true,false,null]})");
+	REQUIRE(serialize_storage_record_json(*parsed.value).succeeded());
+	for (const char* invalid :
+		 {"true false", R"(1,"another":2)", "[1,]", " "}) {
+		CAPTURE(invalid);
+		extra			   = invalid;
+		const auto written = serialize_storage_record_json(*parsed.value);
+		REQUIRE_FALSE(written.succeeded());
+		REQUIRE(written.diagnostic->field == "extra");
+	}
+}
+
 TEST_CASE("B05 singleton metadata writes first-schema defaults only",
 		  "[b05][schema][singletons]") {
 	using namespace shuba::persistence;
