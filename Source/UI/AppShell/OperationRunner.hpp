@@ -27,6 +27,7 @@ enum class ShellOperationJobType : std::uint8_t {
 	DiagnosticArchiveExport,
 	BackupImportStaging,
 	BackupImportReplacement,
+	DiscardBackupReview,
 };
 
 enum class ShellOperationState : std::uint8_t {
@@ -88,7 +89,8 @@ public:
 		PendingPhotoStagingResult, PhotoImportSessionResult, EntityEditResult,
 		ItemSaveWithPendingPhotosResult, StorageSaveWithPendingPhotosResult,
 		catalog::PhotoExportResult, BackupExportSessionResult,
-		BackupImportStagingSessionResult, BackupImportReplacementSessionResult>;
+		BackupImportStagingSessionResult, BackupImportReplacementSessionResult,
+		core::OperationResult>;
 	struct CompletionResult final {
 		ShellOperationJobType job_type;
 		std::uint64_t generation{};
@@ -138,6 +140,9 @@ public:
 		Completion completion);
 	[[nodiscard]] Submission submit_backup_import_staging(
 		BackupImportStagingSessionRequest request, Completion completion);
+	[[nodiscard]] Submission submit_discard_backup_review(
+		platform::AppPrivatePaths paths, std::filesystem::path staged_root,
+		Completion completion);
 	[[nodiscard]] Submission submit_backup_import_replacement(
 		BackupImportReplacementSessionRequest request, Completion completion);
 	[[nodiscard]] bool active() const;

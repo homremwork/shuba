@@ -137,6 +137,11 @@ struct BackupImportStagingJob final {
 	bool keep_extracted_catalog{true};
 };
 
+struct DiscardReviewJob final {
+	platform::AppPrivatePaths paths;
+	std::filesystem::path staged_root;
+};
+
 struct BackupImportReplacementJob final {
 	CatalogSessionState current_session;
 	std::filesystem::path staged_catalog_root;
@@ -277,6 +282,15 @@ public:
 			.completion = std::move(completion)});
 	}
 
+	[[nodiscard]] Submission submit_discard_backup_review(
+		platform::AppPrivatePaths paths, std::filesystem::path staged_root,
+		Completion completion) {
+		return submit(Job{
+			.type  = ShellOperationJobType::DiscardBackupReview,
+			.value = DiscardReviewJob{std::move(paths), std::move(staged_root)},
+			.completion = std::move(completion)});
+	}
+
 	[[nodiscard]] Submission submit_backup_import_replacement(
 		BackupImportReplacementSessionRequest&& request,
 		Completion completion) {
@@ -332,7 +346,7 @@ private:
 		std::variant<PendingStagingJob, DirectImportJob, ItemSaveJob,
 					 StorageSaveJob, PhotoEditJob, JpegExportJob,
 					 BackupExportJob, BackupImportStagingJob,
-					 BackupImportReplacementJob>
+					 BackupImportReplacementJob, DiscardReviewJob>
 			value;
 		Completion completion;
 	};
@@ -598,6 +612,10 @@ private:
 						.keep_extracted_catalog =
 							concrete_job.keep_extracted_catalog},
 					progress, cancellation);
+			} else if constexpr (std::same_as<JobType, DiscardReviewJob>) {
+				return catalog::discard_import_staging(concrete_job.paths,
+													   concrete_job.staged_root,
+													   operation_gate);
 			} else {
 				return replace_session_with_staged_import(
 					BackupImportReplacementSessionRequest{
@@ -806,6 +824,13 @@ OperationRunner::Submission OperationRunner::submit_backup_import_staging(
 	BackupImportStagingSessionRequest request, Completion completion) {
 	return impl->submit_backup_import_staging(std::move(request),
 											  std::move(completion));
+}
+
+OperationRunner::Submission OperationRunner::submit_discard_backup_review(
+	platform::AppPrivatePaths paths, std::filesystem::path staged_root,
+	Completion completion) {
+	return impl->submit_discard_backup_review(
+		std::move(paths), std::move(staged_root), std::move(completion));
 }
 
 OperationRunner::Submission OperationRunner::submit_backup_import_replacement(

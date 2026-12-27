@@ -975,6 +975,9 @@ StagedCatalogValidationResult validate_staged_catalog(
 	result.items_accepted	 = load_result.items.summary.accepted_records;
 	result.storages_accepted = load_result.storages.summary.accepted_records;
 	result.photos_accepted	 = load_result.photos.summary.accepted_records;
+	result.items_skipped	 = load_result.items.summary.rejected_lines;
+	result.storages_skipped	 = load_result.storages.summary.rejected_lines;
+	result.photos_skipped	 = load_result.photos.summary.rejected_lines;
 
 	CatalogMediaSnapshot media =
 		scan_staged_photo_media(staged_catalog_root, result.diagnostics);
@@ -992,6 +995,47 @@ StagedCatalogValidationResult validate_staged_catalog(
 	else
 		result.load_status = persistence::CatalogLoadStatus::Normal;
 	return result;
+}
+
+core::OperationResult discard_import_staging(
+	const platform::AppPrivatePaths& paths, const fs::path& staged_root,
+	core::OperationGate& gate) {
+	const auto fail = [&](std::string code, std::string message) {
+		return core::OperationResult::failure(
+			core::OperationResultCategory::TemporaryStorageFailure,
+			make_diagnostic(core::DiagnosticSeverity::RecoverableWarning,
+							std::move(code), std::move(message),
+							staged_root.string()));
+	};
+	const auto layout =
+		persistence::make_catalog_container_layout(paths.app_private_root);
+	const auto parent = layout.operation_tmp_root / review_folder;
+	const auto id	  = core::OperationIdentifier::try_create_file_safe(
+		staged_root.filename().string());
+	if (!id || paths.app_private_root.empty()
+		|| layout.operation_tmp_root != paths.operation_tmp_root
+		|| staged_root.parent_path() != parent
+		|| staged_root != parent / id->value())
+		return fail("backup-review-invalid",
+					"Only a private import review may be discarded.");
+	const auto lease =
+		gate.try_acquire(core::OperationKind::RecoveryCleanup, *id);
+	if (!lease)
+		return fail("backup-review-busy", "The import review is in use.");
+	if (!in_real_directory(paths.app_private_root, parent))
+		return fail("backup-review-invalid", "Review folder is unavailable.");
+	std::error_code error;
+	const auto type = fs::symlink_status(staged_root, error).type();
+	if (type == fs::file_type::not_found)
+		return core::OperationResult::success();
+	if (error || type != fs::file_type::directory)
+		return fail("backup-review-invalid",
+					"Review is not a private directory.");
+	// remove_all never follows links contained in the directory.
+	fs::remove_all(staged_root, error);
+	if (error)
+		return fail("backup-review-discard-failed", error.message());
+	return core::OperationResult::success();
 }
 
 BackupArchiveUseCase::BackupArchiveUseCase(

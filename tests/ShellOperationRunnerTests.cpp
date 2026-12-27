@@ -1037,4 +1037,24 @@ TEST_CASE("Shell runner executes non-photo workflows from immutable snapshots",
 	REQUIRE(replacement_result.has_value());
 	REQUIRE(replacement_result->failed());
 	REQUIRE_FALSE(gate.is_busy());
+	std::optional<shuba::core::OperationResult> discarded;
+	const auto review = *staging_result->staging_result.staging_catalog_root;
+	REQUIRE(std::filesystem::is_directory(review));
+	REQUIRE(
+		runner
+			.submit_discard_backup_review(
+				*session.paths, review,
+				[&](shuba::ui::OperationRunner::CompletionResult completion) {
+		REQUIRE(completion.job_type
+				== shuba::ui::ShellOperationJobType::DiscardBackupReview);
+		discarded =
+			std::get<shuba::core::OperationResult>(std::move(completion.value));
+	}).accepted);
+	pump_messages_until([&] { return discarded.has_value(); });
+	REQUIRE(discarded->succeeded());
+	CHECK_FALSE(std::filesystem::exists(review));
+	CHECK(std::filesystem::is_regular_file(backup_destination));
+	CHECK(std::filesystem::is_regular_file(session.paths->active_catalog_root
+										   / "manifest.json"));
+	REQUIRE_FALSE(gate.is_busy());
 }

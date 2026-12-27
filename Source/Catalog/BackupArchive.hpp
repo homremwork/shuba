@@ -86,6 +86,9 @@ struct StagedCatalogValidationResult final {
 	std::uint64_t storages_accepted{};
 	std::uint64_t photos_accepted{};
 	DerivedRecoverySummary derived_recovery_summary;
+	std::uint64_t items_skipped{};
+	std::uint64_t storages_skipped{};
+	std::uint64_t photos_skipped{};
 
 	[[nodiscard]] bool import_allowed() const noexcept;
 	[[nodiscard]] bool explicit_warning_required() const noexcept;
@@ -129,6 +132,12 @@ struct BackupImportStagingResult final {
 [[nodiscard]] StagedCatalogValidationResult validate_staged_catalog(
 	const std::filesystem::path& staged_catalog_root,
 	core::EpochMilliseconds validated_at);
+
+// Discard just the review tree created for this import. Neither an archive
+// nor another temporary or active catalog root is a valid cleanup target.
+[[nodiscard]] core::OperationResult discard_import_staging(
+	const platform::AppPrivatePaths& paths,
+	const std::filesystem::path& staged_root, core::OperationGate& gate);
 
 class BackupArchiveUseCase final {
 public:

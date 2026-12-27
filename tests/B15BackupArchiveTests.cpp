@@ -643,3 +643,75 @@ TEST_CASE(
 		shuba::catalog::validate_staged_catalog(root, harness.clock.now())
 			.import_allowed());
 }
+
+TEST_CASE("Cancelling a backup review removes only its private catalog",
+		  "[b15][backup][review]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	BackupHarness harness;
+	const auto& paths  = harness.paths;
+	const auto parent  = paths.operation_tmp_root / "import-staging";
+	const auto stage   = parent / "selected";
+	const auto backup  = harness.temporary.path() / "original.zip";
+	const auto sibling = parent / "other";
+	const auto active  = paths.active_catalog_root;
+	const auto parked  = paths.operation_tmp_root
+						/ "catalog-replacement/job/active-before-replacement";
+	for (const auto& root : {sibling, active, parked})
+		write_text(root / "keep", "mine");
+	write_text(backup, "source");
+	auto discard = [&](const auto& directory) {
+		return catalog::discard_import_staging(paths, directory, harness.gate);
+	};
+	SECTION("an opened review including a link to a different directory") {
+		write_text(stage / "data/items.jsonl", "review");
+		fs::create_directory_symlink(sibling, stage / "link");
+		REQUIRE(discard(stage).succeeded());
+		CHECK_FALSE(fs::exists(stage));
+		CHECK(discard(stage).succeeded());
+	}
+	SECTION("do not clean up behind a running replacement") {
+		write_text(stage / "keep", "staged");
+		auto lease =
+			harness.gate.try_acquire(core::OperationKind::CatalogReplacement,
+									 make_operation_id("running"));
+		REQUIRE(lease);
+		REQUIRE(discard(stage).failed());
+		CHECK(read_text(stage / "keep") == "staged");
+	}
+	SECTION("reject other roots and aliases before recursive deletion") {
+		fs::create_directory_symlink(active, stage);
+		for (const auto& path :
+			 {active, sibling / "keep", paths.operation_tmp_root, parked,
+			  backup, stage, parent, parent / "../catalog-replacement",
+			  parent / "."})
+			CHECK(discard(path).failed());
+		CHECK(fs::is_symlink(stage));
+	}
+	SECTION("a symlink cannot redirect the parent") {
+		fs::rename(parent, paths.operation_tmp_root / "different");
+		fs::create_directory_symlink(paths.operation_tmp_root / "different",
+									 parent);
+		CHECK(discard(sibling).failed());
+	}
+	CHECK_FALSE(harness.gate.is_busy());
+	for (const auto& root : {sibling, active, parked})
+		CHECK(read_text(root / "keep") == "mine");
+	CHECK(read_text(backup) == "source");
+}
+
+TEST_CASE("The backup review distinguishes skipped lines from readable records",
+		  "[b15][backup][review]") {
+	BackupHarness harness;
+	const auto item	 = make_item("item-1");
+	const auto photo = make_photo("photo-1", item.record.id);
+	write_catalog_files(harness.paths.active_catalog_root, item, photo, true,
+						"{unfinished\n{also-broken\n");
+	const auto validated = shuba::catalog::validate_staged_catalog(
+		harness.paths.active_catalog_root, harness.clock.now());
+	REQUIRE(validated.explicit_warning_required());
+	CHECK(validated.items_accepted == 1);
+	CHECK(validated.items_skipped == 2);
+	CHECK(validated.storages_skipped == 0);
+	CHECK(validated.photos_skipped == 0);
+}
