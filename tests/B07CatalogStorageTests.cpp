@@ -503,7 +503,7 @@ TEST_CASE(
 	const auto copies  = root / "backup/previous-data-copies";
 	const auto unknown = copies / "custom";
 	write_text(unknown / "data.json", "unrelated");
-	const auto save = [&](std::int64_t time, std::string operation) {
+	const auto save = [&](std::int64_t time, const std::string& operation) {
 		return commit_metadata_file(
 			{.active_catalog_root	  = root,
 			 .relative_target_path	  = "data/items.jsonl",

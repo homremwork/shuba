@@ -163,7 +163,7 @@ void add_tags_and_notes(ContentComponent& content,
 		properties.reserve(tags.size());
 		for (const auto& tag : tags)
 			properties.push_back({juce_text(tag.key), juce_text(tag.value)});
-		content.add_properties(std::move(properties));
+		content.add_properties(properties);
 	}
 	if (!notes.empty()) {
 		content.add_heading(
@@ -201,7 +201,7 @@ void add_listing_and_finance(ContentComponent& content,
 		add(Message::FormsListingNote, listing.note);
 		if (!rows.empty()) {
 			content.add_heading({.title = text(Message::DetailsListing)});
-			content.add_properties(std::move(rows));
+			content.add_properties(rows);
 			rows.clear();
 		}
 	}
@@ -218,7 +218,7 @@ void add_listing_and_finance(ContentComponent& content,
 	}
 	if (!rows.empty()) {
 		content.add_heading({.title = text(Message::DetailsFinance)});
-		content.add_properties(std::move(rows));
+		content.add_properties(rows);
 	}
 }
 }	 // namespace

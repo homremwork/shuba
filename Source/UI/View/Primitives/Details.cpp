@@ -179,7 +179,7 @@ void CatalogCountsComponent::paint_comparison(juce::Graphics& g) const {
 }
 
 PropertyGroupComponent::PropertyGroupComponent(
-	std::vector<Property> properties) {
+	const std::vector<Property>& properties) {
 	setOpaque(true);
 	rows.reserve(properties.size());
 	juce::StringArray descriptions;

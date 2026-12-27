@@ -96,9 +96,9 @@ struct GuideStep final {
 };
 
 struct GuideChapter final {
-	GuideTopic topic;
-	Icon icon;
-	localization::MessageId title;
+	GuideTopic topic{};
+	Icon icon{};
+	localization::MessageId title{};
 	std::span<const GuideStep> steps;
 };
 

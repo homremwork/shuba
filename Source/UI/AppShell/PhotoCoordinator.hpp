@@ -45,6 +45,8 @@ public:
 		platform::SourceImageDecodeService& source_decode_service;
 		platform::JpegExportService& jpeg_export_service;
 		platform::InternalPhotoCodec& internal_photo_codec;
+		// Aggregate initialization requires this reference.
+		// cppcheck-suppress uninitMemberVarNoCtor
 		platform::ProgressCollector& progress_events;
 		platform::CancellationToken& cancellation_token;
 		OperationRunner& shell_operation_runner;

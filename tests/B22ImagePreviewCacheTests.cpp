@@ -1141,9 +1141,9 @@ TEST_CASE(
 	"[ji10][b22][image-preview][load][decode-sizing]") {
 	struct PreviewCase final {
 		shuba::ui::ImagePreviewSize target_size;
-		std::uint32_t expected_longest_edge;
-		std::uint32_t expected_preview_width;
-		std::uint32_t expected_preview_height;
+		std::uint32_t expected_longest_edge{};
+		std::uint32_t expected_preview_width{};
+		std::uint32_t expected_preview_height{};
 	};
 
 	const std::array<PreviewCase, 3U> cases{{

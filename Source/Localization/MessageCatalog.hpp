@@ -13,7 +13,7 @@
 
 namespace shuba::localization::detail {
 struct StaticMessage final {
-	MessageId id;
+	MessageId id{};
 	std::string_view context;
 	std::string_view english;
 };

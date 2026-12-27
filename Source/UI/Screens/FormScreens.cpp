@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <set>
 #include <string>
@@ -247,7 +248,8 @@ void ScreenRenderer::add_tag_fields(domain::PhotoOwnerType owner) {
 			 [this, &tags, &errors, &confirming](std::size_t position) {
 			 if (position >= tags.size())
 				 return;
-			 tags.erase(tags.begin() + static_cast<std::ptrdiff_t>(position));
+			 tags.erase(std::next(tags.cbegin(),
+								  static_cast<std::ptrdiff_t>(position)));
 			 if (errors.tag == position)
 				 errors.tag.reset();
 			 else if (errors.tag && *errors.tag > position)

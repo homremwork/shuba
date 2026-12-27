@@ -73,7 +73,7 @@ struct Property final {
 
 class PropertyGroupComponent final : public juce::Component {
 public:
-	explicit PropertyGroupComponent(std::vector<Property> properties);
+	explicit PropertyGroupComponent(const std::vector<Property>& properties);
 	[[nodiscard]] int preferred_height(int width);
 	void paint(juce::Graphics& graphics) override;
 

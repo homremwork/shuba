@@ -7,6 +7,8 @@
 
 namespace shuba::ui {
 struct FieldModel final {
+	// Aggregate initialization requires this reference.
+	// cppcheck-suppress uninitMemberVarNoCtor
 	juce::TextEditor& editor;
 	juce::String label;
 	juce::String placeholder;

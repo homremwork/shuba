@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace shuba::ui {
@@ -37,7 +38,7 @@ public:
 	void add_heading(SectionHeading heading);
 	void add_detail_heading(DetailHeading heading);
 	void add_catalog_counts(CatalogCounts counts);
-	void add_properties(std::vector<Property> properties);
+	void add_properties(const std::vector<Property>& properties);
 	void add_empty_state(Icon icon, juce::String title, juce::String hint);
 	juce::Button& add_button(const juce::String& text, int height,
 							 Icon icon				  = Icon::None,
@@ -80,11 +81,11 @@ public:
 
 private:
 	template<typename T>
-	void add_measured_row(std::unique_ptr<T> component,
-						  int minimum_height = 0) {
+	T& add_measured_row(std::unique_ptr<T> component, int minimum_height = 0) {
 		auto* view = component.get();
-		add_row(std::move(component), minimum_height,
-				[view](int width) { return view->preferred_height(width); });
+		return add_row(std::move(component), minimum_height, [view](int width) {
+			return view->preferred_height(width);
+		});
 	}
 
 	struct Row final {
@@ -94,9 +95,18 @@ private:
 		std::function<void(bool, bool)> thumbnail;
 	};
 
-	void add_row(std::unique_ptr<juce::Component> component, int height,
-				 std::function<int(int)> measure		   = {},
-				 std::function<void(bool, bool)> thumbnail = {});
+	template<typename T>
+	T& add_row(std::unique_ptr<T>&& component, int height,
+			   std::function<int(int)> measure			 = {},
+			   std::function<void(bool, bool)> thumbnail = {}) {
+		auto* view = component.get();
+		append_row({.component = std::move(component),
+					.height	   = height,
+					.measure   = std::move(measure),
+					.thumbnail = std::move(thumbnail)});
+		return *view;
+	}
+	void append_row(Row row);
 
 	void update_visible_thumbnails(bool refresh);
 	std::size_t active_begin{};

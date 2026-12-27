@@ -68,14 +68,14 @@ CatalogSettingsResult save_catalog_settings(
 	if (!manifest_text || !settings_text)
 		return {.issue = Issue::Unavailable};
 	const auto manifest = persistence::parse_manifest_json(*manifest_text);
-	const auto current	= persistence::parse_settings_json(*settings_text);
+	auto current		= persistence::parse_settings_json(*settings_text);
 	if (!manifest || !current)
 		return {.issue = Issue::Unavailable};
 	if (manifest.value->catalog_id != request.catalog_id
 		|| *current.value != request.expected)
 		return {.issue = Issue::Changed};
 	if (*current.value == next)
-		return {.saved = std::move(next)};
+		return {.saved = std::move(*current.value)};
 
 	auto text = persistence::serialize_settings_json(next);
 	if (!text)

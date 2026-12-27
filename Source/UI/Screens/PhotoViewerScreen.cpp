@@ -41,7 +41,7 @@ void add_metadata(ContentComponent& content, const domain::PhotoRecord& photo,
 	if (!photo.source_mime_type.empty())
 		rows.push_back(
 			{text(Message::ViewerSource), juce_text(photo.source_mime_type)});
-	content.add_properties(std::move(rows));
+	content.add_properties(rows);
 	content.add_label(text(Message::ViewerRotationHint), 48);
 }
 }	 // namespace
@@ -168,10 +168,9 @@ void ScreenRenderer::build_photo_viewer_content() {
 							  : broken
 								  ? 155
 								  : std::clamp(available * 62 / 100, 142, 760);
-	content
-		->add_photo_viewer_image(std::move(viewer), std::move(handlers),
-								 localization, image_height)
-		.setEnabled(enabled);
+	auto& image				= content->add_photo_viewer_image(
+		std::move(viewer), std::move(handlers), localization, image_height);
+	image.setEnabled(enabled);
 	if (confirming) {
 		content->add_label(text(Message::ViewerDeleteWarning), 64,
 						   warning_panel_colour(), true);

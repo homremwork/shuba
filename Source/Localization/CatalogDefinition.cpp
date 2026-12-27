@@ -59,8 +59,6 @@ bool CatalogDefinition::is_plural() const noexcept {
 }
 
 CatalogDefinitionsResult validate_catalog_definitions(
-	// The definition vector is an intentional ownership sink returned on
-	// success. cppcheck-suppress passedByValue
 	std::vector<CatalogDefinition> definitions) {
 	for (std::size_t index{}; index < definitions.size(); ++index) {
 		const CatalogDefinition& definition = definitions[index];
@@ -88,7 +86,7 @@ CatalogDefinitionsResult validate_catalog_definitions(
 					"context with conflicting source identities."});
 		}
 	}
-	return definitions;
+	return CatalogDefinitionsResult{std::move(definitions)};
 }
 
 CatalogDefinitionsResult catalog_definitions() {

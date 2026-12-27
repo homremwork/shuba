@@ -702,7 +702,8 @@ template<class Dto>
 	return result;
 }
 
-[[nodiscard]] std::optional<std::string> optional_non_empty(std::string value) {
+[[nodiscard]] std::optional<std::string> optional_non_empty(
+	const std::string& value) {
 	if (value.empty())
 		return std::nullopt;
 

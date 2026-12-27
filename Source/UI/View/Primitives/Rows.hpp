@@ -12,7 +12,7 @@
 
 namespace shuba::ui {
 struct ActiveFilter final {
-	Icon icon;
+	Icon icon{};
 	juce::String label;
 	juce::String remove_description;
 	std::function<void()> remove;
@@ -28,7 +28,7 @@ public:
 private:
 	struct Chip final {
 		std::unique_ptr<juce::TextButton> button;
-		int width;
+		int width{};
 	};
 	int layout(int width, bool place);
 	std::vector<Chip> chips;

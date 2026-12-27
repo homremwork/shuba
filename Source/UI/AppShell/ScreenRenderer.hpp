@@ -128,6 +128,8 @@ public:
 		ImagePreviewCache& preview_cache;
 		OperationState& shell_operation_state;
 		localization::Localization& localization;
+		// Aggregate initialization requires this reference.
+		// cppcheck-suppress uninitMemberVarNoCtor
 		ContentComponent& content;
 		FormEditors& editors;
 		Queries queries;

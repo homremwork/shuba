@@ -19,14 +19,14 @@ public:
 
 private:
 	struct Key final {
-		RootDestination destination;
+		RootDestination destination{RootDestination::Catalog};
 		std::optional<core::StableIdentifier> record;
 		bool filtering{};
 		bool reviewing_discard{};
 		friend bool operator==(const Key&, const Key&) = default;
 	};
 	struct Entry final {
-		Key key;
+		Key key{};
 		int offset{};
 	};
 	std::optional<Key> current;

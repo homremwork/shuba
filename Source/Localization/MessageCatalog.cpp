@@ -2407,12 +2407,14 @@ constexpr std::array progress_message_definition_table{
 
 static_assert(static_message_table.size()
 			  == static_cast<std::size_t>(MessageId::Count));
-static_assert([] {
+constexpr bool messages_in_id_order() {
 	for (std::size_t i = 0; i < static_message_table.size(); ++i)
 		if (static_message_table[i].id != static_cast<MessageId>(i))
 			return false;
 	return true;
-}(), "Each static message must appear once, in MessageId order");
+}
+static_assert(messages_in_id_order(),
+			  "Each static message must appear once, in MessageId order");
 static_assert(
 	presentation_message_table.size()
 	== static_cast<std::size_t>(PresentationMessageIndex::StartupSourceSafeMode)

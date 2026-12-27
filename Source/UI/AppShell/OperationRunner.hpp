@@ -111,7 +111,7 @@ public:
 		core::OperationResult, catalog::LocalCatalogList,
 		catalog::BackupImportStagingResult, CatalogSettingsResult>;
 	struct CompletionResult final {
-		ShellOperationJobType job_type;
+		ShellOperationJobType job_type{};
 		std::uint64_t generation{};
 		Result value;
 	};

@@ -26,7 +26,7 @@ constexpr int preferred_width	  = 416;
 enum class Edge : std::uint8_t { Above, Below, Left, Right };
 struct Placement final {
 	Rect room;
-	Edge edge;
+	Edge edge{};
 };
 
 [[nodiscard]] int side_panel_width(Rect safe) {

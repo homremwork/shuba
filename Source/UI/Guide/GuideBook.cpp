@@ -398,13 +398,14 @@ constexpr std::array chapters{
 				 settings_steps},
 };
 static_assert(chapters.size() == static_cast<std::size_t>(Topic::Count));
-static_assert([] {
+constexpr bool chapters_in_topic_order() {
 	for (std::size_t index = 0; index < chapters.size(); ++index)
 		if (chapters[index].steps.empty()
 			|| static_cast<std::size_t>(chapters[index].topic) != index)
 			return false;
 	return true;
-}());
+}
+static_assert(chapters_in_topic_order());
 }	 // namespace
 
 juce::Component* find_guide_target(juce::Component& root, GuideTarget target) {

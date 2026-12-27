@@ -548,15 +548,16 @@ TEST_CASE("Staging owns a new file and refuses to replace other content",
 	JuceAndroidContentStagingService juce_service;
 	const bool use_android = GENERATE(false, true);
 	CAPTURE(use_android);
-	ContentStagingService& service =
-		use_android ? static_cast<ContentStagingService&>(juce_service) : fake;
+	ContentStagingService* service = &fake;
+	if (use_android)
+		service = &juce_service;
 	ProgressCollector progress;
 	ManualCancellationToken token;
 	ContentStagingRequest request{.source = make_local_file_source(source),
 								  .target_directory = stage,
 								  .target_file_name = "part.jpg"};
 	const auto copy = [&] {
-		return service.stage_content(request, context(), progress, token);
+		return service->stage_content(request, context(), progress, token);
 	};
 	SECTION("an earlier operation owns the name") {
 		write_text(output, "previous");
@@ -598,7 +599,7 @@ TEST_CASE("Staging owns a new file and refuses to replace other content",
 	SECTION("cancellation during the final block cleans the partial copy") {
 		CancelCopy sink;
 		auto result =
-			service.stage_content(request, context(), sink, sink.token);
+			service->stage_content(request, context(), sink, sink.token);
 		CHECK(result.was_user_cancelled());
 		CHECK_FALSE(sink.completed);
 		CHECK_FALSE(fs::exists(output));
@@ -620,8 +621,9 @@ TEST_CASE("Local document copy publishes the completed file only",
 	JuceAndroidDocumentExportService juce_service;
 	const bool use_android = GENERATE(false, true);
 	CAPTURE(use_android);
-	DocumentExportService& service =
-		use_android ? static_cast<DocumentExportService&>(juce_service) : fake;
+	DocumentExportService* service = &fake;
+	if (use_android)
+		service = &juce_service;
 	DocumentCopyRequest request{
 		.temp_source_path = source,
 		.destination	  = make_local_file_destination(target)};
@@ -629,8 +631,8 @@ TEST_CASE("Local document copy publishes the completed file only",
 	ProgressCollector progress;
 	ManualCancellationToken token;
 	const auto copy = [&] {
-		return service.copy_file_to_destination(request, context(), progress,
-												token);
+		return service->copy_file_to_destination(request, context(), progress,
+												 token);
 	};
 	SECTION("cancel before opening the document") {
 		token.request_cancellation();
@@ -639,7 +641,7 @@ TEST_CASE("Local document copy publishes the completed file only",
 	SECTION("cancel before replacing the previous export") {
 		CHECK(
 			service
-				.copy_file_to_destination(request, context(), sink, sink.token)
+				->copy_file_to_destination(request, context(), sink, sink.token)
 				.was_user_cancelled());
 		CHECK_FALSE(sink.completed);
 	}

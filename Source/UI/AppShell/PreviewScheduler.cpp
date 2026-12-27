@@ -430,7 +430,7 @@ private:
 			}
 
 			if (display_job.has_value()) {
-				process_display_job(std::move(*display_job));
+				process_display_job(*display_job);
 				continue;
 			}
 
@@ -494,7 +494,7 @@ private:
 							 .generation  = job.generation};
 	}
 
-	void process_display_job(DisplayJob job) {
+	void process_display_job(const DisplayJob& job) {
 		WorkerIdentifierSource identifiers;
 		core::OperationGate gate;
 		platform::ProgressCollector progress;

@@ -55,20 +55,20 @@ if(SHUBA_CI_STRICT_TOOLS)
 	endif()
 endif()
 
+# Cppcheck abandons translation units when it encounters unsupported JUCE
+# or Glaze preprocessor constructs, even with those diagnostics suppressed.
+# Give it the project's own headers and a model of Catch2's test macros.
+# Clang-Tidy still sees the full compiler command and dependency definitions.
 set(SHUBA_CPPCHECK_COMMON_ARGS
+	"--std=c++23"
+	"--language=c++"
 	"--enable=${SHUBA_CPPCHECK_CHECKS}"
 	"--error-exitcode=1"
 	"--inline-suppr"
 	"--suppress=missingIncludeSystem"
-	"--suppress=preprocessorErrorDirective:*/third_party/JUCE/modules/juce_core/system/juce_TargetPlatform.h:224"
-	"--suppress=preprocessorErrorDirective:*/third_party/glaze/include/glaze/util/fast_float.hpp:258"
-	"--suppress=syntaxError:third_party/glaze/include/glaze/tuplet/tuple.hpp:16"
-	"--suppress=syntaxError:*/tests/B27LocalizationLanguageTests.cpp:23"
-	"--suppress=syntaxError:*/tests/C30LocalizationPresentationLayoutTests.cpp:40"
-	"--suppress=passedByValue:*/Source/Localization/CatalogDefinition.cpp:64"
-	"--suppress=uninitMemberVarNoCtor:*/Source/UI/AppShell/PhotoCoordinator.hpp:48"
-	"--suppress=uninitMemberVarNoCtor:*/Source/Localization/MessageCatalog.hpp:16"
-	"--suppress=uninitMemberVarNoCtor:*/Source/Localization/Types.hpp:121")
+	"--library=${CMAKE_SOURCE_DIR}/tools/ci/catch2.cfg"
+	"-I${CMAKE_SOURCE_DIR}/Source"
+	"-I${CMAKE_SOURCE_DIR}/tests/support")
 set(SHUBA_ANALYZER_SOURCE_FILTER "^${CMAKE_SOURCE_DIR}/(Source|tests)/")
 set(SHUBA_ANALYZER_FILE_REGEX "^${CMAKE_SOURCE_DIR}/(Source|tests)/.*\\.cpp$")
 
@@ -353,16 +353,18 @@ if(SHUBA_CPPCHECK_EXECUTABLE)
 	add_custom_target(shuba_cppcheck
 		COMMAND "${CMAKE_COMMAND}" -E make_directory
 			"${CMAKE_BINARY_DIR}/cppcheck"
+		COMMAND "${CMAKE_COMMAND}"
+			"-DCPPCHECK=${SHUBA_CPPCHECK_EXECUTABLE}"
+			"-DANALYZER_ARGS=${SHUBA_CPPCHECK_COMMON_ARGS}"
+			"-DPROBE_DIR=${CMAKE_BINARY_DIR}/cppcheck"
+			-P "${CMAKE_SOURCE_DIR}/tools/ci/CheckCppcheckCoverage.cmake"
 		COMMAND "${SHUBA_CPPCHECK_EXECUTABLE}"
-			"--project=${CMAKE_BINARY_DIR}/compile_commands.json"
-			"--file-filter=${CMAKE_SOURCE_DIR}/Source/*"
-			"--file-filter=${CMAKE_SOURCE_DIR}/tests/*"
 			${SHUBA_CPPCHECK_COMMON_ARGS}
 			"--cppcheck-build-dir=${CMAKE_BINARY_DIR}/cppcheck"
+			"${CMAKE_SOURCE_DIR}/Source" "${CMAKE_SOURCE_DIR}/tests"
 		WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-		COMMENT "Running cppcheck over Shuba host C++ targets"
-		VERBATIM
-		COMMAND_EXPAND_LISTS)
+		COMMENT "Running cppcheck over Shuba sources and tests"
+		VERBATIM)
 else()
 	add_custom_target(shuba_cppcheck
 		COMMAND "${CMAKE_COMMAND}" -E echo

@@ -73,7 +73,7 @@ When a workflow changes, keep the target on the relevant control, check its inst
 
 ## Static analysis and sanitizers
 
-The `shuba_static_checks` target runs the project Cppcheck and Clang-Tidy targets against owned [`Source`](../Source) and [`tests`](../tests) translation units. The analyzer profile deliberately has narrow documented suppressions for third-party/tool limitations; do not add broad suppressions to silence new project findings.
+The `shuba_static_checks` target runs Cppcheck and Clang-Tidy on project code. Clang-Tidy uses the host compilation database and all dependency headers. Cppcheck scans [`Source`](../Source) and [`tests`](../tests) directly in C++23 mode, including Android branches. Passing the full dependency include path can cause Cppcheck to skip whole translation units when parsing library macros. Its [Catch2 model](../tools/ci/catch2.cfg) keeps assertions and test sections visible. A [coverage check](../tools/ci/CheckCppcheckCoverage.cmake) first verifies that four intentional array errors are detected in a build-only fixture. Keep that model up to date when adopting new test macros. Document any necessary suppressions at the affected lines.
 
 The ASAN lane retains leak detection. Its sole LeakSanitizer exception is [`lsan-juce-fontconfig.supp`](../tools/ci/lsan-juce-fontconfig.supp), which matches only JUCE 9's Linux `FreeTypeTypeface::fromPattern` fallback path. It is active only for ASAN CTest runs and its expected-failure probe verifies that unrelated project leaks still fail. Reassess and remove it for any JUCE/font-backend change, upstream cleanup, or new allocation path; never replace it with `detect_leaks=0` or a broad library-level rule.
 
