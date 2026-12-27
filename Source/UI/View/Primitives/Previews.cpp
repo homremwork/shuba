@@ -728,18 +728,61 @@ void draw_list_thumbnail(juce::Graphics& graphics, juce::Rectangle<int> area,
 }
 }	 // namespace
 
+namespace {
+// Cards are cheap labels until they approach the viewport. A change to a
+// thumbnail never replaces the button, its focus, or a gesture in progress.
+template<typename Model>
+[[nodiscard]] bool update_card_thumbnail(Model& model, juce::Button& card,
+										 bool& was_visible, bool visible,
+										 bool refresh) {
+	const bool changed = visible != was_visible;
+	if (!changed && !refresh)
+		return false;
+	was_visible = visible;
+	if (changed)
+		card.setBufferedToImage(visible);
+	if (!model.load_thumbnail)
+		return false;
+	if (!visible) {
+		model.image		  = {};
+		model.state		  = PreviewImageVisualState::Loading;
+		model.placeholder = {};
+		return false;
+	}
+	if (!changed && model.state != PreviewImageVisualState::Loading)
+		return false;
+	auto loaded = model.load_thumbnail();
+	if (!changed && loaded.state == model.state && loaded.image == model.image)
+		return false;
+	model.image		  = std::move(loaded.image);
+	model.state		  = loaded.state;
+	model.placeholder = std::move(loaded.placeholder);
+	card.repaint();
+	return true;
+}
+}	 // namespace
+
 PreviewCardButtonComponent::PreviewCardButtonComponent(
 	PreviewCardContent content_value, juce::Colour background_value,
 	localization::Localization& localization_value)
 	: juce::Button(content_value.title)
 	, content(std::move(content_value))
+	, localization(localization_value)
 	, background(background_value) {
 	setDescription(juce::StringArray{
 		content.subtitle, content.metadata, content.extra,
 		preview_state_badge_text(content.state, localization_value)}
 					   .joinIntoString(", "));
 	setOpaque(true);
-	setBufferedToImage(true);
+}
+
+void PreviewCardButtonComponent::update_thumbnail(bool visible, bool refresh) {
+	if (update_card_thumbnail(content, *this, thumbnail_visible, visible,
+							  refresh))
+		setDescription(juce::StringArray{
+			content.subtitle, content.metadata, content.extra,
+			preview_state_badge_text(content.state, localization)}
+						   .joinIntoString(", "));
 }
 
 void PreviewCardButtonComponent::paintButton(juce::Graphics& graphics,
@@ -822,17 +865,25 @@ CompactStorageCardButtonComponent::CompactStorageCardButtonComponent(
 	localization::Localization& localization_value)
 	: juce::Button(content_value.name)
 	, content(std::move(content_value))
+	, localization(localization_value)
 	, background(background_value) {
 	setDescription(
 		content.item_count + ", "
 		+ preview_state_badge_text(content.state, localization_value));
 	setOpaque(true);
-	setBufferedToImage(true);
 	setEnabled(content.enabled);
 	onClick = [this] {
 		if (content.on_activate)
 			content.on_activate();
 	};
+}
+
+void CompactStorageCardButtonComponent::update_thumbnail(bool visible,
+														 bool refresh) {
+	if (update_card_thumbnail(content, *this, thumbnail_visible, visible,
+							  refresh))
+		setDescription(content.item_count + ", "
+					   + preview_state_badge_text(content.state, localization));
 }
 
 void CompactStorageCardButtonComponent::paintButton(juce::Graphics& graphics,
@@ -885,7 +936,7 @@ CompactStorageStripComponent::CompactStorageStripComponent(
 	: card_row(std::make_unique<juce::Component>())
 	, localization(localization_value) {
 	setOpaque(true);
-	setBufferedToImage(true);
+	viewport.changed = [this] { update_visible_cards(false); };
 	viewport.setViewedComponent(card_row.get(), false);
 	viewport.setScrollBarsShown(false, true, false, true);
 	viewport.setScrollBarThickness(5);
@@ -919,6 +970,22 @@ void CompactStorageStripComponent::resized() {
 		card->setBounds(x, vertical_padding, card_width, card_height);
 		x += card_width + card_gap;
 	}
+	update_visible_cards(false);
+}
+
+void CompactStorageStripComponent::update_thumbnail(bool visible,
+													bool refresh) {
+	if (visible == strip_visible && !refresh)
+		return;
+	strip_visible = visible;
+	update_visible_cards(refresh);
+}
+
+void CompactStorageStripComponent::update_visible_cards(bool refresh) {
+	const auto window = viewport.getViewArea().expanded(card_width, 0);
+	for (const auto& card : cards)
+		card->update_thumbnail(
+			strip_visible && window.intersects(card->getBounds()), refresh);
 }
 
 void CompactStorageStripComponent::paint(juce::Graphics& graphics) {

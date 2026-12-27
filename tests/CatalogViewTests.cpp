@@ -1,8 +1,10 @@
 #include "ScreenHarness.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace {
 using namespace shuba;
@@ -33,6 +35,116 @@ using test_support::ScreenHarness;
 }
 
 TEST_CASE(
+	"Only visible catalog rows retain thumbnail images and receive completion "
+	"updates",
+	"[ui][catalog][preview]") {
+	ScreenHarness screen;
+	constexpr int records = 650;
+	screen.load(many_records(records));
+	for (auto& d : screen.session.search_index.items) {
+		d.projection.representative_photo_id		= d.projection.id;
+		d.projection.representative_usable_photo_id = d.projection.id;
+	}
+	screen.filters.catalog_list.visible = records;
+	juce::Viewport viewport;
+	viewport.setBounds(0, 0, 320, 480);
+	viewport.setViewedComponent(&screen.content, false);
+	screen.content.set_viewport_height_hint(viewport.getHeight());
+	std::vector<core::StableIdentifier> requested;
+	screen.actions.request_internal_preview = [&](auto photo, auto size, auto) {
+		CHECK(size == ui::list_preview_target_size);
+		requested.push_back(photo);
+	};
+	screen.draw(&ui::ScreenRenderer::build_catalog_content);
+	auto cards = screen.children<ui::PreviewCardButtonComponent>();
+	REQUIRE(cards.size() == records);
+	REQUIRE_FALSE(requested.empty());
+	CHECK(requested.size() < 10);
+	auto complete = [&] {
+		for (auto& photo : requested) {
+			const auto key = ui::make_internal_photo_preview_identity(
+				photo, ui::list_preview_target_size);
+			REQUIRE(screen.cache.put(
+				key, platform::ImagePixels{
+						 .width = 1, .height = 1, .bytes = {30, 90, 90, 255}}));
+		}
+		requested.clear();
+		screen.content.refresh_thumbnails();
+		CHECK(requested.empty());
+		const auto loaded = std::ranges::count_if(
+			cards, [](const auto* card) { return card->has_thumbnail(); });
+		CHECK(loaded > 0);
+		CHECK(loaded < 12);
+	};
+	complete();
+	CHECK(cards.front()->has_thumbnail());
+	CHECK_FALSE(cards.back()->has_thumbnail());
+	viewport.setSize(viewport.getWidth(), 850);
+	screen.content.set_viewport_height_hint(viewport.getHeight());
+	CHECK_FALSE(requested.empty());
+	complete();
+	viewport.setSize(viewport.getWidth(), 480);
+	screen.content.set_viewport_height_hint(viewport.getHeight());
+	viewport.setViewPosition(0, screen.content.getHeight());
+	REQUIRE_FALSE(requested.empty());
+	CHECK(requested.size() < 12);
+	CHECK_FALSE(cards.front()->has_thumbnail());
+	complete();
+	CHECK(cards.back()->has_thumbnail());
+	viewport.setViewPosition(0, 0);
+	CHECK(requested.empty());
+	CHECK(cards.front()->has_thumbnail());
+	CHECK_FALSE(cards.back()->has_thumbnail());
+	CHECK(screen.children<ui::PreviewCardButtonComponent>().front()
+		  == cards.front());
+	screen.content.release_thumbnails();
+	CHECK_FALSE(cards.front()->has_thumbnail());
+	screen.content.refresh_thumbnails();
+	CHECK(cards.front()->has_thumbnail());
+	// Changing the page discards the old card registrations.
+	screen.filters.panel_visible = true;
+	screen.draw(&ui::ScreenRenderer::build_catalog_content);
+	screen.content.refresh_thumbnails();
+	CHECK(requested.empty());
+	CHECK(screen.children<ui::PreviewCardButtonComponent>().empty());
+}
+
+TEST_CASE(
+	"Horizontal storage scrolling requests only nearby photos and preserves "
+	"the buttons",
+	"[ui][catalog][preview]") {
+	ScreenHarness screen;
+	screen.load(many_records(15));
+	for (auto& d : screen.session.search_index.storages) {
+		d.projection.representative_photo_id		= d.projection.id;
+		d.projection.representative_usable_photo_id = d.projection.id;
+	}
+	int requests							= 0;
+	screen.actions.request_internal_preview = [&](auto, auto size, auto) {
+		CHECK(size == ui::compact_storage_preview_target_size);
+		++requests;
+	};
+	screen.draw(&ui::ScreenRenderer::build_catalog_content);
+	const auto cards = screen.children<ui::CompactStorageCardButtonComponent>();
+	REQUIRE(cards.size() == 12);
+	REQUIRE(requests > 0);
+	CHECK(requests <= 4);
+	const auto views = screen.children<juce::Viewport>();
+	REQUIRE(views.size() == 1);
+	auto& strip		   = *views.front();
+	const auto initial = requests;
+	strip.setViewPosition(9999, 0);
+	CHECK(requests > initial);
+	CHECK(requests <= initial + 4);
+	const auto position = strip.getViewPositionX();
+	REQUIRE(position > 0);
+	screen.content.refresh_thumbnails();
+	CHECK(strip.getViewPositionX() == position);
+	CHECK(screen.children<ui::CompactStorageCardButtonComponent>().back()
+		  == cards.back());
+}
+
+TEST_CASE(
 	"Catalog rendering limits preview work and exposes every result on request",
 	"[ui][catalog]") {
 	ScreenHarness screen;
@@ -55,7 +167,8 @@ TEST_CASE(
 	CHECK(screen.children<ui::CompactStorageCardButtonComponent>().size()
 		  == 12);
 	CHECK(screen.children<ui::PreviewCardButtonComponent>().size() == page);
-	CHECK(requests == static_cast<int>(page));
+	CHECK(requests > 0);
+	CHECK(requests < static_cast<int>(page) / 2);
 	screen.press(Message::CatalogViewAll);
 	REQUIRE(all);
 	screen.press(Message::CatalogShowMore);

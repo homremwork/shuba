@@ -162,6 +162,14 @@ private:
 	bool vertical_gesture{};
 };
 
+struct ImagePreviewRenderState final {
+	juce::Image image;
+	juce::String placeholder;
+	PreviewImageVisualState state{PreviewImageVisualState::Loading};
+};
+
+using ThumbnailLoader = std::function<ImagePreviewRenderState()>;
+
 struct PreviewCardContent final {
 	juce::Image image;
 	juce::String title;
@@ -174,6 +182,7 @@ struct PreviewCardContent final {
 	bool media_warning{};
 	juce::String placeholder;
 	PreviewImageVisualState state{PreviewImageVisualState::Loading};
+	ThumbnailLoader load_thumbnail;
 };
 
 class PreviewCardButtonComponent final : public juce::Button {
@@ -181,6 +190,11 @@ public:
 	PreviewCardButtonComponent(PreviewCardContent content_value,
 							   juce::Colour background_value,
 							   localization::Localization& localization_value);
+
+	void update_thumbnail(bool visible, bool refresh);
+	[[nodiscard]] bool has_thumbnail() const noexcept {
+		return content.image.isValid();
+	}
 
 	void paintButton(juce::Graphics& graphics, bool highlighted,
 					 bool down) override;
@@ -191,6 +205,8 @@ private:
 	void mouseUp(const juce::MouseEvent& event) override;
 
 	PreviewCardContent content;
+	localization::Localization& localization;
+	bool thumbnail_visible{};
 	juce::Colour background;
 	TouchScrollActivationGuard touch_activation_guard;
 };
@@ -204,6 +220,7 @@ struct CompactStorageCardContent final {
 	PreviewImageVisualState state{PreviewImageVisualState::Loading};
 	std::function<void()> on_activate;
 	bool enabled{true};
+	ThumbnailLoader load_thumbnail;
 };
 
 class CompactStorageCardButtonComponent final : public juce::Button {
@@ -211,6 +228,11 @@ public:
 	CompactStorageCardButtonComponent(
 		CompactStorageCardContent content_value, juce::Colour background_value,
 		localization::Localization& localization_value);
+
+	void update_thumbnail(bool visible, bool refresh);
+	[[nodiscard]] bool has_thumbnail() const noexcept {
+		return content.image.isValid();
+	}
 
 	void paintButton(juce::Graphics& graphics, bool highlighted,
 					 bool down) override;
@@ -221,6 +243,8 @@ private:
 	void mouseUp(const juce::MouseEvent& event) override;
 
 	CompactStorageCardContent content;
+	localization::Localization& localization;
+	bool thumbnail_visible{};
 	juce::Colour background;
 	TouchScrollActivationGuard touch_activation_guard;
 };
@@ -233,10 +257,22 @@ public:
 
 	[[nodiscard]] static int preferred_height() noexcept;
 
+	void update_thumbnail(bool visible, bool refresh);
 	void resized() override;
 	void paint(juce::Graphics& graphics) override;
 
 private:
+	struct StripViewport final : juce::Viewport {
+		using juce::Viewport::Viewport;
+		std::function<void()> changed;
+		void visibleAreaChanged(const juce::Rectangle<int>&) override {
+			if (changed)
+				changed();
+		}
+	};
+	void update_visible_cards(bool refresh);
+	bool strip_visible{};
+
 	static constexpr int horizontal_padding = 0;
 	static constexpr int vertical_padding	= 1;
 	static constexpr int card_width			= 150;
@@ -245,6 +281,6 @@ private:
 	std::unique_ptr<juce::Component> card_row;
 	std::vector<std::unique_ptr<CompactStorageCardButtonComponent>> cards;
 	localization::Localization& localization;
-	juce::Viewport viewport{"storage-strip-viewport"};
+	StripViewport viewport{"storage-strip-viewport"};
 };
 }	 // namespace shuba::ui

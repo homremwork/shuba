@@ -23,6 +23,9 @@ public:
 	ContentComponent();
 
 	void clear_rows();
+	void moved() override;
+	void refresh_thumbnails();
+	void release_thumbnails();
 	void mark_last_row(GuideTarget target);
 	void begin_rebuild() noexcept;
 	void end_rebuild();
@@ -68,7 +71,7 @@ public:
 								   int height);
 	void resized() override;
 	void paint(juce::Graphics& graphics) override;
-	void set_viewport_height_hint(int height) noexcept;
+	void set_viewport_height_hint(int height);
 	[[nodiscard]] int viewport_height_hint() const noexcept;
 
 private:
@@ -84,11 +87,16 @@ private:
 		std::unique_ptr<juce::Component> component;
 		int height{};
 		std::function<int(int)> measure;
+		std::function<void(bool, bool)> thumbnail;
 	};
 
 	void add_row(std::unique_ptr<juce::Component> component, int height,
-				 std::function<int(int)> measure = {});
+				 std::function<int(int)> measure		   = {},
+				 std::function<void(bool, bool)> thumbnail = {});
 
+	void update_visible_thumbnails(bool refresh);
+	std::size_t active_begin{};
+	std::size_t active_end{};
 	std::vector<Row> rows;
 	bool rebuilding{};
 	int viewport_height_hint_value{620};

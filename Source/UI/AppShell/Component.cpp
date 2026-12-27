@@ -222,8 +222,8 @@ Component::Component(CatalogSessionState session_state,
 		complete_shell_operation();
 	}});
 
-	preview_scheduler = std::make_unique<PreviewScheduler>(
-		PreviewScheduler::Dependencies{
+	preview_scheduler =
+		std::make_unique<PreviewScheduler>(PreviewScheduler::Dependencies{
 			.session				 = session,
 			.photo_display			 = photo_display,
 			.preview_cache			 = preview_cache,
@@ -232,7 +232,10 @@ Component::Component(CatalogSessionState session_state,
 			.jpeg_export_service	 = jpeg_export_service,
 			.document_export_service = document_export_service,
 			.localization			 = localization,
-			.refresh_content		 = [this] { schedule_content_refresh(); }});
+			.refresh_content		 = [this] { schedule_content_refresh(); },
+			.preview_ready			 = [this](ImagePreviewSize size) {
+		  preview_ready(size);
+	}});
 
 	route_coordinator = std::make_unique<RouteCoordinator>(
 		RouteCoordinator::Dependencies{
@@ -576,6 +579,9 @@ bool Component::handle_system_back() {
 
 void Component::handle_application_suspended() {
 	stopTimer();
+	content_refresh_pending = false;
+	if (content)
+		content->release_thumbnails();
 	if (preview_scheduler != nullptr)
 		preview_scheduler->release_disposable_preview_memory();
 	else
@@ -927,16 +933,38 @@ void Component::invalidate_staged_photo_preview(
 }
 
 void Component::schedule_content_refresh() {
+	content_refresh_pending = true;
 	startTimer(85);
+}
+
+void Component::preview_ready(ImagePreviewSize size) {
+	if (size == list_preview_target_size
+		|| size == compact_storage_preview_target_size) {
+		// Batch completions without postponing a pending search refresh.
+		if (!isTimerRunning())
+			startTimer(32);
+		return;
+	}
+	if (route.destination == RootDestination::Catalog
+		|| route.destination == RootDestination::Storages
+		|| route.destination == RootDestination::More
+		|| route.destination == RootDestination::Add
+		|| route.destination == RootDestination::BackupRecovery)
+		return;
+	schedule_content_refresh();
 }
 
 void Component::timerCallback() {
 	stopTimer();
-	refresh_content();
+	if (std::exchange(content_refresh_pending, false))
+		refresh_content();
+	else if (content)
+		content->refresh_thumbnails();
 }
 
 void Component::refresh_all() {
 	stopTimer();
+	content_refresh_pending = false;
 	refresh_controls();
 	refresh_content();
 	resized();

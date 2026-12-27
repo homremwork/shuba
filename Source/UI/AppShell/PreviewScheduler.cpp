@@ -42,7 +42,8 @@ public:
 		, jpeg_export_service(dependencies.jpeg_export_service)
 		, document_export_service(dependencies.document_export_service)
 		, localization(dependencies.localization)
-		, refresh_content_handler(std::move(dependencies.refresh_content)) {
+		, refresh_content_handler(std::move(dependencies.refresh_content))
+		, preview_ready_handler(std::move(dependencies.preview_ready)) {
 		worker = std::thread([this] { worker_loop(); });
 	}
 
@@ -539,6 +540,7 @@ private:
 				|| !take_pending_preview(result.identity, result.generation))
 				return;
 		}
+		const auto target_size = result.identity.target_size;
 		const bool stored =
 			result.succeeded && result.pixels.has_value()
 			&& preview_cache.put(result.identity, std::move(*result.pixels));
@@ -547,7 +549,9 @@ private:
 			const std::lock_guard<std::mutex> lock{mutex};
 			put_preview_failure(std::move(result.identity), std::move(message));
 		}
-		if (refresh_content_handler)
+		if (preview_ready_handler)
+			preview_ready_handler(target_size);
+		else if (refresh_content_handler)
 			refresh_content_handler();
 	}
 
@@ -559,6 +563,16 @@ private:
 		}
 		if (photo_display.requested_display_photo_id == result.photo_id
 			&& photo_display.display_request_generation == result.generation) {
+			if (result.result.status == catalog::PhotoDisplayStatus::Decoded) {
+				const std::lock_guard<std::mutex> lock{mutex};
+				std::erase_if(preview_failures,
+							  [&](const PreviewFailure& failure) {
+					return failure.identity.kind
+							   == ImagePreviewRequestKind::InternalPhoto
+						   && failure.identity.source_key
+								  == result.photo_id.value();
+				});
+			}
 			photo_display.result			 = std::move(result.result);
 			photo_display.displayed_photo_id = result.photo_id;
 			if (refresh_content_handler)
@@ -575,6 +589,7 @@ private:
 	platform::DocumentExportService& document_export_service;
 	localization::Localization& localization;
 	std::function<void()> refresh_content_handler;
+	std::function<void(ImagePreviewSize)> preview_ready_handler;
 
 	mutable std::mutex mutex;
 	std::condition_variable condition;

@@ -11,10 +11,6 @@
 
 namespace shuba::ui {
 namespace {
-constexpr ImagePreviewSize list_preview_target_size{.max_width	= 96U,
-													.max_height = 96U};
-constexpr ImagePreviewSize compact_storage_preview_target_size{
-	.max_width = 128U, .max_height = 128U};
 void set_item_summary(PreviewCardContent& card, const domain::ItemRecord& item,
 					  const catalog::ItemProjection& projection,
 					  const localization::Localization& localization) {
@@ -388,12 +384,11 @@ void ScreenRenderer::apply_representative_preview(
 		return;
 	}
 
-	const core::StableIdentifier& photo_id = *representative_usable_photo_id;
-	const ImagePreviewRenderState preview  = load_internal_preview_image(
-		photo_id, list_preview_target_size, preview_priority);
-	card.content.image		 = preview.image;
-	card.content.state		 = preview.state;
-	card.content.placeholder = preview.placeholder;
+	card.content.load_thumbnail =
+		[this, photo_id = *representative_usable_photo_id, preview_priority] {
+		return load_internal_preview_image(photo_id, list_preview_target_size,
+										   preview_priority);
+	};
 }
 
 void ScreenRenderer::apply_representative_preview(
@@ -413,16 +408,14 @@ void ScreenRenderer::apply_representative_preview(
 		return;
 	}
 
-	const core::StableIdentifier& photo_id = *representative_usable_photo_id;
-	const ImagePreviewRenderState preview  = load_internal_preview_image(
-		photo_id, compact_storage_preview_target_size, preview_priority);
-	card.image		 = preview.image;
-	card.state		 = preview.state;
-	card.placeholder = preview.placeholder;
+	card.load_thumbnail = [this, photo_id = *representative_usable_photo_id,
+						   preview_priority] {
+		return load_internal_preview_image(
+			photo_id, compact_storage_preview_target_size, preview_priority);
+	};
 }
 
-ScreenRenderer::ImagePreviewRenderState
-ScreenRenderer::load_internal_preview_image(
+ImagePreviewRenderState ScreenRenderer::load_internal_preview_image(
 	const core::StableIdentifier& photo_id, ImagePreviewSize target_size,
 	ImagePreviewRequestPriority priority) {
 	ImagePreviewRenderState state;
@@ -462,8 +455,7 @@ ScreenRenderer::load_internal_preview_image(
 	return state;
 }
 
-ScreenRenderer::ImagePreviewRenderState
-ScreenRenderer::load_staged_preview_image(
+ImagePreviewRenderState ScreenRenderer::load_staged_preview_image(
 	const PendingPhotoSource& source, ImagePreviewSize target_size,
 	ImagePreviewRequestPriority priority) {
 	ImagePreviewRenderState state;

@@ -158,33 +158,38 @@ TEST_CASE("R13 progress application cannot rebuild the routed content tree",
 
 TEST_CASE("JI.4 preview completions use the shell timer refresh boundary",
 		  "[ji4][ui][preview][static-contract]") {
-	const std::string shell_source = read_source_file("Source/UI/AppShell/Component.cpp");
-	const std::string scheduler_construction = function_body(
-		shell_source,
-		"preview_scheduler = std::make_unique<PreviewScheduler>(",
-		"route_coordinator = std::make_unique<RouteCoordinator>(");
-	REQUIRE(scheduler_construction.find(
-				".refresh_content\t\t = [this] { schedule_content_refresh(); }")
-			!= std::string::npos);
-	REQUIRE(scheduler_construction.find("[this] { refresh_content(); }")
-			== std::string::npos);
-
-	const std::string renderer_construction = function_body(
-		shell_source,
-		"screen_renderer = std::make_unique<ScreenRenderer>(",
-		"viewport.setViewedComponent(content.get(), false);");
+	// Match the callback wiring independently of clang-format line wrapping.
+	const auto compact = [](std::string value) {
+		std::erase_if(value, [](char ch) {
+			return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r';
+		});
+		return value;
+	};
+	const auto source =
+		compact(read_source_file("Source/UI/AppShell/Component.cpp"));
+	const auto scheduler = function_body(
+		source,
+		compact("preview_scheduler = std::make_unique<PreviewScheduler>("),
+		compact("route_coordinator = std::make_unique<RouteCoordinator>("));
+	REQUIRE(scheduler.contains(
+		compact(".refresh_content = [this] { schedule_content_refresh(); }")));
 	REQUIRE(
-		renderer_construction.find(".refresh_all = [this] { refresh_all(); },")
-		!= std::string::npos);
-	REQUIRE(renderer_construction.find(
-				".refresh_content = [this] { refresh_content(); }")
-			!= std::string::npos);
-
-	const std::string timer_callback =
-		function_body(shell_source, "void Component::timerCallback()",
-					  "void Component::refresh_all()");
-	REQUIRE(timer_callback.find("stopTimer()") != std::string::npos);
-	REQUIRE(timer_callback.find("refresh_content()") != std::string::npos);
+		scheduler.contains(compact(".preview_ready = [this](ImagePreviewSize "
+								   "size) { preview_ready(size); }")));
+	REQUIRE_FALSE(scheduler.contains(compact("[this] { refresh_content(); }")));
+	const auto renderer = function_body(
+		source, compact("screen_renderer = std::make_unique<ScreenRenderer>("),
+		compact("viewport.setViewedComponent(content.get(), false);"));
+	REQUIRE(
+		renderer.contains(compact(".refresh_all = [this] { refresh_all(); }")));
+	REQUIRE(renderer.contains(
+		compact(".refresh_content = [this] { refresh_content(); }")));
+	const auto timer =
+		function_body(source, compact("void Component::timerCallback()"),
+					  compact("void Component::refresh_all()"));
+	REQUIRE(timer.find("stopTimer()") != std::string::npos);
+	REQUIRE(timer.find("refresh_thumbnails()") != std::string::npos);
+	REQUIRE(timer.find("refresh_content()") != std::string::npos);
 }
 
 TEST_CASE("Maintenance document picker callbacks use shell lifetime guards",

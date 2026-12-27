@@ -48,6 +48,10 @@ struct ItemDetailAction final {
 	const catalog::ItemProjection& projection,
 	const catalog::CatalogRepositoryState& repository);
 
+inline constexpr ImagePreviewSize list_preview_target_size{.max_width  = 96U,
+														   .max_height = 96U};
+inline constexpr ImagePreviewSize compact_storage_preview_target_size{
+	.max_width = 128U, .max_height = 128U};
 inline constexpr ImagePreviewSize detail_preview_size{.max_width  = 640U,
 													  .max_height = 420U};
 
@@ -146,12 +150,6 @@ private:
 	struct PreviewCardBuildResult final {
 		PreviewCardContent content;
 	};
-	struct ImagePreviewRenderState final {
-		juce::Image image;
-		juce::String placeholder;
-		PreviewImageVisualState state{PreviewImageVisualState::Loading};
-	};
-
 	[[nodiscard]] std::string catalog_query() const;
 	[[nodiscard]] std::string storage_query() const;
 	[[nodiscard]] PreviewCardBuildResult build_item_result_preview_card(

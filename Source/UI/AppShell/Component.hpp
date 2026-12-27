@@ -169,7 +169,9 @@ private:
 		const core::StableIdentifier& photo_id);
 	void invalidate_staged_photo_preview(
 		const std::filesystem::path& staged_path);
+	bool content_refresh_pending{};
 	void schedule_content_refresh();
+	void preview_ready(ImagePreviewSize size);
 	void timerCallback() override;
 
 	Theme theme;

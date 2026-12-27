@@ -8,6 +8,7 @@ ContentComponent::ContentComponent() {
 }
 
 void ContentComponent::clear_rows() {
+	active_begin = active_end = 0;
 	rows.clear();
 	if (!rebuilding)
 		setSize(getWidth(), 1);
@@ -119,7 +120,10 @@ PreviewCardButtonComponent& ContentComponent::add_preview_card(
 		std::make_unique<PreviewCardButtonComponent>(
 			std::move(content), panel_colour(), localization);
 	PreviewCardButtonComponent& reference = *card;
-	add_row(std::move(card), height);
+	add_row(std::move(card), height, {},
+			[view = &reference](bool visible, bool refresh) {
+		view->update_thumbnail(visible, refresh);
+	});
 	return reference;
 }
 
@@ -131,7 +135,10 @@ ContentComponent::add_compact_storage_strip(
 		std::make_unique<CompactStorageStripComponent>(std::move(cards),
 													   localization);
 	CompactStorageStripComponent& reference = *strip;
-	add_row(std::move(strip), height);
+	add_row(std::move(strip), height, {},
+			[view = &reference](bool visible, bool refresh) {
+		view->update_thumbnail(visible, refresh);
+	});
 	return reference;
 }
 
@@ -207,14 +214,63 @@ void ContentComponent::resized() {
 		y += height;
 	}
 	setSize(std::max(1, getWidth()), std::max(1, y + 8));
+	update_visible_thumbnails(false);
+}
+
+void ContentComponent::moved() {
+	update_visible_thumbnails(false);
+}
+
+void ContentComponent::refresh_thumbnails() {
+	update_visible_thumbnails(true);
+}
+
+void ContentComponent::release_thumbnails() {
+	for (std::size_t i = active_begin; i < active_end; ++i)
+		if (rows[i].thumbnail)
+			rows[i].thumbnail(false, false);
+	active_begin = active_end = 0;
+}
+
+void ContentComponent::update_visible_thumbnails(bool refresh) {
+	if (rebuilding)
+		return;
+	// Keep an extra row on either side of the visible content. The rows are
+	// laid out in order, so even a long list needs just two binary searches.
+	constexpr int overscan = 120;
+	const auto first	   = std::ranges::lower_bound(
+		  rows, -getY() - overscan, {},
+		  [](const Row& row) { return row.component->getBottom(); });
+	const auto last = std::ranges::upper_bound(
+		rows, -getY() + viewport_height_hint_value + overscan, {},
+		[](const Row& row) { return row.component->getY(); });
+	const auto start = static_cast<std::size_t>(first - rows.begin());
+	const auto end	 = static_cast<std::size_t>(last - rows.begin());
+	if (!refresh && active_begin == start && active_end == end)
+		return;
+	for (std::size_t i = active_begin; i < active_end; ++i)
+		if ((i < start || i >= end) && rows[i].thumbnail)
+			rows[i].thumbnail(false, false);
+	for (std::size_t i = start; i < end; ++i)
+		if ((refresh || i < active_begin || i >= active_end)
+			&& rows[i].thumbnail)
+			rows[i].thumbnail(true, refresh);
+	active_begin = start;
+	active_end	 = end;
 }
 
 void ContentComponent::paint(juce::Graphics& graphics) {
 	graphics.fillAll(background_colour());
 }
 
-void ContentComponent::set_viewport_height_hint(int height) noexcept {
-	viewport_height_hint_value = std::max(1, height);
+void ContentComponent::set_viewport_height_hint(int height) {
+	const auto next = std::max(1, height);
+	if (next == viewport_height_hint_value)
+		return;
+	viewport_height_hint_value = next;
+	// Showing or hiding the keyboard can change only the viewport height,
+	// leaving the content's width, height and position untouched.
+	update_visible_thumbnails(false);
 }
 
 int ContentComponent::viewport_height_hint() const noexcept {
@@ -222,11 +278,13 @@ int ContentComponent::viewport_height_hint() const noexcept {
 }
 
 void ContentComponent::add_row(std::unique_ptr<juce::Component> component,
-							   int height, std::function<int(int)> measure) {
+							   int height, std::function<int(int)> measure,
+							   std::function<void(bool, bool)> thumbnail) {
 	addAndMakeVisible(*component);
 	rows.push_back(Row{.component = std::move(component),
 					   .height	  = height,
-					   .measure	  = std::move(measure)});
+					   .measure	  = std::move(measure),
+					   .thumbnail = std::move(thumbnail)});
 	if (!rebuilding)
 		resized();
 }
