@@ -18,15 +18,17 @@ struct GuideLayout final {
 	bool example{};
 };
 
+enum class GuideExit { RestorePosition, KeepHighlight };
+
 // A single input-blocking layer. Changes to the app's route, form values and
 // operation state are intentionally absent from this interface.
 class GuideOverlay final : public juce::Component {
 public:
 	struct Callbacks final {
 		std::function<juce::Rectangle<int>(GuideTarget)> locate;
-		std::function<void()> dismissed;
-		// Check presence without moving the screen behind the directory.
-		std::function<bool(GuideTarget)> available;
+		std::function<void(GuideExit)> dismissed;
+		// Find the current component without scrolling behind the directory.
+		std::function<juce::Component*(GuideTarget)> control;
 	};
 
 	GuideOverlay(localization::Localization& localization, Callbacks callbacks);
@@ -44,6 +46,7 @@ public:
 	void paint(juce::Graphics& graphics) override;
 
 private:
+	void dismiss(GuideExit exit);
 	class Presentation;
 	std::unique_ptr<Presentation> presentation;
 };

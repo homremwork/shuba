@@ -197,7 +197,7 @@ namespace {
 using namespace shuba;
 using namespace shuba::ui;
 
-void press_guide_label(GuideOverlay& overlay, const juce::String& text) {
+juce::Button* guide_button(GuideOverlay& overlay, const juce::String& text) {
 	auto find = [&](auto&& self, juce::Component& parent) -> juce::Button* {
 		for (auto* child : parent.getChildren()) {
 			if (!child->isVisible())
@@ -210,8 +210,12 @@ void press_guide_label(GuideOverlay& overlay, const juce::String& text) {
 		}
 		return nullptr;
 	};
+	return find(find, overlay);
+}
+
+void press_guide_label(GuideOverlay& overlay, const juce::String& text) {
 	CAPTURE(text.toStdString());
-	auto* button = find(find, overlay);
+	auto* button = guide_button(overlay, text);
 	REQUIRE(button != nullptr);
 	REQUIRE(button->isEnabled());
 	auto action = button->onClick;
@@ -237,8 +241,8 @@ TEST_CASE(
 		return target == GuideTarget::Edit
 				   ? juce::Rectangle<int>{32, 90, 260, 56}
 				   : juce::Rectangle<int>{};
-	}, .available = [](GuideTarget target) {
-		return target == GuideTarget::Edit;
+	}, .control = [&](GuideTarget target) -> juce::Component* {
+		return target == GuideTarget::Edit ? &screen.content : nullptr;
 	}});
 	root.addChildComponent(overlay);
 	root.setSize(340, 620);
@@ -427,7 +431,10 @@ TEST_CASE(
 		if (target == GuideTarget::Help)
 			return juce::Rectangle<int>{290, 12, 44, 48};
 		return juce::Rectangle<int>{};
-	}, .dismissed = [&] { ++dismissals; }});
+	}, .dismissed = [&](GuideExit exit) {
+		CHECK(exit == GuideExit::RestorePosition);
+		++dismissals;
+	}});
 	root.addChildComponent(overlay);
 	overlay.layout(root.getLocalBounds(), root.getLocalBounds().reduced(10));
 	CHECK_FALSE(overlay.handle_back());
@@ -533,6 +540,84 @@ TEST_CASE(
 	}
 }
 
+TEST_CASE("Show me points at live controls without pressing or blocking them",
+		  "[ui][guide][locate]") {
+	for (const auto language : {Language::English, Language::Russian}) {
+		test_support::ScreenHarness screen(language, 320);
+		juce::Component root;
+		root.setSize(320, 568);
+		root.setVisible(true);
+		auto button = std::make_unique<juce::TextButton>("Help");
+		root.addAndMakeVisible(*button);
+		button->setBounds(256, 12, 44, 48);
+		int clicks			= 0;
+		button->onClick		= [&] { ++clicks; };
+		const auto children = button->getNumChildComponents();
+		bool available		= true;
+		auto resolve		= [&](GuideTarget target) -> juce::Component* {
+			   return target == GuideTarget::Help && available ? button.get()
+																   : nullptr;
+		};
+		auto exit = GuideExit::RestorePosition;
+		GuideOverlay overlay(screen.loc, {.locate = [&](GuideTarget target) {
+			if (auto* control = resolve(target))
+				return control->getBounds();
+			return juce::Rectangle<int>{};
+		}, .dismissed = [&](GuideExit reason) {
+			exit = reason;
+		}, .control = resolve});
+		root.addChildComponent(overlay);
+		overlay.layout(root.getLocalBounds(),
+					   root.getLocalBounds().reduced(10));
+		overlay.open(Page::Catalog);
+		const auto title = juce_text(screen.loc.text(Message::GuideLocate));
+		auto* locate	 = guide_button(overlay, title);
+		REQUIRE(locate);
+		CHECK(locate->getHeight() >= 44);
+		CHECK(locate->getWidth() >= 44);
+		CHECK(locate->getDescription()
+			  == juce_text(screen.loc.text(Message::GuideLocateHint)));
+		const auto action = locate->onClick;
+		REQUIRE(action);
+		action();
+		CHECK_FALSE(overlay.isVisible());
+		CHECK(exit == GuideExit::KeepHighlight);
+		CHECK(clicks == 0);
+		REQUIRE(button->getNumChildComponents() == children + 1);
+		auto* frame = button->getChildComponent(children);
+		CHECK_FALSE(frame->isAccessible());
+		CHECK(frame->getBounds() == button->getLocalBounds());
+		CHECK(root.getComponentAt(button->getBounds().getCentre())
+			  == button.get());
+		overlay.open(Page::Catalog);
+		CHECK(button->getNumChildComponents() == children);
+		press_guide_button(overlay, screen.loc, Message::GuideNext);
+		CHECK(overlay.current_layout().example);
+		CHECK_FALSE(guide_button(overlay, title));
+		action();
+		REQUIRE(overlay.isVisible());
+		press_guide_button(overlay, screen.loc, Message::GuideIndex);
+		CHECK_FALSE(guide_button(overlay, title));
+		action();
+		CHECK(overlay.isVisible());
+		overlay.open(Page::Catalog);
+		available = false;
+		action();
+		REQUIRE(overlay.isVisible());
+		CHECK(overlay.current_layout().example);
+		CHECK_FALSE(guide_button(overlay, title));
+		available = true;
+		overlay.open(Page::Catalog);
+		action();
+		REQUIRE_FALSE(overlay.isVisible());
+		CHECK(clicks == 0);
+		button.reset();
+		overlay.refresh_target();
+		overlay.open(Page::Catalog);
+		CHECK(overlay.current_layout().example);
+	}
+}
+
 TEST_CASE(
 	"Revealing a long form row can be undone without losing changes to the "
 	"draft",
@@ -551,7 +636,12 @@ TEST_CASE(
 	const auto before = viewport.getViewPositionY();
 	GuideOverlay overlay(screen.loc, {.locate = [&](GuideTarget target) {
 		return reveal_guide_target(chrome, viewport, target);
-	}, .dismissed = [&] { viewport.setViewPosition(0, before); }});
+	}, .dismissed = [&](GuideExit exit) {
+		if (exit == GuideExit::RestorePosition)
+			viewport.setViewPosition(0, before);
+	}, .control = [&](GuideTarget target) {
+		return find_guide_target(screen.content, target);
+	}});
 	overlay.layout({0, 0, 320, 580}, {10, 10, 300, 560});
 	overlay.open(Page::Finance);
 	CHECK(viewport.getViewPositionY() > before);
@@ -559,6 +649,12 @@ TEST_CASE(
 	overlay.refresh_target();
 	overlay.close();
 	CHECK(viewport.getViewPositionY() == before);
+	overlay.open(Page::Finance);
+	const auto revealed = viewport.getViewPositionY();
+	REQUIRE(revealed > before);
+	press_guide_button(overlay, screen.loc, Message::GuideLocate);
+	REQUIRE_FALSE(overlay.isVisible());
+	CHECK(viewport.getViewPositionY() == revealed);
 	CHECK(screen.editors.item_name_editor.getText() == "Unsaved winter coat");
 	CHECK(screen.item.finance_expanded);
 	viewport.setViewedComponent(nullptr, false);

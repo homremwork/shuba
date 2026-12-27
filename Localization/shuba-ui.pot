@@ -1475,7 +1475,7 @@ msgid "Welcome to Shuba"
 msgstr ""
 
 msgctxt "guide.welcome.body"
-msgid "Keep track of your things, where they are and what you sell. This tour highlights the controls without changing your catalog."
+msgid "Track your things, where they are and what you sell. Tap Show me to find a control on your screen without pressing it."
 msgstr ""
 
 msgctxt "guide.first_item.title"
@@ -3280,6 +3280,14 @@ msgstr ""
 
 msgctxt "guide.place_remove.body"
 msgid "Tap a filter with a × to remove it. The type button clears all selected types. Other filters and your search stay in place."
+msgstr ""
+
+msgctxt "guide.action.locate"
+msgid "Show me"
+msgstr ""
+
+msgctxt "guide.action.locate_hint"
+msgid "Close the guide and highlight this control without pressing it."
 msgstr ""
 
 msgctxt "shell.operation.busy"

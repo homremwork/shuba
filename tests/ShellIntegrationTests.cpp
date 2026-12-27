@@ -336,7 +336,13 @@ void check_form_help(ShellFixture& fixture, ui::Component& shell,
 	REQUIRE(actual);
 	const auto area = guide->getLocalArea(actual, actual->getLocalBounds());
 	CHECK(guide->current_layout().highlight.intersects(area));
-	REQUIRE(shell.handle_system_back());
+	if (page == ui::GuidePage::OptionalWarning
+		|| page == ui::GuidePage::InvalidDate) {
+		fixture.press(*guide, Message::GuideLocate);
+		CHECK(ui::find_guide_target(shell, target) == actual);
+	} else {
+		REQUIRE(shell.handle_system_back());
+	}
 	REQUIRE_FALSE(active_guide(shell));
 }
 
@@ -453,7 +459,8 @@ TEST_CASE(
 	CHECK(ui::guide_chapter(current.topic).steps[current.step].target
 		  == Target::AppliedFilters);
 	CHECK_FALSE(help->current_layout().example);
-	REQUIRE(shell.handle_system_back());
+	fixture.press(*help, Message::GuideLocate);
+	REQUIRE_FALSE(active_guide(shell));
 	press_choice(Target::AppliedFilters, "Home");
 	CHECK_FALSE(ui::find_guide_target(shell, Target::AppliedFilters));
 	fixture.press(shell, Message::Filters);

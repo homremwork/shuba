@@ -26,7 +26,9 @@ Shuba — локальное Android-приложение для учёта ли
 
 Введите запрос, например **как удалить фото**, и выберите нужный шаг. Во время показа нажмите на номер шага, чтобы увидеть всю инструкцию и перейти к другому действию. Если вы закрыли инструкцию, откройте **Все инструкции → Продолжить просмотр**. Shuba помнит ваш шаг до завершения показа или закрытия приложения.
 
-Во время показа выделенные кнопки не выполняют действий. Метка **Пример** означает, что на экране учебные данные. Нажмите **×** или системную кнопку «Назад», чтобы вернуться к работе. В отладочной сборке с демокаталогом запустите показ через **?**.
+Нажмите **Показать**, чтобы закрыть инструкцию и ненадолго выделить нужную кнопку или поле. Это не нажмёт кнопку и не изменит данные. Чтобы вернуться к прежнему месту на экране, закройте инструкцию через **×** или системную кнопку «Назад». На экранах с пометкой **Пример** показаны учебные данные, поэтому кнопки **Показать** там нет.
+
+В отладочной сборке с демокаталогом запустите показ через **?**.
 
 ### Фильтры поиска
 
@@ -104,7 +106,9 @@ If Save highlights an error, tap **?** to see how to correct that field. You can
 
 Search for a task such as **delete a photo** and select a step. During a walkthrough, tap the step number to see the whole sequence and jump to another action. If you close a guide, open **All guides → Continue reading** to pick up where you left off. Shuba remembers your place until you finish a walkthrough or close the app.
 
-The guide highlights controls without activating them. **Example** marks a screen that uses sample data. Tap **×** or use Android Back to return to your work. In a debug build with the demo catalog, start the walkthrough with **?**.
+Tap **Show me** to close the guide and briefly highlight the button or field on your screen. You decide whether to use it. Close with **×** or Android Back to return to your original scroll position. Screens marked **Example** use sample data and have no **Show me** button.
+
+In a debug build with the demo catalog, start the walkthrough with **?**.
 
 ### Filtering search results
 

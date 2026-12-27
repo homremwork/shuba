@@ -90,6 +90,68 @@ struct Placement final {
 	return focus;
 }
 
+// The control owns its normal input. A transparent child follows any scrolling
+// and is detached automatically if that row disappears during a rebuild.
+class GuideHighlight final
+	: public juce::Component
+	, private juce::Timer {
+public:
+	GuideHighlight() {
+		setAccessible(false);
+		setInterceptsMouseClicks(false, false);
+	}
+
+	void show_on(juce::Component& target) {
+		clear();
+		setBounds(target.getLocalBounds());
+		target.addAndMakeVisible(*this);
+		startTimer(2500);
+	}
+
+	void clear() {
+		stopTimer();
+		if (auto* parent = getParentComponent())
+			parent->removeChildComponent(this);
+	}
+
+	void paint(juce::Graphics& g) override {
+		const auto frame = getLocalBounds().toFloat().reduced(2);
+		g.setColour(accent_colour().withAlpha(.12f));
+		g.fillRoundedRectangle(frame, 11);
+		g.setColour(background_colour().withAlpha(.75f));
+		g.drawRoundedRectangle(frame, 11, 5);
+		g.setColour(accent_colour());
+		g.drawRoundedRectangle(frame, 11, 2.5f);
+	}
+
+private:
+	void timerCallback() override { clear(); }
+};
+
+class LocateButton : public juce::TextButton {
+public:
+	void paintButton(juce::Graphics& g, bool hover, bool down) override {
+		auto box = getLocalBounds().reduced(2, 5);
+		g.setColour(down || hover || hasKeyboardFocus(false)
+						? selected_colour()
+						: surface_colour());
+		g.fillRoundedRectangle(box.toFloat(), 11);
+		g.setColour(accent_colour());
+		if (hasKeyboardFocus(false))
+			g.drawRoundedRectangle(box.toFloat(), 11, 1.3f);
+		box.reduce(5, 0);
+		if (box.getWidth() > 95) {
+			draw_icon(
+				g, Icon::Focus,
+				box.removeFromLeft(23).toFloat().withSizeKeepingCentre(17, 17),
+				accent_colour());
+		}
+		g.setFont(juce::FontOptions(14.5f, juce::Font::bold));
+		g.drawFittedText(getButtonText(), box, juce::Justification::centred, 1,
+						 .91f);
+	}
+};
+
 class StepControl : public juce::TextButton {
 public:
 	void display(GuidePosition position) {
@@ -210,6 +272,7 @@ public:
 		overlay.setFocusContainerType(
 			FocusContainerType::keyboardFocusContainer);
 		overlay.addChildComponent(directory_content);
+		overlay.addChildComponent(locate);
 		overlay.addAndMakeVisible(counter);
 		overlay.addAndMakeVisible(close_button);
 		overlay.addAndMakeVisible(previous);
@@ -220,6 +283,10 @@ public:
 		viewport.setScrollBarThickness(4);
 		viewport.setScrollOnDragMode(
 			juce::Viewport::ScrollOnDragMode::nonHover);
+		label(locate, text(Message::GuideLocate));
+		locate.setDescription(text(Message::GuideLocateHint));
+		locate.setTooltip(text(Message::GuideLocateHint));
+		locate.onClick = [this] { show_control(); };
 		label(counter, text(Message::GuideSteps));
 		label(close_button, text(Message::GuideClose));
 		label(previous, text(Message::GuideBack));
@@ -243,6 +310,23 @@ public:
 
 	[[nodiscard]] juce::String text(Message message) const {
 		return juce_text(localization.text(message));
+	}
+
+	void show_control() {
+		if (!overlay.isVisible() || directory || geometry.example
+			|| !callbacks.control)
+			return;
+		const auto target =
+			guide_chapter(current.topic).steps[current.step].target;
+		// Resolve again after asynchronous content updates. Never store a row
+		// pointer or simulate a click, especially during a confirmation.
+		auto* control = callbacks.control(target);
+		if (!control) {
+			update(true);
+			return;
+		}
+		highlight.show_on(*control);
+		overlay.dismiss(GuideExit::KeepHighlight);
 	}
 
 	void move(int direction) {
@@ -314,6 +398,7 @@ public:
 		next.setVisible(!directory);
 		counter.setVisible(!directory);
 		if (directory) {
+			locate.setVisible(false);
 			auto region =
 				safe.withSizeKeepingCentre(std::min(safe.getWidth(), 464),
 										   std::min(safe.getHeight(), 708));
@@ -385,6 +470,14 @@ public:
 							 ? Message::GuideDone
 							 : Message::GuideNext));
 		header_area = header.withTrimmedLeft(margin).withTrimmedRight(4);
+		locate.setVisible(!geometry.example && callbacks.control
+						  && header.getWidth() >= 78);
+		if (locate.isVisible()) {
+			auto space = header.withTrimmedLeft(6).withTrimmedRight(3);
+			locate.setBounds(
+				space.removeFromLeft(std::min(space.getWidth(), 128))
+					.reduced(0, 2));
+		}
 		viewport.setBounds(area.reduced(margin, 0));
 		copy.setSize(copy_width, height);
 		overlay.repaint();
@@ -468,19 +561,23 @@ public:
 		const auto count =
 			static_cast<int>(guide_chapter(current.topic).steps.size());
 		const auto step = static_cast<int>(current.step) + 1;
-		auto header		= header_area;
-		g.setFont(juce::FontOptions(14.5f, juce::Font::bold));
-		const auto tint = geometry.example ? warning_colour() : accent_colour();
-		draw_icon(
-			g,
-			geometry.example ? guide_chapter(current.topic).icon : Icon::Help,
-			header.removeFromLeft(20).toFloat().withSizeKeepingCentre(17, 17),
-			tint);
-		header.removeFromLeft(6);
-		g.setColour(tint);
-		g.drawFittedText(
-			text(geometry.example ? Message::GuideSample : Message::GuideHere),
-			header, juce::Justification::centredLeft, 2);
+		if (!locate.isVisible()) {
+			auto header = header_area;
+			g.setFont(juce::FontOptions(14.5f, juce::Font::bold));
+			const auto tint =
+				geometry.example ? warning_colour() : accent_colour();
+			draw_icon(g,
+					  geometry.example ? guide_chapter(current.topic).icon
+									   : Icon::Help,
+					  header.removeFromLeft(20).toFloat().withSizeKeepingCentre(
+						  17, 17),
+					  tint);
+			header.removeFromLeft(6);
+			g.setColour(tint);
+			g.drawFittedText(text(geometry.example ? Message::GuideSample
+												   : Message::GuideHere),
+							 header, juce::Justification::centredLeft, 2);
+		}
 		g.setColour(surface_colour());
 		g.fillRoundedRectangle(progress.toFloat(), 1.5f);
 		g.setColour(accent_colour());
@@ -507,6 +604,8 @@ public:
 	Edge edge{};
 	juce::Image background;
 	GuideCopy copy;
+	GuideHighlight highlight;
+	TouchSafeButton<LocateButton> locate;
 	GuideDirectory directory_content;
 	TouchSafeButton<StepControl> counter;
 	juce::Viewport viewport;
@@ -525,16 +624,22 @@ void GuideOverlay::layout(Rect bounds, Rect safe) {
 	const bool changed = getBounds() != bounds || presentation->safe != safe;
 	setBounds(bounds);
 	presentation->safe = safe.getIntersection(getLocalBounds());
-	if (changed && isVisible())
-		presentation->update(true);
+	if (changed) {
+		presentation->highlight.clear();
+		if (isVisible())
+			presentation->update(true);
+	}
 }
 
 void GuideOverlay::open(GuidePage page, bool directory) {
+	presentation->highlight.clear();
 	presentation->live_page = page;
 	presentation->context.reset();
 	if (page != GuidePage::Other)
-		presentation->context =
-			guide_entry(page, presentation->callbacks.available);
+		presentation->context = guide_entry(page, [this](GuideTarget target) {
+			const auto& control = presentation->callbacks.control;
+			return control && control(target) != nullptr;
+		});
 	setVisible(true);
 	toFront(false);
 	if (directory)
@@ -548,18 +653,23 @@ void GuideOverlay::show_step(GuidePosition position) {
 }
 
 void GuideOverlay::refresh_target() {
+	presentation->highlight.clear();
 	if (isVisible() && !presentation->directory
 		&& !presentation->geometry.example)
 		presentation->update(true);
 }
 
 void GuideOverlay::close() {
+	dismiss(GuideExit::RestorePosition);
+}
+
+void GuideOverlay::dismiss(GuideExit exit) {
 	if (!isVisible())
 		return;
 	setVisible(false);
 	presentation->background = {};
 	if (presentation->callbacks.dismissed)
-		presentation->callbacks.dismissed();
+		presentation->callbacks.dismissed(exit);
 }
 
 bool GuideOverlay::handle_back() {

@@ -166,7 +166,9 @@ On forms, the most immediate decision takes priority. Help explains an open conf
 
 The [guide directory](../Source/UI/Guide/GuideDirectory.cpp) searches only built-in localized topics, titles and instructions. It uses catalog text normalization with guide-specific word matching and keeps results in chapter order when scores tie. Choosing a result opens its exact step. The numbered outline centers the current step. Back clears a search, returns to the previous step from the directory, or closes the overlay. The last unfinished step lives in the overlay for the lifetime of the app shell. No query or progress is written to disk.
 
-The overlay locates controls by [semantic identifiers](../Source/UI/View/GuideTarget.hpp). The highlighted area consumes touches, including taps over a destructive action. Closing a guide restores the original scroll position. When a control is unavailable, the [example renderer](../Source/UI/Guide/GuideExample.cpp) builds an isolated, in-memory catalog and takes a snapshot of the same screen components used by the app. It has no document pickers, storage paths to user data or operation callbacks. Only the current example image is retained, and closing the guide releases it.
+The overlay locates controls by [semantic identifiers](../Source/UI/View/GuideTarget.hpp). The highlighted area consumes touches, including taps over a destructive action. Closing with × or Back restores the original scroll position. **Show me** resolves the live control again, leaves it in view and attaches a temporary outline that ignores input. It never invokes a control. Removing or rebuilding the row also removes the outline.
+
+When a control is unavailable, the [example renderer](../Source/UI/Guide/GuideExample.cpp) builds an isolated, in-memory catalog and takes a snapshot of the same screen components used by the app. It has no document pickers, storage paths to user data or operation callbacks. Only the current example image is retained, and closing the guide releases it.
 
 ## Localization
 

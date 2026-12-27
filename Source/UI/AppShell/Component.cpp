@@ -489,16 +489,17 @@ void Component::show_guide(bool directory) {
 			localization,
 			GuideOverlay::Callbacks{.locate = [this](GuideTarget target) {
 			return reveal_guide_target(*chrome, viewport, target);
-		}, .dismissed = [this] {
-			viewport.setViewPosition(0, scroll_before_guide);
+		}, .dismissed = [this](GuideExit exit) {
+			if (exit == GuideExit::RestorePosition)
+				viewport.setViewPosition(0, scroll_before_guide);
 			chrome->setAccessible(true);
 			viewport.setAccessible(true);
 			if (isShowing())
 				grabKeyboardFocus();
-		}, .available = [this](GuideTarget target) {
-			return find_guide_target(*chrome, target) != nullptr
-				   || (content
-					   && find_guide_target(*content, target) != nullptr);
+		}, .control = [this](GuideTarget target) {
+			if (auto* control = find_guide_target(*chrome, target))
+				return control;
+			return content ? find_guide_target(*content, target) : nullptr;
 		}});
 		addChildComponent(*guide);
 	}

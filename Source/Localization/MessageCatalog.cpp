@@ -811,8 +811,8 @@ constexpr std::array static_message_table{
 				  "Welcome to Shuba"},
 	StaticMessage{
 		MessageId::GuideTextWelcome, "guide.welcome.body",
-		"Keep track of your things, where they are and what you sell. This "
-		"tour highlights the controls without changing your catalog."},
+		"Track your things, where they are and what you sell. Tap Show me to "
+		"find a control on your screen without pressing it."},
 	StaticMessage{MessageId::GuideTitleFirstItem, "guide.first_item.title",
 				  "Add your first item"},
 	StaticMessage{MessageId::GuideTextFirstItem, "guide.first_item.body",
@@ -1962,6 +1962,10 @@ constexpr std::array static_message_table{
 		MessageId::GuideTextPlaceRemove, "guide.place_remove.body",
 		"Tap a filter with a × to remove it. The type button clears all "
 		"selected types. Other filters and your search stay in place."},
+	StaticMessage{MessageId::GuideLocate, "guide.action.locate", "Show me"},
+	StaticMessage{
+		MessageId::GuideLocateHint, "guide.action.locate_hint",
+		"Close the guide and highlight this control without pressing it."},
 	StaticMessage{MessageId::ShellOperationBusy, "shell.operation.busy",
 				  "An operation is already in progress."},
 	StaticMessage{MessageId::ShellOperationHeading, "shell.operation.heading",

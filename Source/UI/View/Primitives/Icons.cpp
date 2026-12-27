@@ -51,6 +51,17 @@ void trace_symbol(juce::Path& path, juce::Path& solid, Icon icon) {
 			break;
 		case Icon::None:
 			break;
+		case Icon::Focus:
+			line(8, 3, 3, 3);
+			path.lineTo(3, 8);
+			line(16, 3, 21, 3);
+			path.lineTo(21, 8);
+			line(8, 21, 3, 21);
+			path.lineTo(3, 16);
+			line(16, 21, 21, 21);
+			path.lineTo(21, 16);
+			dot(12, 12, 3);
+			break;
 		case Icon::Help:
 			path.addEllipse(2.5f, 2.5f, 19, 19);
 			path.startNewSubPath(9, 9);

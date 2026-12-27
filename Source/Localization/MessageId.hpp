@@ -825,6 +825,8 @@ enum class MessageId : std::uint16_t {
 	GuideTextFilterRemove,
 	GuideTitlePlaceRemove,
 	GuideTextPlaceRemove,
+	GuideLocate,
+	GuideLocateHint,
 	ShellOperationBusy,
 	ShellOperationHeading,
 	ShellOperationCancel,
