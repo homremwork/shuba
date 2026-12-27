@@ -96,6 +96,10 @@ struct CatalogStartupCleanupRequest final {
 [[nodiscard]] std::string previous_copy_group_name(
 	core::EpochMilliseconds timestamp,
 	const core::OperationIdentifier& operation_id);
+[[nodiscard]] std::optional<core::EpochMilliseconds> previous_copy_time(
+	std::string_view name) noexcept;
+[[nodiscard]] std::optional<core::Diagnostic> prune_previous_copies(
+	const std::filesystem::path& created_copy, std::size_t retention);
 [[nodiscard]] std::filesystem::path previous_metadata_copy_directory(
 	const std::filesystem::path& active_catalog_root,
 	std::string_view group_name);

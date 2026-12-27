@@ -200,60 +200,6 @@ namespace fs = std::filesystem;
 								 destination, error);
 }
 
-[[nodiscard]] std::optional<core::Diagnostic> cleanup_rollback_retention(
-	const std::filesystem::path& rollbacks_root, std::size_t retention) {
-	std::error_code error;
-	if (!std::filesystem::exists(rollbacks_root, error))
-		return std::nullopt;
-	if (error) {
-		return filesystem_diagnostic(
-			core::DiagnosticSeverity::RecoverableWarning,
-			"catalog-rollback-retention-failed",
-			"Full-catalog rollback root status could not be checked.",
-			rollbacks_root, error);
-	}
-
-	std::vector<std::filesystem::path> rollback_directories;
-	std::filesystem::directory_iterator iterator{rollbacks_root, error};
-	if (error) {
-		return filesystem_diagnostic(
-			core::DiagnosticSeverity::RecoverableWarning,
-			"catalog-rollback-retention-failed",
-			"Full-catalog rollback copies could not be listed.", rollbacks_root,
-			error);
-	}
-
-	for (const std::filesystem::directory_entry& entry : iterator) {
-		error.clear();
-		if (entry.is_directory(error) && !error)
-			rollback_directories.push_back(entry.path());
-	}
-
-	if (rollback_directories.size() <= retention)
-		return std::nullopt;
-
-	std::ranges::sort(rollback_directories,
-					  [](const std::filesystem::path& left,
-						 const std::filesystem::path& right) {
-		return left.filename().string() < right.filename().string();
-	});
-
-	const std::size_t remove_count = rollback_directories.size() - retention;
-	for (std::size_t index = 0U; index < remove_count; ++index) {
-		error.clear();
-		std::filesystem::remove_all(rollback_directories[index], error);
-		if (error) {
-			return filesystem_diagnostic(
-				core::DiagnosticSeverity::RecoverableWarning,
-				"catalog-rollback-retention-failed",
-				"Old full-catalog rollback copy could not be removed.",
-				rollback_directories[index], error);
-		}
-	}
-
-	return std::nullopt;
-}
-
 void mark_cancelled(CatalogReplacementResult& result) {
 	result.status	= CatalogReplacementStatus::Cancelled;
 	result.category = core::OperationResultCategory::UserCancelled;
@@ -619,10 +565,11 @@ CatalogReplacementResult CatalogReplacementUseCase::replace_with_staged_import(
 		}
 	}
 
-	result.rollback_retention_cleanup_attempted = true;
-	if (std::optional<core::Diagnostic> retention = cleanup_rollback_retention(
-			layout.catalog_rollbacks_root, request.rollback_retention)) {
-		result.add_diagnostic(std::move(*retention));
+	if (result.rollback_copy_created && result.rollback_copy_directory) {
+		result.rollback_retention_cleanup_attempted = true;
+		if (auto issue = persistence::prune_previous_copies(
+				*result.rollback_copy_directory, request.rollback_retention))
+			result.add_diagnostic(std::move(*issue));
 	}
 
 	result.status	= CatalogReplacementStatus::Replaced;

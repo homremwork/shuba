@@ -802,3 +802,34 @@ TEST_CASE(
 	CHECK(read_text(external / "data/items.jsonl").find("external-item")
 		  != std::string::npos);
 }
+
+TEST_CASE(
+	"Rollback retention preserves the immediate previous catalog despite clock "
+	"changes",
+	"[b16][retention]") {
+	ReplacementHarness harness;
+	write_catalog_files(harness.layout.active_catalog_root, make_id("old"),
+						"old-item", "Old");
+	const auto source = harness.staged_root("incoming");
+	write_catalog_files(source, make_id("new"), "new-item", "New");
+	const auto future =
+		harness.layout.catalog_rollbacks_root / "p00000000000000900000-later";
+	const auto unrelated =
+		harness.layout.catalog_rollbacks_root / "external-folder";
+	write_text(future / "manifest.json", "previous copy");
+	write_text(unrelated / "notes.txt", "do not delete");
+	auto result = harness.use_case().replace_with_staged_import(
+		{.app_private_root		= harness.app_private_root,
+		 .staged_catalog_root	= source,
+		 .replacement_confirmed = true},
+		harness.progress, harness.cancellation);
+	REQUIRE(result.succeeded());
+	CHECK_FALSE(std::filesystem::exists(future));
+	CHECK(std::filesystem::exists(unrelated / "notes.txt"));
+	REQUIRE(result.rollback_copy_directory);
+	REQUIRE(std::filesystem::exists(*result.rollback_copy_directory
+									/ "manifest.json"));
+	CHECK(read_text(*result.rollback_copy_directory / "data/items.jsonl")
+			  .find("old-item")
+		  != std::string::npos);
+}
