@@ -142,6 +142,7 @@ add_library(shuba_core
 	Source/Catalog/LocalCatalogCopies.cpp
 	Source/Catalog/PhotoExport.cpp
 	Source/Catalog/PhotoImport.cpp
+	Source/Catalog/PhotoMediaFiles.cpp
 	Source/Catalog/Search.cpp
 	Source/Core/Clock.cpp
 	Source/Core/Identifier.cpp

@@ -317,3 +317,43 @@ TEST_CASE("Startup refuses non-files and indirect canonical catalog paths",
 	check(load_session(provider, identifiers, clock, false));
 	check(ui::reload_catalog_session(before));
 }
+
+TEST_CASE("Startup excludes redirected photo media from the catalog scan",
+		  "[b17][integrity]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	TemporaryDirectory temp{"shuba-b17-physical-media"};
+	platform::LinuxFakePathProvider provider{temp.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	core::ManualClock clock{core::EpochMilliseconds{10000}};
+	const auto before = load_session(provider, identifiers, clock, true);
+	REQUIRE(before.ready_for_browsing());
+	const auto& root	= before.paths->active_catalog_root;
+	const auto photos	= root / "media/photos";
+	const auto external = temp.path() / "kept-outside";
+	fs::create_directories(photos);
+	const auto source = photos / "provided.jxl";
+	std::ofstream(source) << "provided";
+	SECTION("linked file") {
+		fs::rename(source, external);
+		fs::create_symlink(external, source);
+	}
+	SECTION("linked photo directory") {
+		fs::rename(photos, external);
+		fs::create_directory_symlink(external, photos);
+	}
+	SECTION("linked media directory") {
+		fs::rename(root / "media", external);
+		fs::create_directory_symlink(external, root / "media");
+	}
+	const auto current = ui::reload_catalog_session(before);
+	CHECK(current.degraded());
+	CHECK(current.ready_for_browsing());
+	CHECK(
+		std::ranges::any_of(current.startup_diagnostics, [](const auto& issue) {
+		return issue.code == "media_scan_unavailable";
+	}));
+	CHECK(current.repository.recovery_summary.orphan_media_count == 0);
+	CHECK(fs::exists(external));
+	CHECK(fs::exists(source));
+}

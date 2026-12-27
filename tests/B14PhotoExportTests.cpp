@@ -457,3 +457,50 @@ TEST_CASE(
 	CHECK(rejected.id() == make_id("absent"));
 	CHECK_FALSE(rejected.format());
 }
+
+TEST_CASE("B14 preview and export ignore media redirected after loading",
+		  "[b14][photo-export][photo-display][media]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	ExportHarness harness;
+	const auto item	 = make_item("owner");
+	const auto photo = make_photo("redirected", item.record.id);
+	const auto state =
+		state_with_photo(item, photo, {"media/photos/redirected.jxl"});
+	const auto root		   = harness.paths.active_catalog_root;
+	const auto media	   = root / "media/photos/redirected.jxl";
+	const auto kept		   = harness.temporary.path() / "kept";
+	const auto destination = harness.temporary.path() / "export.jpg";
+	write_text(media, "SHUBA-FAKE-JXL\n");
+	SECTION("file") {
+		fs::rename(media, kept);
+		fs::create_symlink(kept, media);
+	}
+	SECTION("photos directory") {
+		fs::rename(media.parent_path(), kept);
+		fs::create_directory_symlink(kept, media.parent_path());
+	}
+	SECTION("media directory") {
+		fs::rename(root / "media", kept);
+		fs::create_directory_symlink(kept, root / "media");
+	}
+	auto photos			 = harness.use_case(harness.jpeg);
+	const auto displayed = photos.load_photo_for_display(
+		{.photo = {state, photo.record.id}, .paths = harness.paths},
+		harness.progress, harness.cancellation);
+	CHECK(displayed.status == catalog::PhotoDisplayStatus::Broken);
+	REQUIRE(displayed.placeholder);
+	CHECK(displayed.placeholder->diagnostic_code
+		  == "photo_display_media_missing");
+	const auto exported = photos.export_photo_as_jpeg(
+		{.photo		   = {state, photo.record.id},
+		 .paths		   = harness.paths,
+		 .destination  = platform::make_local_file_destination(destination),
+		 .jpeg_quality = 90},
+		harness.progress, harness.cancellation);
+	CHECK(exported.category
+		  == core::OperationResultCategory::SourceUnavailable);
+	CHECK_FALSE(exported.temp_jpeg_written);
+	CHECK_FALSE(fs::exists(destination));
+	CHECK(fs::exists(kept));
+}

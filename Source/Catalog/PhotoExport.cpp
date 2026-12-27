@@ -1,4 +1,5 @@
 #include "Catalog/PhotoExport.hpp"
+#include "Catalog/PhotoMediaFiles.hpp"
 
 #include <filesystem>
 #include <map>
@@ -52,11 +53,6 @@ void append_diagnostics(std::vector<core::Diagnostic>& target,
 		.title			 = "Photo unavailable",
 		.message		 = std::move(message),
 		.diagnostic_code = std::move(diagnostic_code)};
-}
-
-[[nodiscard]] bool media_file_readable(const std::filesystem::path& path) {
-	std::error_code error;
-	return std::filesystem::is_regular_file(path, error) && !error;
 }
 
 [[nodiscard]] std::uint64_t file_size_or_zero(
@@ -263,7 +259,7 @@ PhotoDisplayResult PhotoExportUseCase::load_photo_for_display(
 
 	const std::filesystem::path media_path =
 		photo_media_path(request.paths.active_catalog_root, request.photo.id());
-	if (!media_file_readable(media_path)) {
+	if (!is_photo_file(request.paths.active_catalog_root, media_path)) {
 		return display_failure(
 			core::OperationResultCategory::SourceUnavailable,
 			make_diagnostic(
@@ -376,7 +372,7 @@ PhotoExportResult PhotoExportUseCase::export_photo_as_jpeg(
 	const std::filesystem::path media_path =
 		photo_media_path(request.paths.active_catalog_root, request.photo.id());
 	result.media_path = media_path;
-	if (!media_file_readable(media_path)) {
+	if (!is_photo_file(request.paths.active_catalog_root, media_path)) {
 		mark_export_failed(result,
 						   core::OperationResultCategory::SourceUnavailable);
 		append_diagnostic(

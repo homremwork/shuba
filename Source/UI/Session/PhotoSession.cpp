@@ -1,6 +1,7 @@
 #include "UI/Session/PhotoSession.hpp"
 
 #include "Catalog/CatalogRepository.hpp"
+#include "Catalog/PhotoMediaFiles.hpp"
 #include "Persistence/CatalogStorage.hpp"
 #include "Persistence/MetadataSchema.hpp"
 #include "UI/Session/CatalogStartupSession.hpp"
@@ -122,41 +123,6 @@ void append_edit_diagnostics(EntityEditResult& result,
 		"photo_delete_orphan_media_left",
 		"Photo metadata was deleted, but app-private media cleanup failed.",
 		media_path.string() + ": " + std::move(details));
-}
-
-[[nodiscard]] std::optional<EntityEditDiagnostic> cleanup_deleted_photo_media(
-	const std::filesystem::path& media_path) {
-	std::error_code status_error;
-	const bool path_exists = std::filesystem::exists(media_path, status_error);
-	if (status_error) {
-		return photo_media_cleanup_warning(
-			media_path, "status check failed: " + status_error.message());
-	}
-	if (!path_exists)
-		return std::nullopt;
-
-	status_error.clear();
-	const bool regular_file =
-		std::filesystem::is_regular_file(media_path, status_error);
-	if (status_error) {
-		return photo_media_cleanup_warning(
-			media_path, "file type check failed: " + status_error.message());
-	}
-	if (!regular_file) {
-		return photo_media_cleanup_warning(
-			media_path,
-			"expected a regular internal photo media file at cleanup time");
-	}
-
-	std::error_code media_error;
-	const bool removed = std::filesystem::remove(media_path, media_error);
-	if (media_error) {
-		return photo_media_cleanup_warning(
-			media_path, "remove failed: " + media_error.message());
-	}
-	if (!removed)
-		return photo_media_cleanup_warning(media_path, "file was not removed");
-	return std::nullopt;
 }
 
 [[nodiscard]] std::optional<EntityEditDiagnostic>
@@ -785,10 +751,10 @@ EntityEditResult delete_photo_in_session(
 
 	const std::filesystem::path media_path =
 		internal_photo_media_path(active_catalog_root, photo_id);
-	if (std::optional<EntityEditDiagnostic> diagnostic =
-			cleanup_deleted_photo_media(media_path)) {
-		append_edit_diagnostic(result, std::move(*diagnostic));
-	}
+	if (const auto error =
+			catalog::remove_photo_file(active_catalog_root, media_path))
+		append_edit_diagnostic(
+			result, photo_media_cleanup_warning(media_path, error.message()));
 
 	result.session =
 		rebuild_photo_session(request.current_session,

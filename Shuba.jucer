@@ -36,6 +36,10 @@
               file="Source/Catalog/PhotoImport.cpp"/>
         <FILE id="photoimport_hpp" name="PhotoImport.hpp" compile="0" resource="0"
               file="Source/Catalog/PhotoImport.hpp"/>
+        <FILE id="photomedia_cpp" name="PhotoMediaFiles.cpp" compile="1" resource="0"
+              file="Source/Catalog/PhotoMediaFiles.cpp"/>
+        <FILE id="photomedia_hpp" name="PhotoMediaFiles.hpp" compile="0" resource="0"
+              file="Source/Catalog/PhotoMediaFiles.hpp"/>
         <FILE id="catalogsearch_cpp" name="Search.cpp" compile="1" resource="0"
               file="Source/Catalog/Search.cpp"/>
         <FILE id="catalogsearch_hpp" name="Search.hpp" compile="0" resource="0"

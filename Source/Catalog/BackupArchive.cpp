@@ -1,5 +1,6 @@
 #include "Catalog/BackupArchive.hpp"
 #include "Catalog/BackupWorkspace.hpp"
+#include "Catalog/PhotoMediaFiles.hpp"
 #include "Persistence/CatalogStorage.hpp"
 
 #include <glaze/json.hpp>
@@ -547,55 +548,21 @@ void collect_recursive_files(
 [[nodiscard]] CatalogMediaSnapshot scan_staged_photo_media(
 	const std::filesystem::path& staged_catalog_root,
 	std::vector<core::Diagnostic>& diagnostics) {
-	CatalogMediaSnapshot snapshot;
-	const std::filesystem::path media_directory =
-		staged_catalog_root
-		/ std::filesystem::path{
-			std::string{persistence::photo_media_directory_path}};
-	std::error_code error;
-	if (!std::filesystem::exists(media_directory, error))
-		return snapshot;
-	if (error) {
-		snapshot.complete_scan_available = false;
-		append_diagnostic(
-			diagnostics,
-			make_diagnostic(core::DiagnosticSeverity::DegradedLoad,
-							"staged-media-scan-unavailable",
-							"Staged media directory could not be inspected.",
-							error.message()));
-		return snapshot;
-	}
-	if (!directory_exists(media_directory)) {
+	auto scan = scan_photo_media_files(staged_catalog_root);
+	if (scan.issue == PhotoScanIssue::InvalidDirectory)
 		append_diagnostic(
 			diagnostics,
 			make_diagnostic(core::DiagnosticSeverity::FatalCatalogError,
 							"staged-media-path-not-directory",
-							"Staged media path is not a directory.",
-							media_directory.string()));
-		return snapshot;
-	}
-
-	std::filesystem::directory_iterator iterator{media_directory, error};
-	if (error) {
-		snapshot.complete_scan_available = false;
+							"Staged media path is not a directory."));
+	else if (scan.issue != PhotoScanIssue::None)
 		append_diagnostic(
 			diagnostics,
-			make_diagnostic(core::DiagnosticSeverity::DegradedLoad,
-							"staged-media-scan-unavailable",
-							"Staged media directory could not be scanned.",
-							error.message()));
-		return snapshot;
-	}
-
-	for (const std::filesystem::directory_entry& entry : iterator) {
-		error.clear();
-		if (!entry.is_regular_file(error) || error)
-			continue;
-		snapshot.readable_photo_media_files.push_back(
-			generic_relative_path(staged_catalog_root, entry.path()));
-	}
-	std::ranges::sort(snapshot.readable_photo_media_files);
-	return snapshot;
+			make_diagnostic(
+				core::DiagnosticSeverity::DegradedLoad,
+				"staged-media-scan-unavailable",
+				"Some staged media paths could not be read as regular files."));
+	return std::move(scan.media);
 }
 
 void validate_required_path_not_directory(

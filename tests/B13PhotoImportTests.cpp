@@ -630,3 +630,48 @@ TEST_CASE(
 		result.updated_state.photo_index_by_id.at("photo-first"));
 	CHECK(first.record.is_main);
 }
+
+TEST_CASE("B13 imports never write through a redirected media folder",
+		  "[b13][photo-import][media]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	ImportHarness harness;
+	const auto source  = harness.temporary.path() / "incoming.png";
+	const auto outside = harness.temporary.path() / "kept";
+	const auto root	   = harness.paths.active_catalog_root;
+	const auto item	   = make_item("item-owner");
+	write_text(source, "source");
+	fs::create_directories(outside);
+	bool redirected = true;
+	SECTION("media folder") {
+		fs::rename(root / "media", root / "parked");
+		fs::create_directory_symlink(outside, root / "media");
+	}
+	SECTION("photos folder") {
+		fs::rename(root / "media/photos", root / "parked");
+		fs::create_directory_symlink(outside, root / "media/photos");
+	}
+	SECTION("an absent media folder is created on first import") {
+		fs::rename(root / "media", root / "parked");
+		redirected = false;
+	}
+	harness.identifiers.script_stable_identifier("new-media");
+	const auto result = harness.use_case().import_photos(
+		{.current_state = state_with_item(item),
+		 .paths			= harness.paths,
+		 .owner = {.type = domain::PhotoOwnerType::Item, .id = item.record.id},
+		 .sources = {platform::make_local_file_source(source, "source.png")},
+		 .create_previous_copy = false},
+		harness.progress, harness.cancellation);
+	CHECK(fs::is_empty(outside));
+	CHECK(read_text(source) == "source");
+	if (redirected) {
+		CHECK_FALSE(result.metadata_changed);
+		CHECK_FALSE(fs::exists(root / "data/photos.jsonl"));
+		CHECK(has_diagnostic_code(result.diagnostics,
+								  "photo_import_media_unavailable"));
+	} else {
+		CHECK(result.success_count == 1);
+		CHECK(fs::is_regular_file(root / "media/photos/new-media.jxl"));
+	}
+}

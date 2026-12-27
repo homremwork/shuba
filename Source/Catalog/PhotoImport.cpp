@@ -1,4 +1,5 @@
 #include "Catalog/PhotoImport.hpp"
+#include "Catalog/PhotoMediaFiles.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -172,57 +173,15 @@ void append_diagnostics(PhotoImportSummary& summary,
 						   diagnostic.details);
 }
 
-[[nodiscard]] CatalogMediaSnapshot scan_photo_media(
-	const std::filesystem::path& active_catalog_root) {
-	CatalogMediaSnapshot snapshot;
-	const std::filesystem::path media_directory =
-		active_catalog_root
-		/ std::filesystem::path{
-			std::string{persistence::photo_media_directory_path}};
-
-	std::error_code error;
-	if (!std::filesystem::exists(media_directory, error)) {
-		if (error)
-			snapshot.complete_scan_available = false;
-		return snapshot;
-	}
-	if (error) {
-		snapshot.complete_scan_available = false;
-		return snapshot;
-	}
-
-	std::filesystem::directory_iterator iterator{media_directory, error};
-	if (error) {
-		snapshot.complete_scan_available = false;
-		return snapshot;
-	}
-
-	for (const std::filesystem::directory_entry& entry : iterator) {
-		error.clear();
-		if (!entry.is_regular_file(error) || error)
-			continue;
-
-		std::filesystem::path relative_path =
-			std::filesystem::path{
-				std::string{persistence::photo_media_directory_path}}
-			/ entry.path().filename();
-		snapshot.readable_photo_media_files.push_back(
-			relative_path.generic_string());
-	}
-
-	std::ranges::sort(snapshot.readable_photo_media_files);
-	return snapshot;
-}
-
 [[nodiscard]] CatalogRepositoryState rebuild_state(
 	const CatalogRepositoryState& current_state,
 	const std::vector<persistence::PhotoEnvelope>& photos,
 	const std::filesystem::path& active_catalog_root) {
-	return build_catalog_repository(
-		CatalogRepositoryInput{.items	 = current_state.items,
-							   .storages = current_state.storages,
-							   .photos	 = photos,
-							   .media = scan_photo_media(active_catalog_root)});
+	return build_catalog_repository(CatalogRepositoryInput{
+		.items	  = current_state.items,
+		.storages = current_state.storages,
+		.photos	  = photos,
+		.media	  = scan_photo_media_files(active_catalog_root).media});
 }
 
 void cleanup_staged_source(PhotoImportSummary& summary,
@@ -245,14 +204,14 @@ void cleanup_staged_source(PhotoImportSummary& summary,
 	}
 }
 
-void cleanup_media_file(PhotoImportSummary& summary,
+void cleanup_media_file(const std::filesystem::path& root,
+						PhotoImportSummary& summary,
 						PhotoImportPhotoResult& photo_result) {
 	if (!photo_result.media_path.has_value())
 		return;
 
 	photo_result.media_cleanup_attempted = true;
-	std::error_code error;
-	std::filesystem::remove(*photo_result.media_path, error);
+	const auto error = remove_photo_file(root, *photo_result.media_path);
 	if (error) {
 		photo_result.orphan_media_left = true;
 		append_diagnostic(
@@ -467,6 +426,18 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 		photo_result.photo_id			= photo_id;
 		const auto media_path =
 			photo_media_path(request.paths.active_catalog_root, photo_id);
+		if (!prepare_photo_directory(request.paths.active_catalog_root)) {
+			mark_failed(photo_result,
+						core::OperationResultCategory::DestinationUnavailable);
+			append_diagnostic(
+				summary, photo_result,
+				make_diagnostic(
+					core::DiagnosticSeverity::WriteBlockingError,
+					"photo_import_media_unavailable",
+					"Photo media must use a real directory in the catalog."));
+			summary.photos.push_back(std::move(photo_result));
+			continue;
+		}
 		std::error_code status_error;
 		const auto status =
 			std::filesystem::symlink_status(media_path, status_error);
@@ -622,7 +593,8 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 
 		photo_result.media_written = true;
 		if (operation.cancellation_requested()) {
-			cleanup_media_file(summary, photo_result);
+			cleanup_media_file(request.paths.active_catalog_root, summary,
+							   photo_result);
 			cleanup_staged_source(summary, photo_result);
 			mark_cancelled(photo_result);
 			summary.photos.push_back(std::move(photo_result));
@@ -642,7 +614,8 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 			persistence::write_photo_jsonl(candidate_photos,
 										   request.retained_quarantine);
 		if (!photos_jsonl.succeeded()) {
-			cleanup_media_file(summary, photo_result);
+			cleanup_media_file(request.paths.active_catalog_root, summary,
+							   photo_result);
 			cleanup_staged_source(summary, photo_result);
 			mark_failed(photo_result,
 						core::OperationResultCategory::InternalError);
@@ -681,7 +654,8 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 					.create_previous_copy = request.create_previous_copy});
 		append_diagnostics(summary, photo_result, committed.diagnostics);
 		if (committed.failed()) {
-			cleanup_media_file(summary, photo_result);
+			cleanup_media_file(request.paths.active_catalog_root, summary,
+							   photo_result);
 			cleanup_staged_source(summary, photo_result);
 			mark_failed(photo_result, committed.category);
 			summary.photos.push_back(std::move(photo_result));

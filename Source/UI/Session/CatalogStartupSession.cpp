@@ -3,6 +3,7 @@
 #include "UI/Session/AndroidPreviousExitArtifacts.hpp"
 #include "UI/Session/StartupRecoverySession.hpp"
 
+#include "Catalog/PhotoMediaFiles.hpp"
 #include "Persistence/CatalogStorage.hpp"
 #include "Persistence/MetadataSchema.hpp"
 
@@ -21,7 +22,6 @@
 
 namespace shuba::ui {
 namespace {
-using shuba::catalog::CatalogMediaSnapshot;
 using shuba::catalog::expected_photo_media_file_name;
 using shuba::core::Diagnostic;
 using shuba::core::DiagnosticSeverity;
@@ -275,54 +275,6 @@ void parse_singleton_metadata(CatalogSessionState& state,
 	}
 }
 
-[[nodiscard]] CatalogMediaSnapshot scan_photo_media(
-	const std::filesystem::path& active_catalog_root,
-	std::vector<Diagnostic>& diagnostics) {
-	CatalogMediaSnapshot snapshot;
-	const std::filesystem::path media_directory =
-		active_catalog_root
-		/ std::filesystem::path{
-			std::string{persistence::photo_media_directory_path}};
-
-	std::error_code error;
-	const bool exists = std::filesystem::exists(media_directory, error);
-	if (error) {
-		snapshot.complete_scan_available = false;
-		diagnostics.push_back(make_diagnostic(
-			DiagnosticSeverity::DegradedLoad, "media_scan_unavailable",
-			"Photo media directory status could not be checked.",
-			error.message()));
-		return snapshot;
-	}
-	if (!exists)
-		return snapshot;
-
-	std::filesystem::directory_iterator iterator{media_directory, error};
-	if (error) {
-		snapshot.complete_scan_available = false;
-		diagnostics.push_back(make_diagnostic(
-			DiagnosticSeverity::DegradedLoad, "media_scan_unavailable",
-			"Photo media directory could not be scanned.", error.message()));
-		return snapshot;
-	}
-
-	for (const std::filesystem::directory_entry& entry : iterator) {
-		error.clear();
-		if (!entry.is_regular_file(error) || error)
-			continue;
-
-		std::filesystem::path relative_path =
-			std::filesystem::path{
-				std::string{persistence::photo_media_directory_path}}
-			/ entry.path().filename();
-		snapshot.readable_photo_media_files.push_back(
-			relative_path.generic_string());
-	}
-
-	std::ranges::sort(snapshot.readable_photo_media_files);
-	return snapshot;
-}
-
 [[nodiscard]] StableIdentifier stable_id(std::string text) {
 	std::optional<StableIdentifier> identifier =
 		StableIdentifier::try_create_file_safe(std::move(text));
@@ -530,14 +482,12 @@ void parse_singleton_metadata(CatalogSessionState& state,
 		active_catalog_root
 		/ std::filesystem::path{
 			std::string{persistence::photo_media_directory_path}};
-	std::error_code error;
-	std::filesystem::create_directories(media_directory, error);
-	if (error) {
-		return make_diagnostic(DiagnosticSeverity::RecoverableWarning,
-							   "debug_demo_media_unavailable",
-							   "Debug demo photo media directory could not be "
-							   "created.",
-							   error.message());
+	if (!catalog::prepare_photo_directory(active_catalog_root)) {
+		return make_diagnostic(
+			DiagnosticSeverity::RecoverableWarning,
+			"debug_demo_media_unavailable",
+			"Debug demo photo media directory could not be created.",
+			media_directory.string());
 	}
 
 	for (const persistence::PhotoEnvelope& photo : photos) {
@@ -546,7 +496,7 @@ void parse_singleton_metadata(CatalogSessionState& state,
 
 		const std::filesystem::path path =
 			media_directory / expected_photo_media_file_name(photo.record.id);
-		std::ofstream output{path, std::ios::binary | std::ios::trunc};
+		std::ofstream output{path, std::ios::binary | std::ios::noreplace};
 		if (!output) {
 			return make_diagnostic(
 				DiagnosticSeverity::RecoverableWarning,
@@ -729,12 +679,18 @@ void parse_singleton_metadata(CatalogSessionState& state,
 
 void refresh_projections(CatalogSessionState& state,
 						 const std::filesystem::path& root) {
-	CatalogMediaSnapshot media =
-		scan_photo_media(root, state.startup_diagnostics);
-	const bool media_scan_degraded = !media.complete_scan_available;
-	state.repository			   = catalog::build_catalog_repository(
-		  catalog::make_catalog_repository_input(state.load_result,
-															 std::move(media)));
+	auto scan = catalog::scan_photo_media_files(root);
+	const bool media_scan_degraded =
+		scan.issue != catalog::PhotoScanIssue::None;
+	if (media_scan_degraded)
+		state.startup_diagnostics.push_back(make_diagnostic(
+			DiagnosticSeverity::DegradedLoad, "media_scan_unavailable",
+			"Some photo media paths could not be read as regular files in the "
+			"catalog.",
+			(root / persistence::photo_media_directory_path).string()));
+	state.repository = catalog::build_catalog_repository(
+		catalog::make_catalog_repository_input(state.load_result,
+											   std::move(scan.media)));
 	state.search_index = catalog::build_search_index(state.repository);
 	state.load_status  = combine_load_status(
 		 state.load_result.load_status, state.load_result.diagnostics,

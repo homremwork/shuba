@@ -733,9 +733,20 @@ TEST_CASE("B19 delete photo reports orphan media warning after cleanup failure",
 		/ "media/photos/photo-b19-delete-media-failure-b.jxl";
 	REQUIRE(std::filesystem::exists(deleted_media_path));
 	REQUIRE(std::filesystem::exists(remaining_media_path));
-	std::filesystem::remove(deleted_media_path);
-	std::filesystem::create_directory(deleted_media_path);
-	REQUIRE(std::filesystem::is_directory(deleted_media_path));
+	const auto outside = temporary.path() / "kept-outside";
+	SECTION("an unexpected directory is left intact") {
+		std::filesystem::remove(deleted_media_path);
+		std::filesystem::create_directory(deleted_media_path);
+	}
+	SECTION("an external file is never removed through a linked parent") {
+		std::filesystem::rename(deleted_media_path.parent_path(), outside);
+		std::filesystem::create_directory_symlink(
+			outside, deleted_media_path.parent_path());
+	}
+	SECTION("an unexpected symbolic link is left untouched") {
+		std::filesystem::rename(deleted_media_path, outside);
+		std::filesystem::create_symlink(outside, deleted_media_path);
+	}
 
 	identifiers.script_operation_identifier(
 		"operation-delete-b19-media-cleanup-failure");
@@ -754,7 +765,7 @@ TEST_CASE("B19 delete photo reports orphan media warning after cleanup failure",
 				.at("item-b19-delete-media-failure")
 				.representative_photo_id
 			== make_id("photo-b19-delete-media-failure-b"));
-	REQUIRE(std::filesystem::is_directory(deleted_media_path));
+	REQUIRE(std::filesystem::exists(deleted_media_path));
 	REQUIRE(std::filesystem::exists(remaining_media_path));
 	REQUIRE(read_text(deleted.session.paths->active_catalog_root
 					  / "data/items.jsonl")

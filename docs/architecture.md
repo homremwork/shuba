@@ -88,6 +88,10 @@ The app-private container also separates the active catalog, full-catalog rollba
 
 ### Writes, loading, and fatal states
 
+Startup and backup review [read each metadata file](../Source/Persistence/CatalogStorage.cpp) from a regular file under a physical catalog directory. The reader checks the length and end of the stream. An empty table is valid. An incomplete read or redirected path blocks normal loading.
+
+[Photo media access](../Source/Catalog/PhotoMediaFiles.cpp) checks the catalog, media directory and file before reading or cleaning up a photo. Scans ignore symbolic links and report a degraded load. An import can create missing directories after restoring a catalog without media. If a location is blocked, the original paths remain untouched.
+
 Metadata changes pass through [`commit_metadata_file()`](../Source/Persistence/CatalogStorage.hpp:105): validate serialized text, write a temporary sibling, retain a bounded previous copy when requested, atomically replace the canonical file, and report cleanup warnings. The default retention for individual metadata-copy groups is defined in [`default_previous_metadata_copy_retention`](../Source/Persistence/CatalogStorage.hpp:27).
 
 [`load_catalog_jsonl()`](../Source/Persistence/JsonlCatalog.hpp:160) evaluates entity files line by line. Invalid lines produce diagnostics and [`QuarantineEntry`](../Source/Persistence/JsonlCatalog.hpp:76) data; a [`RecoveryReport`](../Source/Persistence/JsonlCatalog.hpp:123) records the outcome. The catalog load status is normal, degraded, or fatal via [`CatalogLoadStatus`](../Source/Persistence/JsonlCatalog.hpp:45):
