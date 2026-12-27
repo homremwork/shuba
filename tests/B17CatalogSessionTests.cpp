@@ -235,7 +235,7 @@ TEST_CASE(
 		std::filesystem::create_directories(active);
 		std::filesystem::copy(parked, active,
 							  std::filesystem::copy_options::recursive);
-		std::ofstream(active / "data/items.jsonl", std::ios::trunc);
+		std::filesystem::resize_file(active / "data/items.jsonl", 0);
 		const auto result = load_session(provider, identifiers, clock, false);
 		CHECK(result.ready_for_browsing());
 		CHECK(result.repository.items.empty());

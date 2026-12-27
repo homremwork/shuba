@@ -150,7 +150,7 @@ PlatformValueResult<Directory> read_directory(std::istream& source,
 	auto at = location->start;
 	// A full classic archive with 65,535 ordinary catalog paths fits here.
 	// Do not retain hundreds of MiB of unusually long path strings on a phone.
-	std::size_t remaining_name_bytes = 32U * 1024U * 1024U;
+	std::size_t remaining_name_bytes = std::size_t{32} * 1024 * 1024;
 	for (std::size_t i = 0; i < location->count; ++i) {
 		if (cancellation.cancellation_requested())
 			return platform_value_user_cancelled<Directory>();

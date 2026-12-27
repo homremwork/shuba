@@ -42,6 +42,7 @@ template<typename Envelopes, typename Classifier>
 				std::max(found->second, entry.record.timestamps.updated_at);
 	}
 	std::vector<std::string> labels;
+	labels.reserve(timestamps.size());
 	for (const auto& entry : timestamps)
 		labels.push_back(entry.first);
 	std::ranges::stable_sort(
@@ -114,6 +115,7 @@ void ScreenRenderer::add_identity_fields(domain::PhotoOwnerType owner) {
 		return record.storage_type;
 	});
 	std::vector<Choice> choices;
+	choices.reserve(labels.size());
 	for (const auto& label : labels) {
 		choices.push_back(
 			{.label	   = juce_text(label),

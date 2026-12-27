@@ -59,7 +59,7 @@ using Message = localization::MessageId;
 	for (int y = 62; y < 145; y += 17)
 		g.fillEllipse(99.0f, static_cast<float>(y), 4.0f, 4.0f);
 	platform::ImagePixels result{.width = size, .height = size};
-	result.bytes.reserve(size * size * 4);
+	result.bytes.reserve(std::size_t{size} * size * 4);
 	const juce::Image::BitmapData pixels(image,
 										 juce::Image::BitmapData::readOnly);
 	for (int y = 0; y < size; ++y)

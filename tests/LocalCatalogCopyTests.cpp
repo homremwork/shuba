@@ -46,7 +46,8 @@ void make_catalog(const fs::path& root, std::string id) {
 		root / "data/photos.jsonl",
 		R"({"id":"photo","schemaVersion":1,"ownerType":"item","ownerId":"item","mediaFormat":"jxl","sortOrder":1,"isMain":true,"createdAt":5,"updatedAt":6})"
 		"\n");
-	write(root / "media/photos/photo.jxl", std::string(512 * 1024, 'x'));
+	write(root / "media/photos/photo.jxl",
+		  std::string(std::size_t{512} * 1024, 'x'));
 }
 
 struct LocalCopies {

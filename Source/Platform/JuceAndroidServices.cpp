@@ -431,7 +431,7 @@ core::OperationResult JuceAndroidPhotoSelectionService::request_photo_selection(
 	active_chooser->chooser->launchAsync(
 		flags, [this, completion = std::move(completion)](
 				   const juce::FileChooser& chooser) mutable {
-		const juce::Array<juce::URL> urls = chooser.getURLResults();
+		const auto& urls = chooser.getURLResults();
 		std::unique_ptr<ActiveChooser> finished_chooser =
 			std::move(active_chooser);
 		if (urls.isEmpty()) {
@@ -485,7 +485,7 @@ JuceAndroidDocumentImportService::request_import_document_selection(
 			| juce::FileBrowserComponent::canSelectFiles,
 		[this, completion = std::move(completion)](
 			const juce::FileChooser& chooser) mutable {
-		const juce::Array<juce::URL> urls = chooser.getURLResults();
+		const auto& urls = chooser.getURLResults();
 		std::unique_ptr<ActiveChooser> finished_chooser =
 			std::move(active_chooser);
 		if (urls.isEmpty()) {
@@ -542,7 +542,7 @@ JuceAndroidDocumentExportService::request_export_destination_selection(
 			| juce::FileBrowserComponent::canSelectFiles,
 		[this, completion = std::move(completion)](
 			const juce::FileChooser& chooser) mutable {
-		const juce::Array<juce::URL> urls = chooser.getURLResults();
+		const auto& urls = chooser.getURLResults();
 		std::unique_ptr<ActiveChooser> finished_chooser =
 			std::move(active_chooser);
 		if (urls.isEmpty()) {

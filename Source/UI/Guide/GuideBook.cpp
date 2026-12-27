@@ -565,7 +565,6 @@ GuidePosition guide_entry(GuidePage page,
 			case Page::ItemForm:
 				return Topic::NewItem;
 			case Page::StorageForm:
-				return Topic::NewStorage;
 			case Page::EditStorage:
 				return Topic::NewStorage;
 			case Page::Storage:

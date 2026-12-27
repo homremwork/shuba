@@ -84,7 +84,7 @@ TEST_CASE_METHOD(
 		data  = std::string("abc\0df", 6);
 	}
 	SECTION("several output buffers") {
-		data = std::string(512 * 1024, 'k');
+		data = std::string(std::size_t{512} * 1024, 'k');
 	}
 	make(data, level, "Фото/синяя куртка.jxl");
 	const auto inspected = inspect();
@@ -249,7 +249,7 @@ TEST_CASE_METHOD(
 	ArchiveFixture,
 	"A cancellation during large ZIP entries cleans up the partial file",
 	"[zip]") {
-	make(std::string(1024 * 1024, 'b'), 6);
+	make(std::string(std::size_t{1024} * 1024, 'b'), 6);
 	struct CancelDuringExtraction final
 		: platform::ProgressSink
 		, platform::CancellationToken {
@@ -330,7 +330,7 @@ TEST_CASE_METHOD(ArchiveFixture,
 				 "unfinished archive",
 				 "[zip]") {
 	const auto source = paths.root() / "input";
-	write_data(source, std::string(1024 * 1024, 'z'));
+	write_data(source, std::string(std::size_t{1024} * 1024, 'z'));
 	struct CancelDuringWrite final
 		: platform::ProgressSink
 		, platform::CancellationToken {

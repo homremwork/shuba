@@ -145,7 +145,7 @@ TEST_CASE(
 		event.total_units	= std::numeric_limits<std::uint64_t>::max();
 		event.current_units = *event.total_units - 1;
 		CHECK(render().summary.contains("99%"));
-		event.current_units = *event.total_units;
+		event.current_units = event.total_units;
 		CHECK(render().summary.contains("100%"));
 		event.total_units = 0;
 		CHECK_FALSE(render().fraction);

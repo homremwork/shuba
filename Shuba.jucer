@@ -87,6 +87,8 @@
               resource="0" file="Source/Localization/CatalogDefinition.cpp"/>
         <FILE id="localizationformatting_cpp" name="Formatting.cpp" compile="1"
               resource="0" file="Source/Localization/Formatting.cpp"/>
+        <FILE id="localizationguidemessages_hpp" name="GuideMessages.hpp" compile="0"
+              resource="0" file="Source/Localization/GuideMessages.hpp"/>
         <FILE id="localizationmessagecatalog_hpp" name="MessageCatalog.hpp"
               compile="0" resource="0" file="Source/Localization/MessageCatalog.hpp"/>
         <FILE id="localizationmessagecatalog_cpp" name="MessageCatalog.cpp"

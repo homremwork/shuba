@@ -3594,7 +3594,7 @@ msgstr "Проверьте пропущенные строки"
 
 msgctxt "guide.recovery.details.body"
 msgid "Open technical details for IDs and line numbers. An unreadable record has no link to open. Save a separate ZIP before restoring an earlier catalog."
-msgstr "В технических данных есть номера строк и идентификаторы. Нечитаемую запись открыть нельзя. Перед восстановлением прежнего каталога сохраните отдельный ZIP."
+msgstr "В технических данных есть ID и номера строк. Нечитаемую запись открыть нельзя. Перед восстановлением сохраните отдельный ZIP."
 
 msgctxt "guide.photo.quick_export.title"
 msgid "Save a JPEG from the album"
