@@ -72,6 +72,19 @@ std::vector<Property> backup_issues(
 	const localization::Localization& localization,
 	const catalog::StagedCatalogValidationResult* pending) {
 	std::vector<Property> issues;
+	if (pending) {
+		const auto missing_list = [&](BackupText title, bool missing) {
+			if (missing)
+				issues.push_back({juce_text(localization.text(title)),
+								  juce_text(localization.text(
+									  BackupText::BackupEmptyList))});
+		};
+		missing_list(BackupText::CatalogHeadingItems,
+					 pending->defaults.items_missing);
+		missing_list(BackupText::CatalogHeadingStorages,
+					 pending->defaults.storages_missing);
+		missing_list(BackupText::DeckHeading, pending->defaults.photos_missing);
+	}
 	const auto add = [&](BackupText key, std::uint64_t count) {
 		if (count)
 			issues.push_back(
@@ -363,6 +376,12 @@ void ScreenRenderer::build_backup_review() {
 	if (review.runtime_files_excluded)
 		content->add_label(text(Message::BackupRuntimeFilesExcluded), 48,
 						   warning_panel_colour(), true);
+	if (review.defaults.settings != catalog::SettingsRecovery::None)
+		content->add_label(
+			text(review.defaults.settings == catalog::SettingsRecovery::Invalid
+					 ? Message::BackupKeepInvalidSettings
+					 : Message::BackupUseDefaultSettings),
+			48, warning_panel_colour());
 	if (review.load_status == persistence::CatalogLoadStatus::Degraded) {
 		content->add_label(text(Message::RecoveryDegradedImportConfirmation),
 						   48, warning_panel_colour(), true);

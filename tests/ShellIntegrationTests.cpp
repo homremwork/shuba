@@ -12,6 +12,7 @@
 #include <fstream>
 #include <map>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace {
@@ -219,7 +220,8 @@ void press_copy(ui::Component& shell) {
 }
 
 fs::path backup_for(ShellFixture& fixture,
-					const ui::CatalogSessionState& session, bool incomplete) {
+					const ui::CatalogSessionState& session, bool incomplete,
+					std::string_view omit = {}) {
 	const auto destination = fixture.files.root() / "original.zip";
 	if (incomplete)
 		std::ofstream{session.paths->active_catalog_root / "data/items.jsonl"}
@@ -227,9 +229,12 @@ fs::path backup_for(ShellFixture& fixture,
 	platform::ZipArchiveBuildRequest request{.output_path = destination};
 	for (const auto* name :
 		 {"manifest.json", "settings.json", "data/items.jsonl",
-		  "data/storages.jsonl", "data/photos.jsonl"})
+		  "data/storages.jsonl", "data/photos.jsonl"}) {
+		if (omit == name)
+			continue;
 		request.entries.push_back(
 			{session.paths->active_catalog_root / name, name});
+	}
 	platform::JuceZipArchiveService zip;
 	platform::NeverCancelledToken token;
 	platform::ProgressCollector events;
@@ -386,6 +391,47 @@ TEST_CASE(
 		shell, ui::juce_text(fixture.loc.text(Message::BackupReviewChanged))));
 	CHECK(before == fixture.snapshot());
 	CHECK(fixture.load().catalog_id == original.catalog_id);
+}
+
+TEST_CASE(
+	"Restoring an incomplete ZIP shows the defaults and can be reopened after "
+	"the shell closes",
+	"[ui][backup][shell][partial]") {
+	ShellFixture fixture;
+	ShellFixture second;
+	auto original = fixture.load();
+	auto incoming = second.load();
+	std::ofstream{incoming.paths->active_catalog_root / "settings.json"}
+		<< "{damaged";
+	const auto archive =
+		backup_for(second, incoming, false, "data/storages.jsonl");
+	const auto untouched = second.snapshot();
+	platform::LinuxFakeDocumentImportService imports;
+	imports.script_import_success(platform::make_local_file_source(archive));
+	fixture.services.document_import = &imports;
+	{
+		ui::Component shell(original, fixture.services);
+		shell.setSize(320, 568);
+		REQUIRE(shell.handle_system_back());
+		fixture.press(shell, Message::NavigationMore);
+		fixture.press(shell, Message::MoreOpenRecovery);
+		fixture.press(shell, Message::ImportBackupButton);
+		wait_for_control(shell, Target::AcknowledgeImport);
+		CHECK(has_title(shell, ui::juce_text(fixture.loc.text(
+								   Message::BackupKeepInvalidSettings))));
+		CHECK_FALSE(ui::find_guide_target(shell, Target::Replace));
+		fixture.press(shell, Message::AcknowledgeDegradedImport);
+		fixture.press(shell, Message::ConfirmValidatedBackupReplacement);
+		wait_for_control(shell, Target::Import);
+		CHECK(has_title(shell, ui::juce_text(fixture.loc.text(
+								   Message::BackupRestoredEmptyLists))));
+	}
+	const auto restored = fixture.load();
+	REQUIRE(restored.ready_for_browsing());
+	CHECK(restored.catalog_id == incoming.catalog_id);
+	CHECK(fs::is_regular_file(restored.paths->active_catalog_root
+							  / "recovery/quarantine/settings.invalid.json"));
+	CHECK(second.snapshot() == untouched);
 }
 
 TEST_CASE(

@@ -646,12 +646,13 @@ void validate_required_path_not_directory(
 
 [[nodiscard]] std::string load_entity_text_or_empty(
 	const std::filesystem::path& staged_catalog_root,
-	std::string_view relative_path,
+	std::string_view relative_path, bool& missing,
 	std::vector<core::Diagnostic>& diagnostics) {
 	const std::filesystem::path path =
 		staged_catalog_root / std::filesystem::path{std::string{relative_path}};
 	std::error_code error;
-	if (!std::filesystem::exists(path, error)) {
+	missing = !std::filesystem::exists(path, error) && !error;
+	if (missing) {
 		append_diagnostic(
 			diagnostics, make_diagnostic(core::DiagnosticSeverity::DegradedLoad,
 										 "staged-entity-file-missing",
@@ -835,11 +836,12 @@ CatalogReviewSummary StagedCatalogValidationResult::review_summary() const {
 			.items_skipped			= items_skipped,
 			.storages_skipped		= storages_skipped,
 			.photos_skipped			= photos_skipped,
-			.runtime_files_excluded = runtime_files_excluded};
+			.runtime_files_excluded = runtime_files_excluded,
+			.defaults				= defaults};
 }
 
 bool StagedCatalogValidationResult::explicit_warning_required() const noexcept {
-	return runtime_files_excluded
+	return runtime_files_excluded || defaults.needed()
 		   || load_status == persistence::CatalogLoadStatus::Degraded;
 }
 
@@ -893,6 +895,24 @@ StagedCatalogValidationResult validate_staged_catalog(
 		return result;
 	}
 
+	// A regular file at data or media cannot become a directory after a
+	// move. Reject these before offering to substitute any missing lists.
+	for (const auto& directory :
+		 {staged_catalog_root / persistence::data_directory_path,
+		  (staged_catalog_root / persistence::photo_media_directory_path)
+			  .parent_path()}) {
+		const auto status = fs::symlink_status(directory, error);
+		if (status.type() != fs::file_type::not_found
+			&& (error || !fs::is_directory(status))) {
+			append_diagnostic(
+				result.diagnostics,
+				make_diagnostic(core::DiagnosticSeverity::FatalCatalogError,
+								"staged-directory-blocked",
+								"A required catalog directory is unavailable.",
+								directory.string()));
+			return result;
+		}
+	}
 	for (std::string_view relative_path : canonical_metadata_paths)
 		validate_required_path_not_directory(staged_catalog_root, relative_path,
 											 result.diagnostics);
@@ -938,14 +958,14 @@ StagedCatalogValidationResult validate_staged_catalog(
 	if (file_is_regular(settings_path)) {
 		std::optional<std::string> settings_text =
 			read_text_file(settings_path, result.diagnostics,
-						   core::DiagnosticSeverity::DegradedLoad,
+						   core::DiagnosticSeverity::FatalCatalogError,
 						   "staged-settings-unreadable",
-						   "Staged settings file could not be read and "
-						   "defaults will be used.");
+						   "Staged settings file could not be read.");
 		if (settings_text.has_value()) {
 			persistence::SchemaReadResult<persistence::SettingsRecord>
 				settings = persistence::parse_settings_json(*settings_text);
 			if (!settings.succeeded()) {
+				result.defaults.settings = SettingsRecovery::Invalid;
 				append_diagnostic(
 					result.diagnostics,
 					schema_diagnostic(
@@ -955,7 +975,9 @@ StagedCatalogValidationResult validate_staged_catalog(
 						*settings.diagnostic));
 			}
 		}
-	} else {
+	} else if (fs::symlink_status(settings_path, error).type()
+			   == fs::file_type::not_found) {
+		result.defaults.settings = SettingsRecovery::Missing;
 		append_diagnostic(
 			result.diagnostics,
 			make_diagnostic(
@@ -963,18 +985,25 @@ StagedCatalogValidationResult validate_staged_catalog(
 				"staged-settings-missing",
 				"Staged settings file is missing and defaults will be used.",
 				settings_path.string()));
+	} else {
+		append_diagnostic(
+			result.diagnostics,
+			make_diagnostic(core::DiagnosticSeverity::FatalCatalogError,
+							"staged-settings-unavailable",
+							"Staged settings are inaccessible.",
+							settings_path.string()));
 	}
 
 	persistence::CatalogJsonlDocuments documents{
 		.items_jsonl = load_entity_text_or_empty(
 			staged_catalog_root, persistence::items_data_file_path,
-			result.diagnostics),
+			result.defaults.items_missing, result.diagnostics),
 		.storages_jsonl = load_entity_text_or_empty(
 			staged_catalog_root, persistence::storages_data_file_path,
-			result.diagnostics),
+			result.defaults.storages_missing, result.diagnostics),
 		.photos_jsonl = load_entity_text_or_empty(
 			staged_catalog_root, persistence::photos_data_file_path,
-			result.diagnostics)};
+			result.defaults.photos_missing, result.diagnostics)};
 	if (has_fatal_diagnostic(result.diagnostics))
 		return result;
 

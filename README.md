@@ -28,6 +28,8 @@ Shuba — локальное Android-приложение для учёта ли
 
 Откройте **Ещё → Копии и восстановление → Найти прежние каталоги**. Выберите копию и сравните количество предметов, хранилищ и фотографий. Кнопка «Назад» вернёт вас к списку без замены каталога. При наличии предупреждений их нужно принять отдельно.
 
+Если в копии нет списка предметов, хранилищ или фотографий, после восстановления этот список будет пустым. Если файл настроек отсутствует или повреждён, Shuba предложит применить настройки по умолчанию. Проверьте предупреждения до замены каталога.
+
 Восстановление заменяет весь каталог. Чтобы сохранить текущие изменения, сначала сделайте отдельный ZIP-архив. Обычно Shuba хранит на устройстве одну предыдущую копию. При следующем восстановлении она может быть заменена, а при удалении приложения или очистке данных локальные копии пропадут.
 
 ### Карта документации
@@ -87,6 +89,8 @@ The guide highlights controls without activating them. **Example** marks a scree
 ### Going back to an earlier catalog
 
 Open **More → Backup and recovery → Find earlier catalogs**. Choose a copy to compare item, storage and photo counts. Back returns to the list without changing your catalog. If Shuba finds problems, you must acknowledge the warning separately before confirming replacement.
+
+If a backup is missing the item, storage or photo list, that list will be empty after the restore. If settings are missing or unreadable, Shuba offers to use the defaults. Check these warnings before replacing your catalog.
 
 Restoring replaces the entire catalog. Save a separate ZIP first to keep your current changes. Shuba normally keeps one previous catalog on this device. A later restore can replace that copy, and clearing app data or uninstalling Shuba removes local copies.
 

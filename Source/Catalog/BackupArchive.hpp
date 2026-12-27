@@ -77,6 +77,22 @@ struct BackupExportResult final {
 	[[nodiscard]] bool failed() const noexcept;
 };
 
+enum class SettingsRecovery : std::uint8_t { None, Missing, Invalid };
+
+struct RestoreDefaults final {
+	SettingsRecovery settings{};
+	bool items_missing{};
+	bool storages_missing{};
+	bool photos_missing{};
+
+	[[nodiscard]] bool needed() const noexcept {
+		return settings != SettingsRecovery::None || items_missing
+			   || storages_missing || photos_missing;
+	}
+	friend bool operator==(const RestoreDefaults&,
+						   const RestoreDefaults&) = default;
+};
+
 // Bind a confirmation to the catalog and counts shown in the review. The
 // worker does not need another copy of every rejected line or diagnostic.
 struct CatalogReviewSummary final {
@@ -88,6 +104,7 @@ struct CatalogReviewSummary final {
 	std::uint64_t storages_skipped{};
 	std::uint64_t photos_skipped{};
 	bool runtime_files_excluded{};
+	RestoreDefaults defaults;
 	friend bool operator==(const CatalogReviewSummary&,
 						   const CatalogReviewSummary&) = default;
 };
@@ -105,6 +122,7 @@ struct StagedCatalogValidationResult final {
 	std::uint64_t storages_skipped{};
 	std::uint64_t photos_skipped{};
 	bool runtime_files_excluded{};
+	RestoreDefaults defaults;
 
 	[[nodiscard]] bool import_allowed() const noexcept;
 	[[nodiscard]] CatalogReviewSummary review_summary() const;

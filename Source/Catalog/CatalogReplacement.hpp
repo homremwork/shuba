@@ -44,6 +44,7 @@ struct CatalogReplacementRequest final {
 	std::size_t rollback_retention{default_full_catalog_rollback_retention};
 	CatalogReplacementFaultMode fault_mode{CatalogReplacementFaultMode::None};
 	std::optional<CatalogReviewSummary> reviewed_catalog;
+	bool complete_deferred_startup_cleanup{};
 
 	friend bool operator==(const CatalogReplacementRequest&,
 						   const CatalogReplacementRequest&) = default;

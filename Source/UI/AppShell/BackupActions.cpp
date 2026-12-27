@@ -495,11 +495,32 @@ void Component::apply_backup_import_replacement_result(
 	if (result.replacement_result.review_expired) {
 		backup.close_review();
 		feedback.backup_warning = true;
-		feedback.backup_message =
-			localization.text(Message::BackupReviewChanged);
+		feedback.backup_message = localization.text(
+			result.category
+					== core::OperationResultCategory::TemporaryStorageFailure
+				? Message::BackupRestorePreparationFailed
+				: Message::BackupReviewChanged);
 		return;
 	}
-	const bool switched = result.succeeded() || result.fatal_recovery_required;
+	const bool success	 = result.succeeded();
+	const bool switched	 = success || result.fatal_recovery_required;
+	const auto& defaults = result.replacement_result.staged_validation.defaults;
+	feedback.backup_warning = result.failed() || (success && defaults.needed());
+	if (success) {
+		feedback.backup_message = localization.text(
+			defaults.items_missing || defaults.storages_missing
+					|| defaults.photos_missing
+				? Message::BackupRestoredEmptyLists
+			: defaults.needed() ? Message::BackupRestoredSettings
+								: Message::BackupImportCompleted);
+	} else {
+		feedback.backup_message =
+			localization.text(result.was_user_cancelled()
+								  ? Message::BackupImportReplacementCancelled
+							  : result.fatal_recovery_required
+								  ? Message::FatalReplacementRecoveryRequired
+								  : Message::BackupReplacementFailed);
+	}
 	// Once the staged directory has been moved it can no longer be retried,
 	// even when reopening failed and the original catalog was rolled back.
 	if (switched || result.replacement_result.staged_catalog_moved)
@@ -511,14 +532,6 @@ void Component::apply_backup_import_replacement_result(
 		session = std::move(result.session);
 		reset_catalog_navigation();
 	}
-	feedback.backup_warning = result.failed();
-	feedback.backup_message =
-		localization.text(result.succeeded() ? Message::BackupImportCompleted
-						  : result.was_user_cancelled()
-							  ? Message::BackupImportReplacementCancelled
-						  : result.fatal_recovery_required
-							  ? Message::FatalReplacementRecoveryRequired
-							  : Message::BackupReplacementFailed);
 	if (switched && route_coordinator)
 		route_coordinator->select_root(RootDestination::BackupRecovery);
 }

@@ -150,7 +150,7 @@ bool BackupImportStagingSessionResult::failed() const noexcept {
 }
 
 bool BackupImportReplacementSessionResult::succeeded() const noexcept {
-	return replacement_result.succeeded();
+	return replacement_result.succeeded() && session.ready_for_browsing();
 }
 
 bool BackupImportReplacementSessionResult::was_user_cancelled() const noexcept {
@@ -215,7 +215,7 @@ BackupImportStagingSessionResult stage_backup_import_for_session(
 }
 
 BackupImportReplacementSessionResult replace_session_with_staged_import(
-	const BackupImportReplacementSessionRequest& request,
+	BackupImportReplacementSessionRequest request,
 	platform::ProgressSink& progress_sink,
 	platform::CancellationToken& cancellation_token) {
 	if (!request.current_session.paths) {
@@ -229,19 +229,6 @@ BackupImportReplacementSessionResult replace_session_with_staged_import(
 			"Validated staged catalog root is required before replacement.");
 	}
 
-	CatalogSessionState current_session = request.current_session;
-	if (current_session.source
-		== CatalogSessionStartupSource::StartupCrashSafeMode) {
-		persistence::CatalogStorageResult cleanup =
-			persistence::cleanup_startup_temporary_files(
-				persistence::CatalogStartupCleanupRequest{
-					.app_private_root = current_session.paths->app_private_root,
-					.protected_paths  = {request.staged_catalog_root}});
-		current_session.startup_diagnostics.insert(
-			current_session.startup_diagnostics.end(),
-			cleanup.diagnostics.begin(), cleanup.diagnostics.end());
-	}
-
 	catalog::CatalogReplacementUseCase use_case{
 		request.identifiers, request.clock, request.operation_gate};
 	catalog::CatalogReplacementResult replacement_result =
@@ -253,30 +240,39 @@ BackupImportReplacementSessionResult replace_session_with_staged_import(
 				.replacement_confirmed	   = request.replacement_confirmed,
 				.degraded_import_confirmed = request.degraded_import_confirmed,
 				.fault_mode				   = request.fault_mode,
-				.reviewed_catalog		   = request.reviewed_catalog},
+				.reviewed_catalog		   = request.reviewed_catalog,
+				.complete_deferred_startup_cleanup =
+					request.current_session.source
+					== CatalogSessionStartupSource::StartupCrashSafeMode},
 			progress_sink, cancellation_token);
 
 	BackupImportReplacementSessionResult result{
 		.category	 = replacement_result.category,
-		.session	 = current_session,
+		.session	 = std::move(request.current_session),
 		.diagnostics = replacement_result.diagnostics,
 		.fatal_recovery_required =
 			replacement_result.fatal_recovery_required()};
 	if (replacement_result.review_expired && request.reviewed_catalog) {
 		const auto cleanup = catalog::discard_import_staging(
-			*request.current_session.paths, request.staged_catalog_root,
+			*result.session.paths, request.staged_catalog_root,
 			request.operation_gate);
 		result.diagnostics.insert(result.diagnostics.end(),
 								  cleanup.diagnostics().begin(),
 								  cleanup.diagnostics().end());
 	}
 	if (replacement_result.succeeded()) {
-		result.session = reload_catalog_session(std::move(current_session));
+		result.session = reload_catalog_session(std::move(result.session));
+		if (!result.session.ready_for_browsing()) {
+			result.category = core::OperationResultCategory::ReplacementFailure;
+			result.fatal_recovery_required = true;
+			result.diagnostics.push_back(make_diagnostic(
+				core::DiagnosticSeverity::FatalCatalogError,
+				"catalog-replaced-session-unavailable",
+				"The installed catalog could not be reopened."));
+		}
 	} else if (replacement_result.fatal_recovery_required()) {
 		result.session.load_status = persistence::CatalogLoadStatus::Fatal;
 		result.session.source	   = CatalogSessionStartupSource::LoadFailed;
-	} else {
-		result.session = std::move(current_session);
 	}
 	result.replacement_result = std::move(replacement_result);
 	return result;

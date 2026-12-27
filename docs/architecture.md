@@ -110,6 +110,8 @@ The [review screen](../Source/UI/Screens/MaintenanceScreens.cpp) compares accept
 
 The worker checks the reviewed catalog ID, record counts and warning summary again before replacing anything. A changed review expires without consuming confirmation. Reports, previous metadata copies and temporary files are removed from private ZIP extractions after validation. If any were omitted the review requires a warning acknowledgement, even when the remaining data is healthy. The original archive keeps all of its contents. An unusable rollback copy cannot evict older recovery copies during ordinary retention cleanup.
 
+With explicit acknowledgement, a partial catalog with readable identity can use empty lists for missing tables and default settings for a missing or invalid settings file. The worker prepares these files in the incoming private tree after securing a rollback copy and before moving the current catalog. It preserves unreadable settings in `recovery/quarantine/settings.invalid.json` for diagnostic export. Safe-mode cleanup runs only after successful installation, while the operation gate is held. Ordinary startup never silently applies these repairs.
+
 ## Photos and long operations
 
 ### Media contract

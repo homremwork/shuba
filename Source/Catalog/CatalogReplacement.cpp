@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -91,6 +92,53 @@ namespace fs = std::filesystem;
 			return true;
 	}
 	return false;
+}
+
+// A confirmed partial import must satisfy the normal startup contract on
+// the very first launch. Only the private incoming tree can be changed here.
+// The original ZIP or local copy remains available if preparation fails.
+[[nodiscard]] bool prepare_restore_defaults(const fs::path& root,
+											const RestoreDefaults& defaults) {
+	std::error_code error;
+	const auto write_new = [&](std::string_view relative,
+							   std::string_view text) {
+		const auto target = root / relative;
+		fs::create_directories(target.parent_path(), error);
+		if (error)
+			return false;
+		std::ofstream out(target, std::ios::binary | std::ios::noreplace);
+		if (!out || !(out << text))
+			return false;
+		out.close();
+		return out.good();
+	};
+	if (defaults.settings != SettingsRecovery::None) {
+		const auto settings =
+			persistence::serialize_settings_json(persistence::SettingsRecord{});
+		if (!settings.succeeded())
+			return false;
+		if (defaults.settings == SettingsRecovery::Invalid) {
+			const auto quarantine =
+				root / persistence::quarantine_directory_path;
+			fs::create_directories(quarantine, error);
+			if (error)
+				return false;
+			// Validation has excluded any previous runtime files. Keep the
+			// original settings bytes alongside other quarantined records.
+			fs::rename(root / persistence::settings_file_path,
+					   quarantine / "settings.invalid.json", error);
+			if (error)
+				return false;
+		}
+		if (!write_new(persistence::settings_file_path, settings.json))
+			return false;
+	}
+	return (!defaults.items_missing
+			|| write_new(persistence::items_data_file_path, {}))
+		   && (!defaults.storages_missing
+			   || write_new(persistence::storages_data_file_path, {}))
+		   && (!defaults.photos_missing
+			   || write_new(persistence::photos_data_file_path, {}));
 }
 
 [[nodiscard]] std::optional<core::Diagnostic> ensure_directory(
@@ -528,6 +576,19 @@ CatalogReplacementResult CatalogReplacementUseCase::replace_with_staged_import(
 							path_text(layout.active_catalog_root)));
 	}
 
+	if (result.staged_validation.defaults.needed()
+		&& !prepare_restore_defaults(request.staged_catalog_root,
+									 result.staged_validation.defaults)) {
+		result.review_expired = true;
+		mark_rejected(
+			result, core::OperationResultCategory::TemporaryStorageFailure,
+			make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
+							"catalog-restore-defaults-failed",
+							"Missing catalog files could not be prepared. The "
+							"current catalog was not changed."));
+		return result;
+	}
+
 	if (active_exists) {
 		operation.publish_progress(
 			"catalog-replacement-parking-active",
@@ -542,6 +603,7 @@ CatalogReplacementResult CatalogReplacementUseCase::replace_with_staged_import(
 				"Current active catalog could not be moved aside.")) {
 			result.category = core::OperationResultCategory::ReplacementFailure;
 			result.add_diagnostic(std::move(*parked));
+			result.review_expired = result.staged_validation.defaults.needed();
 			return result;
 		}
 		result.active_catalog_parked = true;
@@ -638,6 +700,16 @@ CatalogReplacementResult CatalogReplacementUseCase::replace_with_staged_import(
 		}
 	}
 
+	// Safe mode deliberately left previous startup evidence in place. Only
+	// complete its cleanup after installation succeeds, still under the
+	// operation gate. Rejection, rollback or cancellation must preserve it.
+	if (request.complete_deferred_startup_cleanup) {
+		const auto cleanup = persistence::cleanup_startup_temporary_files(
+			persistence::CatalogStartupCleanupRequest{
+				.app_private_root = request.app_private_root,
+				.protected_paths  = {request.staged_catalog_root}});
+		append_diagnostics(result.diagnostics, cleanup.diagnostics);
+	}
 	result.status	= CatalogReplacementStatus::Replaced;
 	result.category = core::OperationResultCategory::Success;
 	operation.publish_progress(

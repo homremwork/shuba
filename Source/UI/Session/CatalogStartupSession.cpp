@@ -1031,12 +1031,17 @@ void refresh_catalog_after_commit(
 }
 
 CatalogSessionState reload_catalog_session(CatalogSessionState session) {
-	session.source = CatalogSessionStartupSource::ExistingCatalog;
-	session.existing_canonical_metadata = true;
-	session.initialized_empty_catalog	= false;
-	session.demo_catalog_seeded			= false;
-	if (session.paths)
+	// A replacement is a different catalog. No old identifier, startup
+	// warnings, demo flag or in-memory projections belong to this session.
+	session = CatalogSessionState{
+		.source = CatalogSessionStartupSource::ExistingCatalog,
+		.paths	= std::move(session.paths),
+		.existing_canonical_metadata = true};
+	if (session.paths) {
+		session.demo_catalog_active =
+			marker_exists(session.paths->active_catalog_root);
 		load_canonical_catalog(session, session.paths->active_catalog_root);
+	}
 	return session;
 }
 

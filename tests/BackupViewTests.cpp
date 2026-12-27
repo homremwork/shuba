@@ -192,6 +192,41 @@ TEST_CASE(
 	}
 }
 
+TEST_CASE(
+	"Partial import warnings identify each missing list and the settings "
+	"fallback",
+	"[ui][backup][review]") {
+	for (const auto language : {Language::English, Language::Russian}) {
+		ScreenHarness screen(language, 270);
+		auto& review =
+			screen.backup.pending_import_staging.emplace().validation;
+		review.load_status = Status::Degraded;
+		review.defaults	   = {.settings		  = catalog::SettingsRecovery::Missing,
+							  .items_missing  = true,
+							  .photos_missing = true};
+		draw(screen);
+		const auto text = [&](Message m) {
+			return ui::juce_text(screen.loc.text(m));
+		};
+		const auto empty = " " + text(Message::BackupEmptyList);
+		CHECK(
+			all_text(screen).contains(text(Message::BackupUseDefaultSettings)));
+		CHECK(all_text(screen).contains(text(Message::CatalogHeadingItems)
+										+ empty));
+		CHECK(all_text(screen).contains(text(Message::DeckHeading) + empty));
+		CHECK_FALSE(all_text(screen).contains(
+			text(Message::CatalogHeadingStorages) + empty));
+		CHECK(screen.find(Message::AcknowledgeDegradedImport));
+		CHECK_FALSE(screen.find(Message::ConfirmValidatedBackupReplacement));
+		review.defaults.settings = catalog::SettingsRecovery::Invalid;
+		draw(screen);
+		CHECK(all_text(screen).contains(
+			text(Message::BackupKeepInvalidSettings)));
+		CHECK_FALSE(
+			all_text(screen).contains(text(Message::BackupUseDefaultSettings)));
+	}
+}
+
 TEST_CASE("Startup recovery recommends only actions available for this catalog",
 		  "[ui][backup][recovery]") {
 	ScreenHarness screen;

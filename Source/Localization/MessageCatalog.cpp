@@ -1626,6 +1626,26 @@ constexpr std::array static_message_table{
 	StaticMessage{MessageId::BackupReviewChanged, "backup.review.changed",
 				  "The copy changed or became unavailable. Your catalog hasn’t "
 				  "changed. Choose the copy again to review it."},
+	StaticMessage{MessageId::BackupUseDefaultSettings,
+				  "backup.review.settings_missing",
+				  "The backup has no settings file. Shuba will use the default "
+				  "settings."},
+	StaticMessage{MessageId::BackupKeepInvalidSettings,
+				  "backup.review.settings_invalid",
+				  "Shuba will use default settings and keep the unreadable "
+				  "settings file in diagnostics."},
+	StaticMessage{MessageId::BackupEmptyList, "backup.review.empty_list",
+				  "Missing list. Restores empty."},
+	StaticMessage{MessageId::BackupRestoredEmptyLists,
+				  "backup.feedback.restored_empty",
+				  "Restored the available records. Missing lists are empty."},
+	StaticMessage{MessageId::BackupRestoredSettings,
+				  "backup.feedback.restored_settings",
+				  "Catalog restored with default settings."},
+	StaticMessage{MessageId::BackupRestorePreparationFailed,
+				  "backup.feedback.defaults_failed",
+				  "Couldn’t prepare this copy for restore. Check free space "
+				  "and select it again. Your catalog hasn’t changed."},
 	StaticMessage{MessageId::ShellOperationBusy, "shell.operation.busy",
 				  "An operation is already in progress."},
 	StaticMessage{MessageId::ShellOperationHeading, "shell.operation.heading",
