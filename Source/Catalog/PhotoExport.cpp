@@ -216,6 +216,13 @@ std::string suggested_jpeg_export_file_name(
 	return stem + suffix;
 }
 
+PhotoMediaSource::PhotoMediaSource(const CatalogRepositoryState& state,
+								   core::StableIdentifier photo_id)
+	: identifier(std::move(photo_id)) {
+	if (const auto* record = find_photo_envelope(state, identifier))
+		media_format = record->record.media_format;
+}
+
 PhotoExportUseCase::PhotoExportUseCase(
 	core::IdentifierSource& identifier_source,
 	core::OperationGate& operation_gate,
@@ -231,21 +238,20 @@ PhotoExportUseCase::PhotoExportUseCase(
 PhotoDisplayResult PhotoExportUseCase::load_photo_for_display(
 	const PhotoDisplayRequest& request, platform::ProgressSink& progress_sink,
 	platform::CancellationToken& cancellation_token) {
-	const persistence::PhotoEnvelope* photo =
-		find_photo_envelope(request.current_state, request.photo_id);
-	if (photo == nullptr) {
+	const auto format = request.photo.format();
+	if (!format) {
 		return display_failure(
 			core::OperationResultCategory::ValidationFailure,
 			make_diagnostic(
 				core::DiagnosticSeverity::ActionValidationError,
 				"photo_display_missing_record",
 				"Photo record does not exist in the accepted catalog state.",
-				request.photo_id.value()),
+				request.photo.id().value()),
 			make_placeholder("The selected photo record is missing.",
 							 "photo_display_missing_record"));
 	}
 
-	if (photo->record.media_format != domain::PhotoMediaFormat::JpegXl) {
+	if (*format != domain::PhotoMediaFormat::JpegXl) {
 		return display_failure(
 			core::OperationResultCategory::Unsupported,
 			make_diagnostic(core::DiagnosticSeverity::ActionValidationError,
@@ -256,7 +262,7 @@ PhotoDisplayResult PhotoExportUseCase::load_photo_for_display(
 	}
 
 	const std::filesystem::path media_path =
-		photo_media_path(request.paths.active_catalog_root, request.photo_id);
+		photo_media_path(request.paths.active_catalog_root, request.photo.id());
 	if (!media_file_readable(media_path)) {
 		return display_failure(
 			core::OperationResultCategory::SourceUnavailable,
@@ -330,9 +336,8 @@ PhotoExportResult PhotoExportUseCase::export_photo_as_jpeg(
 		"jpeg-export-started", platform::ProgressMessageId::JpegExportStarted,
 		std::uint64_t{0}, std::uint64_t{4}, "JPEG export started.", true);
 
-	const persistence::PhotoEnvelope* photo =
-		find_photo_envelope(request.current_state, request.photo_id);
-	if (photo == nullptr) {
+	const auto format = request.photo.format();
+	if (!format) {
 		mark_export_failed(result,
 						   core::OperationResultCategory::ValidationFailure);
 		append_diagnostic(
@@ -341,11 +346,11 @@ PhotoExportResult PhotoExportUseCase::export_photo_as_jpeg(
 				core::DiagnosticSeverity::ActionValidationError,
 				"photo_export_missing_record",
 				"Photo record does not exist in the accepted catalog state.",
-				request.photo_id.value()));
+				request.photo.id().value()));
 		return result;
 	}
 
-	if (photo->record.media_format != domain::PhotoMediaFormat::JpegXl) {
+	if (*format != domain::PhotoMediaFormat::JpegXl) {
 		mark_export_failed(result, core::OperationResultCategory::Unsupported);
 		append_diagnostic(
 			result.diagnostics,
@@ -369,7 +374,7 @@ PhotoExportResult PhotoExportUseCase::export_photo_as_jpeg(
 	}
 
 	const std::filesystem::path media_path =
-		photo_media_path(request.paths.active_catalog_root, request.photo_id);
+		photo_media_path(request.paths.active_catalog_root, request.photo.id());
 	result.media_path = media_path;
 	if (!media_file_readable(media_path)) {
 		mark_export_failed(result,
@@ -403,7 +408,7 @@ PhotoExportResult PhotoExportUseCase::export_photo_as_jpeg(
 	}
 
 	const std::filesystem::path jpeg_path = temp_jpeg_path(
-		request.paths, operation.context().operation_id, request.photo_id);
+		request.paths, operation.context().operation_id, request.photo.id());
 	result.temp_jpeg_path = jpeg_path;
 	operation.publish_progress(
 		"jpeg-export-writing-temp",

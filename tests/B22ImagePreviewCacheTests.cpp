@@ -1016,11 +1016,10 @@ TEST_CASE("B22 internal photo preview load scales and caches display pixels",
 	shuba::ui::InternalPhotoPreviewLoadResult loaded =
 		shuba::ui::load_internal_photo_preview(
 			shuba::ui::InternalPhotoPreviewLoadRequest{
-				.current_state = state,
-				.paths		   = harness.paths,
-				.photo_id	   = photo.record.id,
-				.target_size   = shuba::ui::ImagePreviewSize{.max_width	 = 2U,
-															 .max_height = 2U}},
+				.photo		 = {state, photo.record.id},
+				.paths		 = harness.paths,
+				.target_size = shuba::ui::ImagePreviewSize{.max_width  = 2U,
+														   .max_height = 2U}},
 			cache, use_case, harness.progress, harness.cancellation);
 
 	REQUIRE(loaded.succeeded());
@@ -1045,11 +1044,10 @@ TEST_CASE("B22 internal photo preview load scales and caches display pixels",
 	shuba::ui::InternalPhotoPreviewLoadResult cached =
 		shuba::ui::load_internal_photo_preview(
 			shuba::ui::InternalPhotoPreviewLoadRequest{
-				.current_state = state,
-				.paths		   = harness.paths,
-				.photo_id	   = photo.record.id,
-				.target_size   = shuba::ui::ImagePreviewSize{.max_width	 = 2U,
-															 .max_height = 2U}},
+				.photo		 = {state, photo.record.id},
+				.paths		 = harness.paths,
+				.target_size = shuba::ui::ImagePreviewSize{.max_width  = 2U,
+														   .max_height = 2U}},
 			cache, use_case, harness.progress, harness.cancellation);
 	REQUIRE(cached.succeeded());
 	REQUIRE(cached.cache_hit);
@@ -1077,9 +1075,8 @@ TEST_CASE("B22 internal photo preview load returns missing-media placeholder",
 	shuba::ui::InternalPhotoPreviewLoadResult missing =
 		shuba::ui::load_internal_photo_preview(
 			shuba::ui::InternalPhotoPreviewLoadRequest{
-				.current_state = state,
-				.paths		   = harness.paths,
-				.photo_id	   = photo.record.id,
+				.photo		 = {state, photo.record.id},
+				.paths		 = harness.paths,
 				.target_size = shuba::ui::ImagePreviewSize{.max_width  = 64U,
 														   .max_height = 64U}},
 			cache, use_case, harness.progress, harness.cancellation);

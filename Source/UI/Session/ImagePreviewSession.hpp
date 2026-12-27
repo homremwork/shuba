@@ -81,9 +81,8 @@ struct ImagePreviewLoadMetrics final {
 };
 
 struct InternalPhotoPreviewLoadRequest final {
-	catalog::CatalogRepositoryState current_state;
+	catalog::PhotoMediaSource photo;
 	platform::AppPrivatePaths paths;
-	core::StableIdentifier photo_id;
 	ImagePreviewSize target_size;
 };
 

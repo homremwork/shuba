@@ -210,9 +210,8 @@ TEST_CASE("B14 display decode returns pixels and broken placeholders",
 		harness.use_case(harness.jpeg);
 	shuba::catalog::PhotoDisplayResult displayed =
 		use_case.load_photo_for_display(
-			PhotoDisplayRequest{.current_state = state,
-								.paths		   = harness.paths,
-								.photo_id	   = photo.record.id},
+			PhotoDisplayRequest{.photo = {state, photo.record.id},
+								.paths = harness.paths},
 			harness.progress, harness.cancellation);
 	REQUIRE(displayed.succeeded());
 	REQUIRE(displayed.status == PhotoDisplayStatus::Decoded);
@@ -221,9 +220,8 @@ TEST_CASE("B14 display decode returns pixels and broken placeholders",
 
 	shuba::catalog::PhotoDisplayResult missing =
 		use_case.load_photo_for_display(
-			PhotoDisplayRequest{.current_state = state,
-								.paths		   = harness.paths,
-								.photo_id	   = make_id("photo-missing")},
+			PhotoDisplayRequest{.photo = {state, make_id("photo-missing")},
+								.paths = harness.paths},
 			harness.progress, harness.cancellation);
 	REQUIRE(missing.failed());
 	REQUIRE(missing.status == PhotoDisplayStatus::Broken);
@@ -271,11 +269,10 @@ TEST_CASE(
 		harness.use_case(harness.jpeg);
 	shuba::catalog::PhotoExportResult result = use_case.export_photo_as_jpeg(
 		PhotoExportRequest{
-			.current_state = state,
-			.paths		   = harness.paths,
-			.photo_id	   = photo.record.id,
-			.destination   = make_local_file_destination(destination_path),
-			.jpeg_quality  = 90},
+			.photo		  = {state, photo.record.id},
+			.paths		  = harness.paths,
+			.destination  = make_local_file_destination(destination_path),
+			.jpeg_quality = 90},
 		harness.progress, harness.cancellation);
 
 	REQUIRE(result.succeeded());
@@ -358,11 +355,10 @@ TEST_CASE("B14 JPEG export failure leaves destination and metadata unchanged",
 		harness.use_case(failing_jpeg);
 	shuba::catalog::PhotoExportResult result = use_case.export_photo_as_jpeg(
 		PhotoExportRequest{
-			.current_state = state,
-			.paths		   = harness.paths,
-			.photo_id	   = photo.record.id,
-			.destination   = make_local_file_destination(destination_path),
-			.jpeg_quality  = 90},
+			.photo		  = {state, photo.record.id},
+			.paths		  = harness.paths,
+			.destination  = make_local_file_destination(destination_path),
+			.jpeg_quality = 90},
 		harness.progress, harness.cancellation);
 
 	REQUIRE(result.failed());
@@ -395,11 +391,10 @@ TEST_CASE("B14 export rejects missing media before temp JPEG write",
 		harness.use_case(harness.jpeg);
 	shuba::catalog::PhotoExportResult result = use_case.export_photo_as_jpeg(
 		PhotoExportRequest{
-			.current_state = state,
-			.paths		   = harness.paths,
-			.photo_id	   = photo.record.id,
-			.destination   = make_local_file_destination(destination_path),
-			.jpeg_quality  = 90},
+			.photo		  = {state, photo.record.id},
+			.paths		  = harness.paths,
+			.destination  = make_local_file_destination(destination_path),
+			.jpeg_quality = 90},
 		harness.progress, harness.cancellation);
 
 	REQUIRE(result.failed());
@@ -430,11 +425,10 @@ TEST_CASE("B14 export rejects invalid JPEG quality before temp JPEG write",
 		harness.use_case(harness.jpeg);
 	shuba::catalog::PhotoExportResult result = use_case.export_photo_as_jpeg(
 		PhotoExportRequest{
-			.current_state = state,
-			.paths		   = harness.paths,
-			.photo_id	   = photo.record.id,
-			.destination   = make_local_file_destination(destination_path),
-			.jpeg_quality  = 0},
+			.photo		  = {state, photo.record.id},
+			.paths		  = harness.paths,
+			.destination  = make_local_file_destination(destination_path),
+			.jpeg_quality = 0},
 		harness.progress, harness.cancellation);
 
 	REQUIRE(result.failed());
@@ -444,4 +438,22 @@ TEST_CASE("B14 export rejects invalid JPEG quality before temp JPEG write",
 	REQUIRE_FALSE(result.temp_jpeg_written);
 	REQUIRE_FALSE(result.destination_copied);
 	REQUIRE_FALSE(std::filesystem::exists(destination_path));
+}
+
+TEST_CASE(
+	"A queued media request owns only its selected identity and accepted "
+	"format",
+	"[b14][photo-display][snapshot]") {
+	using namespace shuba;
+	const auto item	 = make_item("item-owner");
+	const auto photo = make_photo("picked", item.record.id);
+	const auto id	 = photo.record.id;
+	auto state = state_with_photo(item, photo, {"media/photos/picked.jxl"});
+	catalog::PhotoMediaSource accepted{state, id};
+	catalog::PhotoMediaSource rejected{state, make_id("absent")};
+	state = {};
+	CHECK(accepted.id() == id);
+	CHECK(accepted.format() == domain::PhotoMediaFormat::JpegXl);
+	CHECK(rejected.id() == make_id("absent"));
+	CHECK_FALSE(rejected.format());
 }

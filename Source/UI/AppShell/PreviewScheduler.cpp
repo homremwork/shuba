@@ -98,13 +98,13 @@ public:
 				return;
 			}
 			const auto request_id = ++next_preview_id;
-			InternalPreviewJob job{.repository	= session.repository,
-								   .paths		= *session.paths,
-								   .photo_id	= std::move(photo_id),
-								   .target_size = target_size,
-								   .identity	= identity,
-								   .priority	= priority,
-								   .generation	= request_id};
+			InternalPreviewJob job{
+				.request  = {.photo = {session.repository, std::move(photo_id)},
+							 .paths = *session.paths,
+							 .target_size = target_size},
+				.identity = identity,
+				.priority = priority,
+				.generation = request_id};
 			queued_preview_jobs.push_back(PreviewJob{std::move(job)});
 			pending_preview_jobs.push_back(PendingPreviewJob{
 				.identity = std::move(identity), .generation = request_id});
@@ -154,10 +154,10 @@ public:
 			photo_display.requested_display_photo_id = photo_id;
 			// A swipe can supersede an earlier selection before its decode
 			// begins.
-			queued_display_job = DisplayJob{.repository = session.repository,
-											.paths		= *session.paths,
-											.photo_id	= std::move(photo_id),
-											.generation = generation};
+			queued_display_job = DisplayJob{
+				.request = {.photo = {session.repository, std::move(photo_id)},
+							.paths = *session.paths},
+				.generation = generation};
 		}
 		condition.notify_one();
 	}
@@ -216,7 +216,8 @@ public:
 			return job.identity().kind == ImagePreviewRequestKind::InternalPhoto
 				   && job.identity().source_key == photo_id.value();
 		});
-		if (queued_display_job && queued_display_job->photo_id == photo_id)
+		if (queued_display_job
+			&& queued_display_job->request.photo.id() == photo_id)
 			queued_display_job.reset();
 		std::erase_if(pending_preview_jobs,
 					  [&photo_id](const PendingPreviewJob& pending) {
@@ -277,10 +278,7 @@ private:
 	};
 
 	struct InternalPreviewJob final {
-		catalog::CatalogRepositoryState repository;
-		platform::AppPrivatePaths paths;
-		core::StableIdentifier photo_id;
-		ImagePreviewSize target_size;
+		InternalPhotoPreviewLoadRequest request;
 		ImagePreviewRequestIdentity identity;
 		ImagePreviewRequestPriority priority{
 			ImagePreviewRequestPriority::Normal};
@@ -320,9 +318,7 @@ private:
 	};
 
 	struct DisplayJob final {
-		catalog::CatalogRepositoryState repository;
-		platform::AppPrivatePaths paths;
-		core::StableIdentifier photo_id;
+		catalog::PhotoDisplayRequest request;
 		std::uint64_t generation{};
 	};
 
@@ -460,11 +456,7 @@ private:
 			identifiers, gate, internal_photo_codec, jpeg_export_service,
 			document_export_service};
 		InternalPhotoPreviewLoadResult loaded = load_internal_photo_preview(
-			InternalPhotoPreviewLoadRequest{.current_state = job.repository,
-											.paths		   = job.paths,
-											.photo_id	   = job.photo_id,
-											.target_size   = job.target_size},
-			worker_cache, export_use_case, progress, cancellation);
+			job.request, worker_cache, export_use_case, progress, cancellation);
 		return PreviewResult{.identity	  = std::move(job.identity),
 							 .pixels	  = std::move(loaded.pixels),
 							 .placeholder = std::move(loaded.placeholder),
@@ -505,12 +497,9 @@ private:
 			identifiers, gate, internal_photo_codec, jpeg_export_service,
 			document_export_service};
 		catalog::PhotoDisplayResult result =
-			export_use_case.load_photo_for_display(
-				catalog::PhotoDisplayRequest{.current_state = job.repository,
-											 .paths			= job.paths,
-											 .photo_id		= job.photo_id},
-				progress, cancellation);
-		post_display_result(DisplayResult{.photo_id	  = std::move(job.photo_id),
+			export_use_case.load_photo_for_display(job.request, progress,
+												   cancellation);
+		post_display_result(DisplayResult{.photo_id	  = job.request.photo.id(),
 										  .result	  = std::move(result),
 										  .generation = job.generation});
 	}

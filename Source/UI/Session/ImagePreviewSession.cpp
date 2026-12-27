@@ -462,7 +462,7 @@ InternalPhotoPreviewLoadResult load_internal_photo_preview(
 	platform::ProgressSink& progress_sink,
 	platform::CancellationToken& cancellation_token) {
 	const ImagePreviewRequestIdentity identity =
-		make_internal_photo_preview_identity(request.photo_id,
+		make_internal_photo_preview_identity(request.photo.id(),
 											 request.target_size);
 	if (!valid_image_preview_size(request.target_size))
 		return invalid_preview_size_result(identity);
@@ -479,9 +479,8 @@ InternalPhotoPreviewLoadResult load_internal_photo_preview(
 
 	catalog::PhotoDisplayResult display_result =
 		photo_export_use_case.load_photo_for_display(
-			catalog::PhotoDisplayRequest{.current_state = request.current_state,
-										 .paths			= request.paths,
-										 .photo_id		= request.photo_id},
+			catalog::PhotoDisplayRequest{.photo = request.photo,
+										 .paths = request.paths},
 			progress_sink, cancellation_token);
 	if (display_result.was_user_cancelled()) {
 		return InternalPhotoPreviewLoadResult{

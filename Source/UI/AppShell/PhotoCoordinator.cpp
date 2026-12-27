@@ -345,11 +345,10 @@ void PhotoCoordinator::request_export_photo(
 		const OperationRunner::Submission submission =
 			shell_operation_runner.submit_jpeg_export(
 				catalog::PhotoExportRequest{
-					.current_state = session.repository,
-					.paths		   = *session.paths,
-					.photo_id	   = photo_id,
-					.destination   = std::move(*result.value),
-					.jpeg_quality  = 90},
+					.photo		  = {session.repository, photo_id},
+					.paths		  = *session.paths,
+					.destination  = std::move(*result.value),
+					.jpeg_quality = 90},
 				[this](OperationRunner::CompletionResult completion) {
 			if (!shell_operation_state.active()
 				|| shell_operation_state.generation != completion.generation

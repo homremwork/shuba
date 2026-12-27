@@ -751,11 +751,10 @@ TEST_CASE(
 	const shuba::ui::OperationRunner::Submission first =
 		runner.submit_jpeg_export(
 			shuba::catalog::PhotoExportRequest{
-				.current_state = session.repository,
-				.paths		   = *session.paths,
-				.photo_id =
-					*shuba::core::StableIdentifier::try_create_file_safe(
-						"missing-photo-busy"),
+				.photo		 = {session.repository,
+								*shuba::core::StableIdentifier::try_create_file_safe(
+								"missing-photo-busy")},
+				.paths		 = *session.paths,
 				.destination = shuba::platform::make_local_file_destination(
 					temporary.path() / "busy.jpg"),
 				.jpeg_quality = 90},
@@ -872,10 +871,10 @@ TEST_CASE("Shell runner executes non-photo workflows from immutable snapshots",
 	const std::filesystem::path jpeg_destination =
 		temporary.path() / "photo-original.jpg";
 	shuba::catalog::PhotoExportRequest jpeg_request{
-		.current_state = session.repository,
-		.paths		   = *session.paths,
-		.photo_id	   = *shuba::core::StableIdentifier::try_create_file_safe(
-			"missing-photo-ji2"),
+		.photo = {session.repository,
+				  *shuba::core::StableIdentifier::try_create_file_safe(
+					  "missing-photo-ji2")},
+		.paths = *session.paths,
 		.destination =
 			shuba::platform::make_local_file_destination(jpeg_destination),
 		.jpeg_quality = 90};
