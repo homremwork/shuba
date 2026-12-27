@@ -88,8 +88,6 @@ public:
 	[[nodiscard]] std::string photo_position(bool staged, std::size_t position,
 											 std::size_t total) const;
 	[[nodiscard]] std::string preview_viewer_zoom_hint(float scale) const;
-	[[nodiscard]] std::string photo_workflow_text(
-		PhotoWorkflowMessageId message) const;
 	[[nodiscard]] std::string photo_import_completed(
 		const PhotoImportCompletion& completion) const;
 	[[nodiscard]] std::string pending_photo_staging_completed(
@@ -138,8 +136,6 @@ private:
 		const detail::PresentationMessage& message) const;
 	[[nodiscard]] std::string format_plural(
 		const detail::FormatterMessage& message, std::uint64_t count) const;
-	[[nodiscard]] std::string translate_photo_workflow_message(
-		const PhotoWorkflowMessage& message) const;
 	[[nodiscard]] static Localization make_english(
 		Language requested_language,
 		std::vector<LocalizationIssue> issues = {});

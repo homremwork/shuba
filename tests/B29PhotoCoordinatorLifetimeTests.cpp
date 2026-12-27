@@ -341,13 +341,17 @@ TEST_CASE(
 			.type = shuba::domain::PhotoOwnerType::Item,
 			.id	  = require_identifier("owner-b29-picker")});
 		REQUIRE(harness.photo_selection.has_pending_completion());
-		REQUIRE(harness.feedback.photo_message == "Select photos to import.");
+		REQUIRE(harness.feedback.photo_message
+				== harness.localization.text(
+					shuba::localization::MessageId::PhotosSelectImport));
 	}
 
 	const std::uint32_t refreshes_before_completion = harness.refresh_count;
 	harness.photo_selection.complete_with_cancellation();
 	REQUIRE(harness.refresh_count == refreshes_before_completion);
-	REQUIRE(harness.feedback.photo_message == "Select photos to import.");
+	REQUIRE(harness.feedback.photo_message
+			== harness.localization.text(
+				shuba::localization::MessageId::PhotosSelectImport));
 }
 
 TEST_CASE(

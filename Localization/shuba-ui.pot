@@ -2306,6 +2306,138 @@ msgctxt "guide.text.add_location"
 msgid "Adding several things in the same place? Choose it here once. New items and storages start there until you leave Add. You can change the location in each form."
 msgstr ""
 
+msgctxt "workflow.photo.select_import"
+msgid "Choose the photos to add."
+msgstr ""
+
+msgctxt "workflow.photo.selection_cancelled"
+msgid "No new photos selected."
+msgstr ""
+
+msgctxt "workflow.photo.selection_failed"
+msgid "Couldn’t load the selection. Try choosing the photos again."
+msgstr ""
+
+msgctxt "workflow.photo.picker_unavailable"
+msgid "Couldn’t open the photo picker."
+msgstr ""
+
+msgctxt "workflow.photo.select_pending_item"
+msgid "Choose photos for this item."
+msgstr ""
+
+msgctxt "workflow.photo.select_pending_storage"
+msgid "Choose photos for this storage."
+msgstr ""
+
+msgctxt "workflow.photo.pending_none_selected"
+msgid "No photos selected."
+msgstr ""
+
+msgctxt "workflow.photo.jpeg_destination_cancelled"
+msgid "JPEG export cancelled."
+msgstr ""
+
+msgctxt "workflow.photo.jpeg_destination_failed"
+msgid "Choose another location for the JPEG."
+msgstr ""
+
+msgctxt "workflow.photo.jpeg_cancelled"
+msgid "JPEG export cancelled."
+msgstr ""
+
+msgctxt "workflow.photo.jpeg_failed"
+msgid "Couldn’t save the JPEG. Check the available space and try again."
+msgstr ""
+
+msgctxt "workflow.photo.jpeg_picker_unavailable"
+msgid "Couldn’t open the file picker. Try again."
+msgstr ""
+
+msgctxt "workflow.photo.delete_cancelled"
+msgid "Photo kept."
+msgstr ""
+
+msgctxt "workflow.photo.pending_staging_cancelled"
+msgid "Stopped adding photos. Check the selection before saving."
+msgstr ""
+
+msgctxt "workflow.photo.pending_staging_failed"
+msgid "Couldn’t add these photos to the draft. Check that the files are available."
+msgstr ""
+
+msgctxt "workflow.photo.import_cancelled"
+msgid "Photo import cancelled."
+msgstr ""
+
+msgctxt "workflow.photo.import_failed"
+msgid "Couldn’t add the photos. Check the files and try again."
+msgstr ""
+
+msgctxt "workflow.photo.metadata_update_failed"
+msgid "Couldn’t change the main photo. Try again."
+msgstr ""
+
+msgctxt "workflow.photo.main_updated"
+msgid "Main photo updated."
+msgstr ""
+
+msgctxt "workflow.photo.main_unchanged"
+msgid "This is already the main photo."
+msgstr ""
+
+msgctxt "workflow.photo.delete_failed"
+msgid "Couldn’t delete the photo. Try again."
+msgstr ""
+
+msgctxt "workflow.photo.pending_cleanup_partial"
+msgid "Some temporary copies could not be removed."
+msgstr ""
+
+msgctxt "workflow.photo.pending_cleared"
+msgid "Removed the new photos from this draft."
+msgstr ""
+
+msgctxt "workflow.photo.pending_cleanup_retry"
+msgid "Couldn’t remove the temporary copy. Try removing it again."
+msgstr ""
+
+msgctxt "workflow.photo.pending_removed"
+msgid "Removed this photo from the draft."
+msgstr ""
+
+msgctxt "workflow.photo.none_added"
+msgid "No new photos were added."
+msgstr ""
+
+msgctxt "workflow.photo.item_saved"
+msgid "Item saved."
+msgstr ""
+
+msgctxt "workflow.photo.storage_saved"
+msgid "Storage saved."
+msgstr ""
+
+msgctxt "workflow.photo.choice_applied"
+msgid "The selected photo is now the main photo."
+msgstr ""
+
+msgctxt "workflow.photo.choice_skipped"
+msgid "The selected photo couldn’t be set as main."
+msgstr ""
+
+msgctxt "workflow.photo.deleted"
+msgid "Photo deleted."
+msgstr ""
+
+msgctxt "workflow.photo.unchanged"
+msgid "No photo was deleted."
+msgstr ""
+
+msgctxt "workflow.photo.unused_file"
+msgid "The image file may still take up space on this device."
+msgstr ""
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr ""
@@ -2527,732 +2659,40 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
+msgctxt "workflow.photo.added"
+msgid "Added {count} photo."
+msgid_plural "Added {count} photos."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgctxt "workflow.photo.skipped"
+msgid "Couldn’t add {count} photo."
+msgid_plural "Couldn’t add {count} photos."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgctxt "workflow.photo.ready"
+msgid "{count} photo ready to save."
+msgid_plural "{count} photos ready to save."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgctxt "workflow.photo.saved_jpeg"
+msgid "Saved a JPEG ({count} byte)."
+msgid_plural "Saved a JPEG ({count} bytes)."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 msgctxt "common.photo_count"
 msgid "photo"
 msgid_plural "photos"
 msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
-
-msgctxt "workflow.photo.select_import"
-msgid "Select photos to import."
-msgstr ""
-
-msgctxt "workflow.photo.selection_cancelled"
-msgid "Photo selection cancelled."
-msgstr ""
-
-msgctxt "workflow.photo.selection_failed"
-msgid "Photo selection failed."
-msgstr ""
-
-msgctxt "workflow.photo.picker_unavailable"
-msgid "Photo picker could not be opened."
-msgstr ""
-
-msgctxt "workflow.photo.select_pending_item"
-msgid "Select photos to stage before saving the item."
-msgstr ""
-
-msgctxt "workflow.photo.select_pending_storage"
-msgid "Select photos to stage before saving the storage."
-msgstr ""
-
-msgctxt "workflow.photo.pending_selection_cancelled"
-msgid "Pending photo selection cancelled."
-msgstr ""
-
-msgctxt "workflow.photo.pending_selection_failed"
-msgid "Pending photo selection failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_none_selected"
-msgid "No photos selected for pending staging."
-msgstr ""
-
-msgctxt "workflow.photo.pending_picker_unavailable"
-msgid "Pending photo picker could not be opened."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_destination_cancelled"
-msgid "JPEG export destination cancelled."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_destination_failed"
-msgid "JPEG export destination failed."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_cancelled"
-msgid "JPEG export cancelled."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_failed"
-msgid "JPEG export failed."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_picker_unavailable"
-msgid "JPEG export destination picker could not be opened."
-msgstr ""
-
-msgctxt "workflow.photo.delete_instruction"
-msgid "Tap Confirm delete to remove the selected photo metadata first."
-msgstr ""
-
-msgctxt "workflow.photo.delete_cancelled"
-msgid "Photo deletion cancelled."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_cancelled"
-msgid "Pending photo staging cancelled."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_failed"
-msgid "Pending photo staging failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_cancelled"
-msgid "Photo import cancelled."
-msgstr ""
-
-msgctxt "workflow.photo.import_failed"
-msgid "Photo import failed."
-msgstr ""
-
-msgctxt "workflow.photo.metadata_update_failed"
-msgid "Photo metadata update failed."
-msgstr ""
-
-msgctxt "workflow.photo.main_updated"
-msgid "Main photo updated."
-msgstr ""
-
-msgctxt "workflow.photo.main_unchanged"
-msgid "Main photo unchanged."
-msgstr ""
-
-msgctxt "workflow.photo.delete_failed"
-msgid "Photo deletion failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_cleanup_partial"
-msgid "Some pending staged photos could not be cleaned."
-msgstr ""
-
-msgctxt "workflow.photo.pending_cleared"
-msgid "Pending photos cleared."
-msgstr ""
-
-msgctxt "workflow.photo.pending_cleanup_retry"
-msgid "Pending photo cleanup needs attention; source kept for retry."
-msgstr ""
-
-msgctxt "workflow.photo.pending_removed"
-msgid "Pending photo removed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_one.failed_one"
-msgid "Photo import completed: {imported} photo imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_one.failed_one"
-msgid "Pending photo staging completed: {staged} photo staged; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_one.failed_few"
-msgid "Photo import completed: {imported} photo imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_one.failed_few"
-msgid "Pending photo staging completed: {staged} photo staged; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_one.failed_many"
-msgid "Photo import completed: {imported} photo imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_one.failed_many"
-msgid "Pending photo staging completed: {staged} photo staged; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_few.failed_one"
-msgid "Photo import completed: {imported} photos imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_few.failed_one"
-msgid "Pending photo staging completed: {staged} photos staged; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_few.failed_few"
-msgid "Photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_few.failed_few"
-msgid "Pending photo staging completed: {staged} photos staged; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_few.failed_many"
-msgid "Photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_few.failed_many"
-msgid "Pending photo staging completed: {staged} photos staged; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_many.failed_one"
-msgid "Photo import completed: {imported} photos imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_many.failed_one"
-msgid "Pending photo staging completed: {staged} photos staged; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_many.failed_few"
-msgid "Photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_many.failed_few"
-msgid "Pending photo staging completed: {staged} photos staged; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_many.failed_many"
-msgid "Photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_many.failed_many"
-msgid "Pending photo staging completed: {staged} photos staged; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_completed.bytes_one"
-msgid "JPEG export completed: {bytes} byte."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_completed.bytes_few"
-msgid "JPEG export completed: {bytes} bytes."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_completed.bytes_many"
-msgid "JPEG export completed: {bytes} bytes."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.cancelled.cleanup_clear.main_not_selected"
-msgid "Item saved, but pending photo import was cancelled."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.cancelled.cleanup_clear.main_not_applied"
-msgid "Item saved, but pending photo import was cancelled. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.cancelled.cleanup_attention.main_not_selected"
-msgid "Item saved, but pending photo import was cancelled. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.cancelled.cleanup_attention.main_not_applied"
-msgid "Item saved, but pending photo import was cancelled. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.failed.cleanup_clear.main_not_selected"
-msgid "Item saved, but pending photo import failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.failed.cleanup_clear.main_not_applied"
-msgid "Item saved, but pending photo import failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.failed.cleanup_attention.main_not_selected"
-msgid "Item saved, but pending photo import failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.failed.cleanup_attention.main_not_applied"
-msgid "Item saved, but pending photo import failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.no_ready"
-msgid "Item saved, but no staged pending photos were ready."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.cancelled.cleanup_clear.main_not_selected"
-msgid "Storage saved, but pending photo import was cancelled."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.cancelled.cleanup_clear.main_not_applied"
-msgid "Storage saved, but pending photo import was cancelled. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.cancelled.cleanup_attention.main_not_selected"
-msgid "Storage saved, but pending photo import was cancelled. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.cancelled.cleanup_attention.main_not_applied"
-msgid "Storage saved, but pending photo import was cancelled. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.failed.cleanup_clear.main_not_selected"
-msgid "Storage saved, but pending photo import failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.failed.cleanup_clear.main_not_applied"
-msgid "Storage saved, but pending photo import failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.failed.cleanup_attention.main_not_selected"
-msgid "Storage saved, but pending photo import failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.failed.cleanup_attention.main_not_applied"
-msgid "Storage saved, but pending photo import failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.no_ready"
-msgid "Storage saved, but no staged pending photos were ready."
-msgstr ""
-
-msgctxt "workflow.photo.delete.deleted.cleanup_clear"
-msgid "Photo deleted."
-msgstr ""
-
-msgctxt "workflow.photo.delete.deleted.cleanup_attention"
-msgid "Photo deleted. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.photo.delete.no_changes.cleanup_clear"
-msgid "Photo deletion made no changes."
-msgstr ""
-
-msgctxt "workflow.photo.delete.no_changes.cleanup_attention"
-msgid "Photo deletion made no changes. Pending source cleanup needs attention."
-msgstr ""
 
 msgctxt "recovery.technical_information"
 msgid "Technical information"

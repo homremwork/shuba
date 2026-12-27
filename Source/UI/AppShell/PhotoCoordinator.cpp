@@ -107,8 +107,8 @@ void PhotoCoordinator::request_add_photos(
 		return;
 	}
 	feedback.photo_diagnostics.clear();
-	feedback.photo_message = localization.photo_workflow_text(
-		localization::PhotoWorkflowMessageId::SelectImport);
+	feedback.photo_message =
+		localization.text(localization::MessageId::PhotosSelectImport);
 	const std::weak_ptr<CallbackLifetimeToken> lifetime = lifetime_token;
 	core::OperationResult picker_started =
 		photo_selection_service.request_photo_selection(
@@ -125,14 +125,14 @@ void PhotoCoordinator::request_add_photos(
 		if (!callback_lease.has_value())
 			return;
 		if (result.was_user_cancelled()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::SelectionCancelled);
+			feedback.photo_message = localization.text(
+				localization::MessageId::PhotosSelectionCancelled);
 			refresh_all();
 			return;
 		}
 		if (result.failed()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::SelectionFailed);
+			feedback.photo_message = localization.text(
+				localization::MessageId::PhotosSelectionFailed);
 			feedback.photo_diagnostics = std::move(result.diagnostics);
 			refresh_all();
 			return;
@@ -174,8 +174,8 @@ void PhotoCoordinator::request_add_photos(
 							  submission.generation);
 	});
 	if (picker_started.failed()) {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::PickerUnavailable);
+		feedback.photo_message =
+			localization.text(localization::MessageId::PhotosPickerUnavailable);
 		feedback.photo_diagnostics = picker_started.diagnostics();
 		refresh_all();
 	}
@@ -198,10 +198,10 @@ void PhotoCoordinator::request_add_pending_photos(
 	feedback.photo_diagnostics.clear();
 	feedback.photo_message =
 		target == PendingPhotoDraftTarget::Item
-			? localization.photo_workflow_text(
-				  localization::PhotoWorkflowMessageId::SelectPendingItem)
-			: localization.photo_workflow_text(
-				  localization::PhotoWorkflowMessageId::SelectPendingStorage);
+			? localization.text(
+				  localization::MessageId::PhotosSelectPendingItem)
+			: localization.text(
+				  localization::MessageId::PhotosSelectPendingStorage);
 	const std::weak_ptr<CallbackLifetimeToken> lifetime = lifetime_token;
 	core::OperationResult picker_started =
 		photo_selection_service.request_photo_selection(
@@ -218,22 +218,21 @@ void PhotoCoordinator::request_add_pending_photos(
 		if (!callback_lease.has_value())
 			return;
 		if (result.was_user_cancelled()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::
-					PendingSelectionCancelled);
+			feedback.photo_message = localization.text(
+				localization::MessageId::PhotosSelectionCancelled);
 			refresh_all();
 			return;
 		}
 		if (result.failed()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::PendingSelectionFailed);
+			feedback.photo_message = localization.text(
+				localization::MessageId::PhotosSelectionFailed);
 			feedback.photo_diagnostics = std::move(result.diagnostics);
 			refresh_all();
 			return;
 		}
 		if (result.value->empty()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::PendingNoneSelected);
+			feedback.photo_message = localization.text(
+				localization::MessageId::PhotosPendingNoneSelected);
 			refresh_all();
 			return;
 		}
@@ -278,8 +277,8 @@ void PhotoCoordinator::request_add_pending_photos(
 		begin_shell_operation(job_type, submission.generation);
 	});
 	if (picker_started.failed()) {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::PendingPickerUnavailable);
+		feedback.photo_message =
+			localization.text(localization::MessageId::PhotosPickerUnavailable);
 		feedback.photo_diagnostics = picker_started.diagnostics();
 		refresh_all();
 	}
@@ -332,21 +331,21 @@ void PhotoCoordinator::request_export_photo(
 		if (!callback_lease.has_value())
 			return;
 		if (result.was_user_cancelled()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::JpegDestinationCancelled);
+			feedback.photo_message = localization.text(
+				localization::MessageId::PhotosJpegDestinationCancelled);
 			refresh_all();
 			return;
 		}
 		if (result.failed()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::JpegDestinationFailed);
+			feedback.photo_message = localization.text(
+				localization::MessageId::PhotosJpegDestinationFailed);
 			feedback.photo_diagnostics = std::move(result.diagnostics);
 			refresh_all();
 			return;
 		}
 		if (!session.paths.has_value()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::JpegFailed);
+			feedback.photo_message =
+				localization.text(localization::MessageId::PhotosJpegFailed);
 			refresh_all();
 			return;
 		}
@@ -377,11 +376,11 @@ void PhotoCoordinator::request_export_photo(
 				feedback.photo_message =
 					localization.jpeg_export_completed(exported.bytes_written);
 			else if (exported.was_user_cancelled())
-				feedback.photo_message = localization.photo_workflow_text(
-					localization::PhotoWorkflowMessageId::JpegCancelled);
+				feedback.photo_message = localization.text(
+					localization::MessageId::PhotosJpegCancelled);
 			else
-				feedback.photo_message = localization.photo_workflow_text(
-					localization::PhotoWorkflowMessageId::JpegFailed);
+				feedback.photo_message = localization.text(
+					localization::MessageId::PhotosJpegFailed);
 			complete_shell_operation();
 		});
 		if (!submission.accepted) {
@@ -392,8 +391,8 @@ void PhotoCoordinator::request_export_photo(
 							  submission.generation);
 	});
 	if (destination_started.failed()) {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::JpegPickerUnavailable);
+		feedback.photo_message = localization.text(
+			localization::MessageId::PhotosJpegPickerUnavailable);
 		feedback.photo_diagnostics = destination_started.diagnostics();
 		refresh_all();
 	}
@@ -412,8 +411,8 @@ void PhotoCoordinator::cancel_delete_photo_confirmation() {
 	if (shell_operation_state.active())
 		return;
 	photo_display.pending_delete_photo_id.reset();
-	feedback.photo_message = localization.photo_workflow_text(
-		localization::PhotoWorkflowMessageId::DeleteCancelled);
+	feedback.photo_message =
+		localization.text(localization::MessageId::PhotosDeleteCancelled);
 	refresh_all();
 }
 
@@ -503,11 +502,11 @@ void PhotoCoordinator::apply_pending_photo_staging_result(
 				.staged_count = result.staged_count,
 				.failed_count = result.failure_count});
 	} else if (result.was_user_cancelled()) {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::PendingStagingCancelled);
+		feedback.photo_message = localization.text(
+			localization::MessageId::PhotosPendingStagingCancelled);
 	} else {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::PendingStagingFailed);
+		feedback.photo_message = localization.text(
+			localization::MessageId::PhotosPendingStagingFailed);
 	}
 	refresh_all();
 }
@@ -546,11 +545,11 @@ void PhotoCoordinator::apply_photo_import_result(
 			photo_display.reset();
 		}
 	} else if (result.was_user_cancelled()) {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::ImportCancelled);
+		feedback.photo_message =
+			localization.text(localization::MessageId::PhotosImportCancelled);
 	} else {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::ImportFailed);
+		feedback.photo_message =
+			localization.text(localization::MessageId::PhotosImportFailed);
 	}
 	refresh_all();
 }
@@ -560,8 +559,8 @@ void PhotoCoordinator::apply_photo_edit_result(
 	const core::StableIdentifier& selected_photo_id_value) {
 	copy_entity_diagnostics_to_photo_feedback(feedback, result.diagnostics);
 	if (result.failed()) {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::MetadataUpdateFailed);
+		feedback.photo_message = localization.text(
+			localization::MessageId::PhotosMetadataUpdateFailed);
 		return;
 	}
 	session = std::move(result.session);
@@ -572,10 +571,9 @@ void PhotoCoordinator::apply_photo_edit_result(
 		item_form.photo_deck.staged_main_index.reset();
 	if (route.destination == RootDestination::StorageForm)
 		storage_form.photo_deck.staged_main_index.reset();
-	feedback.photo_message = localization.photo_workflow_text(
-		result.metadata_changed
-			? localization::PhotoWorkflowMessageId::MainUpdated
-			: localization::PhotoWorkflowMessageId::MainUnchanged);
+	feedback.photo_message = localization.text(
+		result.metadata_changed ? localization::MessageId::PhotosMainUpdated
+								: localization::MessageId::PhotosMainUnchanged);
 }
 
 void PhotoCoordinator::apply_photo_delete_result(
@@ -583,8 +581,8 @@ void PhotoCoordinator::apply_photo_delete_result(
 	std::optional<core::StableIdentifier> next_photo_id) {
 	copy_entity_diagnostics_to_photo_feedback(feedback, result.diagnostics);
 	if (result.failed()) {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::DeleteFailed);
+		feedback.photo_message =
+			localization.text(localization::MessageId::PhotosDeleteFailed);
 		return;
 	}
 
@@ -656,10 +654,9 @@ void PhotoCoordinator::cleanup_pending_photos(
 		photo_deck.selected_index =
 			pending_photos.empty() ? 0U : pending_photos.size() - 1U;
 	}
-	feedback.photo_message = localization.photo_workflow_text(
-		cleanup.failed()
-			? localization::PhotoWorkflowMessageId::PendingCleanupPartial
-			: localization::PhotoWorkflowMessageId::PendingCleared);
+	feedback.photo_message = localization.text(
+		cleanup.failed() ? localization::MessageId::PhotosPendingCleanupPartial
+						 : localization::MessageId::PhotosPendingCleared);
 }
 
 void PhotoCoordinator::remove_item_pending_photo(
@@ -691,8 +688,8 @@ void PhotoCoordinator::remove_pending_photo(
 		source.diagnostics.insert(source.diagnostics.end(),
 								  cleanup.diagnostics.begin(),
 								  cleanup.diagnostics.end());
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::PendingCleanupRetry);
+		feedback.photo_message = localization.text(
+			localization::MessageId::PhotosPendingCleanupRetry);
 		refresh_all();
 		return;
 	}
@@ -719,8 +716,8 @@ void PhotoCoordinator::remove_pending_photo(
 		photo_deck.selected_index =
 			pending_photos.empty() ? 0U : pending_photos.size() - 1U;
 	}
-	feedback.photo_message = localization.photo_workflow_text(
-		localization::PhotoWorkflowMessageId::PendingRemoved);
+	feedback.photo_message =
+		localization.text(localization::MessageId::PhotosPendingRemoved);
 	refresh_all();
 }
 

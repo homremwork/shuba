@@ -170,11 +170,11 @@ TEST_CASE("B28 localizes complete C3 photo workflow outcomes",
 	for (const auto& [bytes, russian_unit] : jpeg_cases) {
 		CAPTURE(bytes);
 		REQUIRE(english.jpeg_export_completed(bytes)
-				== "JPEG export completed: " + std::to_string(bytes)
-					   + " bytes.");
+				== "Saved a JPEG (" + std::to_string(bytes)
+					   + (bytes == 1 ? " byte)." : " bytes)."));
 		REQUIRE(russian.jpeg_export_completed(bytes)
-				== "Экспорт JPEG завершён: " + std::to_string(bytes) + " "
-					   + std::string{russian_unit} + ".");
+				== "JPEG сохранён (" + std::to_string(bytes) + " "
+					   + std::string{russian_unit} + ").");
 	}
 
 	const std::array<shuba::localization::PhotoImportCompletion, 3>
@@ -184,12 +184,9 @@ TEST_CASE("B28 localizes complete C3 photo workflow outcomes",
 			{.imported_count = 21U, .failed_count = 22U},
 		}};
 	const std::array<std::string_view, 3> russian_import_expected{{
-		"Импорт фотографий завершён: импортирована 1 фотография; не удалось "
-		"импортировать 2 фотографии.",
-		"Импорт фотографий завершён: импортированы 2 фотографии; не удалось "
-		"импортировать 5 фотографий.",
-		"Импорт фотографий завершён: импортирована 21 фотография; не удалось "
-		"импортировать 22 фотографии.",
+		"Добавлена 1 фотография. Не удалось добавить 2 фотографии.",
+		"Добавлены 2 фотографии. Не удалось добавить 5 фотографий.",
+		"Добавлена 21 фотография. Не удалось добавить 22 фотографии.",
 	}};
 	for (std::size_t index{}; index < import_cases.size(); ++index) {
 		CAPTURE(index);
@@ -209,23 +206,36 @@ TEST_CASE("B28 localizes complete C3 photo workflow outcomes",
 			shuba::localization::PendingSaveMainPhotoState::Applied,
 	};
 	REQUIRE(english.pending_save_photo_outcome(completed_item)
-		== "Item saved. Pending photo import completed: 21 photos imported; "
-			"22 photos failed. Pending source cleanup needs attention. "
-			"Selected staged photo is now main.");
+            =="Item saved. Added 21 photos. Couldn’t add 22 photos. Some temporary copies could not be removed. The selected photo is now the main photo.");
 	REQUIRE(russian.pending_save_photo_outcome(completed_item)
-		== "Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована 21 "
-			"фотография; не удалось импортировать 22 фотографии. Очистка исходных "
-			"файлов ожидающих фотографий требует внимания. Выбранная подготовленная "
-			"фотография стала главной.");
+            =="Предмет сохранён. Добавлена 21 фотография. Не удалось добавить 22 фотографии. Не удалось удалить некоторые временные копии. Выбранная фотография стала главной.");
+
+	CHECK(english.photo_import_completed({.imported_count = 1})
+		  == "Added 1 photo.");
+	CHECK(english.photo_import_completed({.imported_count = 21})
+		  == "Added 21 photos.");
+	CHECK(russian.photo_import_completed({.failed_count = 11})
+		  == "Не удалось добавить 11 фотографий.");
+	CHECK(english.pending_photo_staging_completed({.staged_count = 1})
+		  == "1 photo ready to save.");
+	CHECK(english.pending_photo_staging_completed(
+			  {.staged_count = 0, .failed_count = 2})
+		  == "Couldn’t add 2 photos.");
+	CHECK(russian.pending_photo_staging_completed({.staged_count=22,.failed_count=1})=="К сохранению готовы 22 фотографии. Не удалось добавить 1 фотографию.");
+	CHECK(russian.pending_photo_staging_completed({.staged_count = 111})
+		  == "К сохранению готово 111 фотографий.");
+	CHECK(english.pending_save_photo_outcome(
+			  {.owner = shuba::localization::PendingSavePhotoOwner::Storage})
+		  == "Storage saved. No new photos were added.");
 
 	const shuba::localization::PhotoDeletionOutcome deletion{
 		.state = shuba::localization::PhotoDeletionState::Deleted,
 		.media_cleanup_needs_attention = true,
 	};
 	REQUIRE(english.photo_deletion_outcome(deletion)
-			== "Photo deleted. Pending source cleanup needs attention.");
+			== "Photo deleted. The image file may still take up space on this device.");
 	REQUIRE(russian.photo_deletion_outcome(deletion)
-		== "Фотография удалена. Очистка исходных файлов ожидающих фотографий требует внимания.");
+		== "Фотография удалена. Файл снимка может по-прежнему занимать место на устройстве.");
 }
 
 TEST_CASE(

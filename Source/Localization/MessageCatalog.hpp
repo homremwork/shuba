@@ -111,6 +111,10 @@ enum class PluralMessageIndex : std::uint8_t {
 	DraftResultCount,
 	PhotoDeckCurrent,
 	PhotoDeckStaged,
+	AddedPhotos,
+	FailedPhotos,
+	DraftPhotos,
+	SavedJpeg,
 };
 
 [[nodiscard]] std::span<const StaticMessage> static_messages() noexcept;

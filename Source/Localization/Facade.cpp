@@ -74,60 +74,6 @@ std::string Localization::translate_plural_message(std::string_view context,
 													  count);
 }
 
-std::string Localization::translate_photo_workflow_message(
-	const PhotoWorkflowMessage& message) const {
-	std::string translated =
-		message.english_fallback.empty()
-			? translate_message(message.context, message.english)
-		: implementation->russian_catalog == nullptr
-			? message.english_fallback
-			: translate_message(message.context, message.english);
-	for (const auto& [placeholder, value] : message.replacements) {
-		std::size_t position{};
-		while ((position = translated.find(placeholder, position))
-			   != std::string::npos) {
-			translated.replace(position, placeholder.size(), value);
-			position += value.size();
-		}
-	}
-	return translated;
-}
-
-std::string Localization::photo_workflow_text(
-	PhotoWorkflowMessageId message) const {
-	return translate_photo_workflow_message(photo_workflow_message(message));
-}
-
-std::string Localization::photo_import_completed(
-	const PhotoImportCompletion& completion) const {
-	return translate_photo_workflow_message(
-		photo_import_completed_message(completion));
-}
-
-std::string Localization::pending_photo_staging_completed(
-	const PendingPhotoStagingCompletion& completion) const {
-	return translate_photo_workflow_message(
-		pending_photo_staging_completed_message(completion));
-}
-
-std::string Localization::jpeg_export_completed(
-	std::uint64_t bytes_written) const {
-	return translate_photo_workflow_message(
-		jpeg_export_completed_message(bytes_written));
-}
-
-std::string Localization::pending_save_photo_outcome(
-	const PendingSavePhotoOutcome& outcome) const {
-	return translate_photo_workflow_message(
-		pending_save_photo_outcome_message(outcome));
-}
-
-std::string Localization::photo_deletion_outcome(
-	const PhotoDeletionOutcome& outcome) const {
-	return translate_photo_workflow_message(
-		photo_deletion_outcome_message(outcome));
-}
-
 Localization make_localization(Language language,
 							   std::string_view russian_catalog_bytes) {
 	if (language == Language::English)

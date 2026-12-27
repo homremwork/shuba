@@ -65,8 +65,7 @@ set(SHUBA_CPPCHECK_COMMON_ARGS
 	"--suppress=syntaxError:third_party/glaze/include/glaze/tuplet/tuple.hpp:16"
 	"--suppress=syntaxError:*/tests/B27LocalizationLanguageTests.cpp:23"
 	"--suppress=syntaxError:*/tests/C30LocalizationPresentationLayoutTests.cpp:40"
-	"--suppress=passedByValue:*/Source/Localization/CatalogDefinition.cpp:65"
-	"--suppress=uninitMemberVarNoCtor:*/Source/Localization/PhotoWorkflowLocalization.cpp:13"
+	"--suppress=passedByValue:*/Source/Localization/CatalogDefinition.cpp:64"
 	"--suppress=uninitMemberVarNoCtor:*/Source/UI/AppShell/PhotoCoordinator.hpp:48"
 	"--suppress=uninitMemberVarNoCtor:*/Source/Localization/MessageCatalog.hpp:16"
 	"--suppress=uninitMemberVarNoCtor:*/Source/Localization/Types.hpp:121")
@@ -129,8 +128,7 @@ endfunction()
 add_library(shuba_localization_catalog STATIC
 	Source/Localization/Catalog.cpp
 	Source/Localization/CatalogDefinition.cpp
-	Source/Localization/MessageCatalog.cpp
-	Source/Localization/PhotoWorkflowLocalization.cpp)
+	Source/Localization/MessageCatalog.cpp)
 target_compile_features(shuba_localization_catalog PUBLIC cxx_std_23)
 target_include_directories(shuba_localization_catalog
 	PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Source"
@@ -237,6 +235,7 @@ shuba_apply_common_target_options(shuba_localization_resources)
 target_sources(shuba_core PRIVATE
 	Source/Localization/EmbeddedCatalog.cpp
 	Source/Localization/Facade.cpp
+	Source/Localization/PhotoWorkflowLocalization.cpp
 	Source/Localization/Formatting.cpp)
 target_link_libraries(shuba_core PRIVATE
 	shuba_localization_catalog shuba_localization_resources)

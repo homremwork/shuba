@@ -1,7 +1,6 @@
 #include "Localization/CatalogDefinition.hpp"
 
 #include "Localization/MessageCatalog.hpp"
-#include "Localization/PhotoWorkflowLocalization.hpp"
 
 #include <cstddef>
 #include <span>
@@ -99,9 +98,6 @@ CatalogDefinitionsResult catalog_definitions() {
 	add_presentation_messages(builder, catalog_warning_messages());
 	add_formatter_messages(builder, plural_messages());
 	builder.add_plural("common.photo_count", "photo", "photos");
-	for (const PhotoWorkflowMessage& message :
-		 photo_workflow_catalog_messages())
-		builder.add_static(message.context, message.english);
 	add_presentation_messages(builder, template_messages());
 	for (const ProgressMessageDefinition& definition :
 		 progress_message_definitions()) {
