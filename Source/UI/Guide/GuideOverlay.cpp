@@ -1,7 +1,7 @@
 #include "UI/Guide/GuideOverlay.hpp"
 
 #include "Localization/Facade.hpp"
-#include "UI/AppShell/ContentComponent.hpp"
+#include "UI/Guide/GuideDirectory.hpp"
 #include "UI/Guide/GuideExample.hpp"
 #include "UI/View/Primitives/Palette.hpp"
 #include "UI/View/Primitives/TouchGuards.hpp"
@@ -88,21 +88,31 @@ struct Placement final {
 	return focus;
 }
 
-class IconControl : public juce::TextButton {
+class StepControl : public juce::TextButton {
 public:
-	explicit IconControl(Icon value) : icon(value) {}
+	void display(GuidePosition position) {
+		const auto& group = guide_chapter(position.topic);
+		counter = juce::String(static_cast<int>(position.step + 1)) + " / "
+				  + juce::String(static_cast<int>(group.steps.size()));
+		setDescription(counter);
+		repaint();
+	}
 	void paintButton(juce::Graphics& g, bool hovered, bool pressed) override {
-		const auto area = getLocalBounds().toFloat();
-		g.setColour(pressed || hovered ? elevated_surface_colour()
-									   : surface_colour());
-		g.fillRoundedRectangle(area.reduced(2), 12);
-		draw_icon(
-			g, icon, area.withSizeKeepingCentre(20, 20),
-			text_colour().withMultipliedAlpha(isEnabled() ? 1.0f : 0.38f));
+		auto box = getLocalBounds().reduced(3, 5);
+		g.setColour(pressed || hovered || hasKeyboardFocus(false)
+						? selected_colour()
+						: surface_colour());
+		g.fillRoundedRectangle(box.toFloat(), 11);
+		box.removeFromRight(6);
+		draw_icon(g, Icon::Down, box.removeFromRight(16).toFloat(),
+				  accent_colour());
+		g.setColour(text_colour());
+		g.setFont(juce::FontOptions(14.5f, juce::Font::bold));
+		g.drawText(counter, box, juce::Justification::centred);
 	}
 
 private:
-	Icon icon;
+	juce::String counter;
 };
 
 class GuideCopy final : public juce::Component {
@@ -184,11 +194,18 @@ class GuideOverlay::Presentation final {
 public:
 	Presentation(GuideOverlay& parent, localization::Localization& loc,
 				 Callbacks actions)
-		: overlay(parent), localization(loc), callbacks(std::move(actions)) {
+		: overlay(parent)
+		, localization(loc)
+		, callbacks(std::move(actions))
+		, directory_content(loc, [this](GuidePosition position) {
+			overlay.show_step(position);
+		}, [this] { (void)overlay.handle_back(); }) {
 		overlay.setInterceptsMouseClicks(true, true);
 		overlay.setWantsKeyboardFocus(true);
 		overlay.setFocusContainerType(
 			FocusContainerType::keyboardFocusContainer);
+		overlay.addChildComponent(directory_content);
+		overlay.addAndMakeVisible(counter);
 		overlay.addAndMakeVisible(close_button);
 		overlay.addAndMakeVisible(previous);
 		overlay.addAndMakeVisible(next);
@@ -198,6 +215,7 @@ public:
 		viewport.setScrollBarThickness(4);
 		viewport.setScrollOnDragMode(
 			juce::Viewport::ScrollOnDragMode::nonHover);
+		label(counter, text(Message::GuideSteps));
 		label(close_button, text(Message::GuideClose));
 		label(previous, text(Message::GuideBack));
 		label(contents, text(Message::GuideIndex));
@@ -207,7 +225,13 @@ public:
 		next.setColour(juce::TextButton::textColourOffId, background_colour());
 		close_button.onClick = [this] { overlay.close(); };
 		contents.onClick	 = [this] { index(true); };
-		previous.onClick	 = [this] { move(-1); };
+		counter.onClick		 = [this] { index(true, true); };
+		previous.onClick	 = [this] {
+			if (directory)
+				(void)overlay.handle_back();
+			else
+				move(-1);
+		};
 		next.onClick		 = [this] { move(1); };
 	}
 	~Presentation() { viewport.setViewedComponent(nullptr, false); }
@@ -224,37 +248,29 @@ public:
 			overlay.show_step({current.topic, current.step - 1});
 		else if (direction > 0 && current.step + 1 < count)
 			overlay.show_step({current.topic, current.step + 1});
-		else if (direction > 0)
+		else if (direction > 0) {
+			last_seen.reset();
 			overlay.close();
+		}
 	}
 
-	void index(bool resume) {
+	void index(bool resume, bool chapter = false) {
 		directory  = true;
+		outline	   = chapter;
 		can_resume = resume;
 		background = {};
 		geometry   = {};
-		directory_content.begin_rebuild();
-		directory_content.clear_rows();
-		directory_content.add_label(text(Message::GuideDescription), 54);
-		if (live_page != GuidePage::Other) {
-			auto& here = directory_content.add_button(text(Message::GuideHere),
-													  52, Icon::Help);
-			here.onClick = [this] {
-				overlay.show_step(guide_entry(live_page));
-			};
-		}
-		for (const auto& group : guide_chapters()) {
-			auto& row =
-				directory_content.add_button(text(group.title), 52, group.icon);
-			row.onClick = [this, topic = group.topic] {
-				overlay.show_step({topic, 0});
-			};
-		}
-		directory_content.end_rebuild();
-		viewport.setViewedComponent(&directory_content, false);
-		viewport.setViewPosition(0, 0);
+		if (chapter)
+			directory_content.show_chapter(current);
+		else
+			directory_content.show_topics(live_page, last_seen);
 		update(false);
-		announce(text(Message::GuideBrowse), text(Message::GuideDescription));
+		if (chapter)
+			announce(text(guide_chapter(current.topic).title),
+					 text(Message::GuideSteps));
+		else
+			announce(text(Message::GuideBrowse),
+					 text(Message::GuideDescription));
 	}
 
 	void announce(const juce::String& title, const juce::String& body) {
@@ -272,6 +288,7 @@ public:
 		const auto& group = guide_chapter(position.topic);
 		current			  = {group.topic,
 							 std::min(position.step, group.steps.size() - 1)};
+		last_seen		  = current;
 		directory		  = false;
 		viewport.setViewedComponent(&copy, false);
 		viewport.setViewPosition(0, 0);
@@ -283,21 +300,28 @@ public:
 	void update(bool new_frame) {
 		if (safe.isEmpty() || overlay.getLocalBounds().isEmpty())
 			return;
-		const auto show_steps = !directory;
-		for (auto* button : {static_cast<juce::Button*>(&previous),
-							 static_cast<juce::Button*>(&contents),
-							 static_cast<juce::Button*>(&next)})
-			button->setVisible(show_steps);
+		directory_content.setVisible(directory);
+		viewport.setVisible(!directory);
+		previous.setVisible(!directory || can_resume);
+		label(previous,
+			  text(directory ? Message::GuideReturn : Message::GuideBack));
+		contents.setVisible(!directory);
+		next.setVisible(!directory);
+		counter.setVisible(!directory);
 		if (directory) {
 			auto region =
 				safe.withSizeKeepingCentre(std::min(safe.getWidth(), 464),
 										   std::min(safe.getHeight(), 708));
 			geometry = {.card = region};
-			close_button.setBounds(
-				region.removeFromTop(52).removeFromRight(52).reduced(3));
-			viewport.setBounds(region.reduced(6, 5));
-			directory_content.setSize(viewport.getWidth(),
-									  directory_content.getHeight());
+			auto header = region.removeFromTop(52);
+			close_button.setBounds(header.removeFromRight(52).reduced(3));
+			previous.setEnabled(true);
+			if (can_resume)
+				previous.setBounds(header.removeFromLeft(52).reduced(3));
+			else
+				header.removeFromLeft(16);
+			header_area = header;
+			directory_content.setBounds(region.reduced(6, 5));
 			overlay.repaint();
 			return;
 		}
@@ -324,6 +348,8 @@ public:
 		geometry.highlight = visible_focus(focus, area, edge);
 		auto header		   = area.removeFromTop(header_height);
 		close_button.setBounds(header.removeFromRight(48).reduced(2));
+		counter.setBounds(header.removeFromRight(88).reduced(0, 2));
+		counter.display(current);
 		auto footer = area.removeFromBottom(footer_height);
 		progress	= footer.removeFromTop(17).reduced(body_inset, 7);
 		footer		= footer.reduced(12, 3);
@@ -337,7 +363,7 @@ public:
 		label(next, text(current.step + 1 == group.steps.size()
 							 ? Message::GuideDone
 							 : Message::GuideNext));
-		header_area = header.reduced(body_inset, 0);
+		header_area = header.withTrimmedLeft(body_inset).withTrimmedRight(4);
 		viewport.setBounds(area.reduced(body_inset, 0));
 		copy.setSize(copy_width, height);
 		overlay.repaint();
@@ -396,10 +422,9 @@ public:
 		if (directory) {
 			g.setFont(juce::FontOptions(21, juce::Font::bold));
 			g.setColour(text_colour());
-			g.drawFittedText(
-				text(Message::GuideBrowse),
-				card.withHeight(52).withTrimmedLeft(16).withTrimmedRight(54),
-				juce::Justification::centredLeft, 2);
+			g.drawFittedText(text(outline ? guide_chapter(current.topic).title
+										  : Message::GuideBrowse),
+							 header_area, juce::Justification::centredLeft, 2);
 			return;
 		}
 		if (!hole.isEmpty())
@@ -409,10 +434,6 @@ public:
 		const auto step = static_cast<int>(current.step) + 1;
 		auto header		= header_area;
 		g.setFont(juce::FontOptions(14.5f, juce::Font::bold));
-		g.setColour(muted_text_colour());
-		g.drawText(juce::String(step) + " / " + juce::String(count),
-				   header.removeFromRight(55),
-				   juce::Justification::centredRight);
 		const auto tint = geometry.example ? warning_colour() : accent_colour();
 		draw_icon(
 			g,
@@ -439,6 +460,8 @@ public:
 	GuidePosition current;
 	bool directory{};
 	bool can_resume{};
+	bool outline{};
+	std::optional<GuidePosition> last_seen;
 	GuideLayout geometry;
 	Rect safe;
 	Rect full_target;
@@ -447,10 +470,11 @@ public:
 	Edge edge{};
 	juce::Image background;
 	GuideCopy copy;
-	ContentComponent directory_content;
+	GuideDirectory directory_content;
+	TouchSafeButton<StepControl> counter;
 	juce::Viewport viewport;
-	TouchSafeButton<IconControl> close_button{Icon::Close};
-	TouchSafeButton<IconControl> previous{Icon::Back};
+	TouchSafeButton<GuideIconButton> close_button{Icon::Close};
+	TouchSafeButton<GuideIconButton> previous{Icon::Back};
 	TouchSafeTextButton contents;
 	TouchSafeTextButton next;
 };
@@ -500,6 +524,9 @@ void GuideOverlay::close() {
 bool GuideOverlay::handle_back() {
 	if (!isVisible())
 		return false;
+	if (presentation->directory
+		&& presentation->directory_content.clear_search())
+		return true;
 	if (presentation->directory && presentation->can_resume)
 		show_step(presentation->current);
 	else
@@ -510,6 +537,8 @@ bool GuideOverlay::handle_back() {
 bool GuideOverlay::keyPressed(const juce::KeyPress& key) {
 	if (key == juce::KeyPress::escapeKey)
 		return handle_back();
+	if (presentation->directory)
+		return false;
 	if (key == juce::KeyPress::leftKey) {
 		presentation->move(-1);
 		return true;

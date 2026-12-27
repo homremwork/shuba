@@ -1,7 +1,13 @@
 #include "UI/Guide/GuideBook.hpp"
 
+#include "Catalog/Search.hpp"
+#include "Localization/Facade.hpp"
+
 #include <algorithm>
 #include <array>
+#include <functional>
+#include <string>
+#include <string_view>
 
 namespace shuba::ui {
 namespace {
@@ -302,6 +308,110 @@ std::span<const GuideChapter> guide_chapters() {
 const GuideChapter& guide_chapter(GuideTopic topic) {
 	const auto index = static_cast<std::size_t>(topic);
 	return index < chapters.size() ? chapters[index] : chapters.front();
+}
+
+namespace {
+std::string_view guide_term(std::string_view word) {
+	using namespace std::string_view_literals;
+	if (word == "jpg")
+		return "jpeg";
+	if (word == "sell" || word == "selling" || word == "sales")
+		return "sale";
+	// The guides give instructions, but Russian users often search using
+	// an infinitive or a different case. Match a prefix of at least three
+	// Cyrillic letters. Keep this independent of catalog search and ranking.
+	for (const auto ending :
+		 {"ить"sv, "ать"sv, "ять"sv, "еть"sv, "ая"sv, "ую"sv, "ой"sv, "ое"sv,
+		  "ия"sv, "ии"sv, "ию"sv, "ов"sv, "ы"sv, "а"sv, "я"sv, "у"sv, "ю"sv})
+		if (word.size() >= ending.size() + 6 && word.ends_with(ending))
+			return word.substr(0, word.size() - ending.size());
+	if (word.size() > 3 && word.ends_with('s'))
+		return word.substr(0, word.size() - 1);
+	return word;
+}
+
+bool starts_word(std::string_view text, std::string_view term,
+				 bool whole = false) {
+	auto pos = text.find(term);
+	while (pos != std::string_view::npos) {
+		const auto end = pos + term.size();
+		if ((pos == 0 || text[pos - 1] == ' ')
+			&& (!whole || end == text.size() || text[end] == ' '))
+			return true;
+		pos = text.find(term, pos + 1);
+	}
+	return false;
+}
+
+bool question_word(std::string_view word) {
+	return word == "how" || word == "do" || word == "i" || word == "a"
+		   || word == "to" || word == "the" || word == "как" || word == "где";
+}
+}	 // namespace
+
+std::vector<GuidePosition> find_guide_steps(
+	const localization::Localization& localization, std::string_view query) {
+	const auto normalized = catalog::normalize_search_text(query);
+	const auto terms = catalog::tokenize_normalized_search_text(normalized);
+	if (terms.empty())
+		return {};
+
+	// Only the built-in guide text participates. A search must work even
+	// when startup failed and there is no catalog to browse.
+	const auto searchable = [&](localization::MessageId id) {
+		return catalog::normalize_search_text(localization.text(id));
+	};
+	struct Match final {
+		GuidePosition position;
+		int rank{};
+	};
+	std::vector<Match> matches;
+	for (const auto& group : guide_chapters()) {
+		const auto topic = searchable(group.title);
+		for (std::size_t n = 0; n < group.steps.size(); ++n) {
+			const auto& step = group.steps[n];
+			const auto title = searchable(step.title);
+			const auto body	 = searchable(step.body);
+			int rank		 = 0;
+			bool matches_all = true;
+			for (const auto& word : terms) {
+				if (terms.size() > 1 && question_word(word))
+					continue;
+				const auto term = guide_term(word);
+				if (starts_word(title, word, true))
+					rank += 8;
+				else if (starts_word(title, word))
+					rank += 7;
+				else if (starts_word(title, term))
+					rank += 6;
+				else if (starts_word(body, word, true))
+					rank += 4;
+				else if (starts_word(body, term))
+					rank += 3;
+				else if (starts_word(topic, term))
+					++rank;
+				else {
+					matches_all = false;
+					break;
+				}
+			}
+			if (!matches_all || rank == 0)
+				continue;
+			if (title == normalized)
+				rank += 3;
+			else if (title.starts_with(normalized))
+				rank += 2;
+			else if (starts_word(title, normalized))
+				++rank;
+			matches.push_back({{group.topic, n}, rank});
+		}
+	}
+	std::ranges::stable_sort(matches, std::greater<>{}, &Match::rank);
+	std::vector<GuidePosition> results;
+	results.reserve(matches.size());
+	for (const auto& match : matches)
+		results.push_back(match.position);
+	return results;
 }
 
 GuidePosition guide_entry(GuidePage page) {

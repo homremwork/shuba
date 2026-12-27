@@ -263,6 +263,7 @@ add_library(shuba_juce_platform STATIC
 	Source/UI/AppShell/Component.cpp
 	Source/UI/AppShell/ScreenRenderer.cpp
 	Source/UI/Guide/GuideBook.cpp
+	Source/UI/Guide/GuideDirectory.cpp
 	Source/UI/Guide/GuideExample.cpp
 	Source/UI/Guide/GuideOverlay.cpp
 	Source/UI/Screens/CatalogScreens.cpp

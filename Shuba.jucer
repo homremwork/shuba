@@ -259,6 +259,10 @@
                 file="Source/UI/Guide/GuideBook.cpp"/>
           <FILE id="guidebookhpp" name="GuideBook.hpp" compile="0" resource="0"
                 file="Source/UI/Guide/GuideBook.hpp"/>
+          <FILE id="guidedirectorycpp" name="GuideDirectory.cpp" compile="1"
+                resource="0" file="Source/UI/Guide/GuideDirectory.cpp"/>
+          <FILE id="guidedirectoryhpp" name="GuideDirectory.hpp" compile="0"
+                resource="0" file="Source/UI/Guide/GuideDirectory.hpp"/>
           <FILE id="guideexamplecpp" name="GuideExample.cpp" compile="1" resource="0"
                 file="Source/UI/Guide/GuideExample.cpp"/>
           <FILE id="guideexamplehpp" name="GuideExample.hpp" compile="0" resource="0"

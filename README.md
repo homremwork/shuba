@@ -22,6 +22,8 @@ Shuba — локальное Android-приложение для учёта ли
 
 При создании пустого каталога Shuba покажет основные действия. Нажмите **?** вверху экрана, чтобы увидеть подсказки для текущей задачи. В разделе **Ещё → Все инструкции** доступны пошаговые примеры для работы с предметами, хранилищами, поиском, фотографиями, продажами, архивом и резервными копиями.
 
+Введите запрос, например **как удалить фото**, и выберите нужный шаг. Во время показа нажмите на номер шага, чтобы увидеть всю инструкцию и перейти к другому действию. Если вы закрыли инструкцию, откройте **Все инструкции → Продолжить просмотр**. Shuba помнит ваш шаг до завершения показа или закрытия приложения.
+
 Во время показа выделенные кнопки не выполняют действий. Метка **Пример** означает, что на экране учебные данные. Нажмите **×** или системную кнопку «Назад», чтобы вернуться к работе. В отладочной сборке с демокаталогом запустите показ через **?**.
 
 ### Как вернуться к прежнему каталогу
@@ -83,6 +85,8 @@ The executable contract and the code take precedence over prose when they differ
 ### Getting started
 
 Shuba offers a walkthrough when it creates a new, empty catalog. Tap **?** at the top of a screen for help with the current task. Open **More → All guides** to explore items, storages, search, photos, sales, archiving, backups and recovery.
+
+Search for a task such as **delete a photo** and select a step. During a walkthrough, tap the step number to see the whole sequence and jump to another action. If you close a guide, open **All guides → Continue reading** to pick up where you left off. Shuba remembers your place until you finish a walkthrough or close the app.
 
 The guide highlights controls without activating them. **Example** marks a screen that uses sample data. Tap **×** or use Android Back to return to your work. In a debug build with the demo catalog, start the walkthrough with **?**.
 

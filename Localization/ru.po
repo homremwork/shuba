@@ -1513,8 +1513,8 @@ msgid "Choose a guide"
 msgstr "Выберите инструкцию"
 
 msgctxt "guide.description"
-msgid "Follow the highlights. Examples leave your catalog untouched."
-msgstr "Следуйте подсказкам. Примеры не меняют ваш каталог."
+msgid "Follow the highlights. Tap the step number to skip ahead. Examples leave your catalog untouched."
+msgstr "Следуйте подсказкам. Нажмите номер шага для перехода. Примеры не меняют ваш каталог."
 
 msgctxt "guide.sample.item"
 msgid "Blue jacket"
@@ -2001,8 +2001,8 @@ msgid "On a different photo, choose Set as main to change the preview used for t
 msgstr "Откройте другое фото и нажмите «Сделать главной», чтобы изменить изображение в списке."
 
 msgctxt "guide.photo_export.title"
-msgid "Save a JPEG copy"
-msgstr "Сохраните копию в JPEG"
+msgid "Export a JPEG copy"
+msgstr "Экспортируйте фото в JPEG"
 
 msgctxt "guide.photo_export.body"
 msgid "Choose Export photo as JPEG and pick a destination. The copy contains only the selected picture. Use a backup for the full catalog."
@@ -2017,8 +2017,8 @@ msgid "Expand Photo details to see the linked record, dimensions, stored size an
 msgstr "Разверните сведения о фото. Здесь можно увидеть связанную карточку, размеры, объём файла и исходный формат, если они известны."
 
 msgctxt "guide.photo_delete.title"
-msgid "Remove a picture"
-msgstr "Удалите ненужное фото"
+msgid "Delete a photo"
+msgstr "Удалите фото"
 
 msgctxt "guide.photo_delete.body"
 msgid "Delete asks for confirmation. Check that you have the right photo. Deleting the catalog copy cannot be undone."
@@ -2037,8 +2037,8 @@ msgid "List an item and record a sale"
 msgstr "Объявление и продажа"
 
 msgctxt "guide.sale_start.title"
-msgid "Edit the item"
-msgstr "Откройте редактор"
+msgid "Record a sale"
+msgstr "Откройте вещь для продажи"
 
 msgctxt "guide.sale_start.body"
 msgid "Use an existing item or fill in the same sections while adding a new one."
@@ -2145,8 +2145,8 @@ msgid "In Storages, turn on Include archived. Open the storage, edit it and turn
 msgstr "В разделе «Хранилища» включите архив. Откройте нужное хранилище, отключите архивный статус в редакторе и сохраните."
 
 msgctxt "guide.archive_restore.title"
-msgid "Bring an item back"
-msgstr "Верните предмет"
+msgid "Unarchive an item"
+msgstr "Верните предмет из архива"
 
 msgctxt "guide.archive_restore.body"
 msgid "Open the archived item and edit its status. Choose an active status and save. Clear any archive-only filters to see it again."
@@ -2174,15 +2174,15 @@ msgstr "Перед копированием или восстановление�
 
 msgctxt "guide.backup_export.title"
 msgid "Save a ZIP backup"
-msgstr "Сохраните ZIP-архив"
+msgstr "Создайте резервную копию ZIP"
 
 msgctxt "guide.backup_export.body"
 msgid "Export a backup, pick a destination outside the app and wait for confirmation. Keep this archive private because it contains your records and photos."
 msgstr "Выберите экспорт, укажите место вне приложения и дождитесь подтверждения. Храните ZIP в надёжном месте, в нём есть ваши записи и фотографии."
 
 msgctxt "guide.backup_import.title"
-msgid "Choose a backup to restore"
-msgstr "Выберите копию для восстановления"
+msgid "Restore from a ZIP backup"
+msgstr "Восстановите каталог из ZIP"
 
 msgctxt "guide.backup_import.body"
 msgid "Save a copy of the current catalog first. Import opens a file picker. Shuba checks the selected ZIP before offering to replace anything."
@@ -2851,6 +2851,38 @@ msgstr "Каталог восстановлен с настройками по �
 msgctxt "backup.feedback.defaults_failed"
 msgid "Couldn’t prepare this copy for restore. Check free space and select it again. Your catalog hasn’t changed."
 msgstr "Не удалось подготовить копию к восстановлению. Проверьте свободное место и выберите копию снова. Каталог не изменился."
+
+msgctxt "guide.action.steps"
+msgid "All steps"
+msgstr "Все шаги"
+
+msgctxt "guide.action.return"
+msgid "Return to the current step"
+msgstr "Вернуться к текущему шагу"
+
+msgctxt "guide.current_step"
+msgid "Current step"
+msgstr "Текущий шаг"
+
+msgctxt "guide.resume"
+msgid "Continue reading"
+msgstr "Продолжить просмотр"
+
+msgctxt "guide.search"
+msgid "Find a guide or step"
+msgstr "Найти инструкцию или шаг"
+
+msgctxt "guide.search.clear"
+msgid "Clear guide search"
+msgstr "Очистить поиск по инструкциям"
+
+msgctxt "guide.search.empty"
+msgid "No matching steps"
+msgstr "Шаги не найдены"
+
+msgctxt "guide.search.hint"
+msgid "Try a shorter phrase, like “photo” or “backup”."
+msgstr "Попробуйте сократить запрос. Например, введите «фото» или «копия»."
 
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."

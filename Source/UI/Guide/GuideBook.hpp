@@ -9,6 +9,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
+#include <vector>
+
+namespace shuba::localization {
+class Localization;
+}
 
 namespace shuba::ui {
 enum class GuideTopic : std::uint8_t {
@@ -81,6 +87,8 @@ struct GuidePosition final {
 [[nodiscard]] std::span<const GuideChapter> guide_chapters();
 [[nodiscard]] const GuideChapter& guide_chapter(GuideTopic topic);
 [[nodiscard]] GuidePosition guide_entry(GuidePage page);
+[[nodiscard]] std::vector<GuidePosition> find_guide_steps(
+	const localization::Localization& localization, std::string_view query);
 [[nodiscard]] bool show_first_run_guide(
 	const CatalogSessionState& session) noexcept;
 [[nodiscard]] GuidePage guide_page(const CatalogSessionState& session,

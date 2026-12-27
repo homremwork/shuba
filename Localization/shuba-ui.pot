@@ -1423,7 +1423,7 @@ msgid "Choose a guide"
 msgstr ""
 
 msgctxt "guide.description"
-msgid "Follow the highlights. Examples leave your catalog untouched."
+msgid "Follow the highlights. Tap the step number to skip ahead. Examples leave your catalog untouched."
 msgstr ""
 
 msgctxt "guide.sample.item"
@@ -1911,7 +1911,7 @@ msgid "On a different photo, choose Set as main to change the preview used for t
 msgstr ""
 
 msgctxt "guide.photo_export.title"
-msgid "Save a JPEG copy"
+msgid "Export a JPEG copy"
 msgstr ""
 
 msgctxt "guide.photo_export.body"
@@ -1927,7 +1927,7 @@ msgid "Expand Photo details to see the linked record, dimensions, stored size an
 msgstr ""
 
 msgctxt "guide.photo_delete.title"
-msgid "Remove a picture"
+msgid "Delete a photo"
 msgstr ""
 
 msgctxt "guide.photo_delete.body"
@@ -1947,7 +1947,7 @@ msgid "List an item and record a sale"
 msgstr ""
 
 msgctxt "guide.sale_start.title"
-msgid "Edit the item"
+msgid "Record a sale"
 msgstr ""
 
 msgctxt "guide.sale_start.body"
@@ -2055,7 +2055,7 @@ msgid "In Storages, turn on Include archived. Open the storage, edit it and turn
 msgstr ""
 
 msgctxt "guide.archive_restore.title"
-msgid "Bring an item back"
+msgid "Unarchive an item"
 msgstr ""
 
 msgctxt "guide.archive_restore.body"
@@ -2091,7 +2091,7 @@ msgid "Export a backup, pick a destination outside the app and wait for confirma
 msgstr ""
 
 msgctxt "guide.backup_import.title"
-msgid "Choose a backup to restore"
+msgid "Restore from a ZIP backup"
 msgstr ""
 
 msgctxt "guide.backup_import.body"
@@ -2760,6 +2760,38 @@ msgstr ""
 
 msgctxt "backup.feedback.defaults_failed"
 msgid "Couldn’t prepare this copy for restore. Check free space and select it again. Your catalog hasn’t changed."
+msgstr ""
+
+msgctxt "guide.action.steps"
+msgid "All steps"
+msgstr ""
+
+msgctxt "guide.action.return"
+msgid "Return to the current step"
+msgstr ""
+
+msgctxt "guide.current_step"
+msgid "Current step"
+msgstr ""
+
+msgctxt "guide.resume"
+msgid "Continue reading"
+msgstr ""
+
+msgctxt "guide.search"
+msgid "Find a guide or step"
+msgstr ""
+
+msgctxt "guide.search.clear"
+msgid "Clear guide search"
+msgstr ""
+
+msgctxt "guide.search.empty"
+msgid "No matching steps"
+msgstr ""
+
+msgctxt "guide.search.hint"
+msgid "Try a shorter phrase, like “photo” or “backup”."
 msgstr ""
 
 msgctxt "shell.operation.busy"

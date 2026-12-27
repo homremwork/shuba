@@ -786,9 +786,9 @@ constexpr std::array static_message_table{
 	StaticMessage{MessageId::GuideHere, "guide.here", "On this screen"},
 	StaticMessage{MessageId::GuideSample, "guide.sample", "Example"},
 	StaticMessage{MessageId::GuideBrowse, "guide.browse", "Choose a guide"},
-	StaticMessage{
-		MessageId::GuideDescription, "guide.description",
-		"Follow the highlights. Examples leave your catalog untouched."},
+	StaticMessage{MessageId::GuideDescription, "guide.description",
+				  "Follow the highlights. Tap the step number to skip ahead. "
+				  "Examples leave your catalog untouched."},
 	StaticMessage{MessageId::GuideSampleItem, "guide.sample.item",
 				  "Blue jacket"},
 	StaticMessage{MessageId::GuideSampleCategory, "guide.sample.category",
@@ -1092,7 +1092,7 @@ constexpr std::array static_message_table{
 				  "On a different photo, choose Set as main to change the "
 				  "preview used for this record."},
 	StaticMessage{MessageId::GuideTitlePhotoExport, "guide.photo_export.title",
-				  "Save a JPEG copy"},
+				  "Export a JPEG copy"},
 	StaticMessage{
 		MessageId::GuideTextPhotoExport, "guide.photo_export.body",
 		"Choose Export photo as JPEG and pick a destination. The copy contains "
@@ -1103,7 +1103,7 @@ constexpr std::array static_message_table{
 				  "Expand Photo details to see the linked record, dimensions, "
 				  "stored size and source format when available."},
 	StaticMessage{MessageId::GuideTitlePhotoDelete, "guide.photo_delete.title",
-				  "Remove a picture"},
+				  "Delete a photo"},
 	StaticMessage{MessageId::GuideTextPhotoDelete, "guide.photo_delete.body",
 				  "Delete asks for confirmation. Check that you have the right "
 				  "photo. Deleting the catalog copy cannot be undone."},
@@ -1115,7 +1115,7 @@ constexpr std::array static_message_table{
 	StaticMessage{MessageId::GuideTopicSell, "guide.topic.sell",
 				  "List an item and record a sale"},
 	StaticMessage{MessageId::GuideTitleSaleStart, "guide.sale_start.title",
-				  "Edit the item"},
+				  "Record a sale"},
 	StaticMessage{MessageId::GuideTextSaleStart, "guide.sale_start.body",
 				  "Use an existing item or fill in the same sections while "
 				  "adding a new one."},
@@ -1190,7 +1190,7 @@ constexpr std::array static_message_table{
 		"In Storages, turn on Include archived. Open the storage, edit it and "
 		"turn off Archived to bring it back. Save the change."},
 	StaticMessage{MessageId::GuideTitleArchiveRestore,
-				  "guide.archive_restore.title", "Bring an item back"},
+				  "guide.archive_restore.title", "Unarchive an item"},
 	StaticMessage{
 		MessageId::GuideTextArchiveRestore, "guide.archive_restore.body",
 		"Open the archived item and edit its status. Choose an active status "
@@ -1215,7 +1215,7 @@ constexpr std::array static_message_table{
 				  "wait for confirmation. Keep this archive private because it "
 				  "contains your records and photos."},
 	StaticMessage{MessageId::GuideTitleBackupImport,
-				  "guide.backup_import.title", "Choose a backup to restore"},
+				  "guide.backup_import.title", "Restore from a ZIP backup"},
 	StaticMessage{
 		MessageId::GuideTextBackupImport, "guide.backup_import.body",
 		"Save a copy of the current catalog first. Import opens a file picker. "
@@ -1646,6 +1646,20 @@ constexpr std::array static_message_table{
 				  "backup.feedback.defaults_failed",
 				  "Couldn’t prepare this copy for restore. Check free space "
 				  "and select it again. Your catalog hasn’t changed."},
+	StaticMessage{MessageId::GuideSteps, "guide.action.steps", "All steps"},
+	StaticMessage{MessageId::GuideReturn, "guide.action.return",
+				  "Return to the current step"},
+	StaticMessage{MessageId::GuideCurrentStep, "guide.current_step",
+				  "Current step"},
+	StaticMessage{MessageId::GuideResume, "guide.resume", "Continue reading"},
+	StaticMessage{MessageId::GuideSearch, "guide.search",
+				  "Find a guide or step"},
+	StaticMessage{MessageId::GuideSearchClear, "guide.search.clear",
+				  "Clear guide search"},
+	StaticMessage{MessageId::GuideSearchEmpty, "guide.search.empty",
+				  "No matching steps"},
+	StaticMessage{MessageId::GuideSearchHint, "guide.search.hint",
+				  "Try a shorter phrase, like “photo” or “backup”."},
 	StaticMessage{MessageId::ShellOperationBusy, "shell.operation.busy",
 				  "An operation is already in progress."},
 	StaticMessage{MessageId::ShellOperationHeading, "shell.operation.heading",

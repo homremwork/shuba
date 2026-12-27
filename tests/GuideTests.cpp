@@ -4,6 +4,7 @@
 #include "UI/Guide/GuideExample.hpp"
 #include "UI/Guide/GuideOverlay.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <set>
@@ -173,9 +174,7 @@ namespace {
 using namespace shuba;
 using namespace shuba::ui;
 
-void press_guide_button(GuideOverlay& overlay, localization::Localization& loc,
-						localization::MessageId id) {
-	const auto text = juce_text(loc.text(id));
+void press_guide_label(GuideOverlay& overlay, const juce::String& text) {
 	auto find = [&](auto&& self, juce::Component& parent) -> juce::Button* {
 		for (auto* child : parent.getChildren()) {
 			if (!child->isVisible())
@@ -195,6 +194,146 @@ void press_guide_button(GuideOverlay& overlay, localization::Localization& loc,
 	auto action = button->onClick;
 	REQUIRE(static_cast<bool>(action));
 	action();
+}
+
+void press_guide_button(GuideOverlay& overlay, localization::Localization& loc,
+						localization::MessageId id) {
+	const auto text = juce_text(loc.text(id));
+	press_guide_label(overlay, text);
+}
+
+TEST_CASE(
+	"Guide search covers every step title in both languages and keeps precise "
+	"results first",
+	"[ui][guide][search]") {
+	for (auto language : {Language::English, Language::Russian}) {
+		test_support::ScreenHarness screen(language);
+		CHECK(find_guide_steps(screen.loc, "   - !").empty());
+		CHECK(find_guide_steps(screen.loc, "missing-98242694").empty());
+		for (const auto& group : guide_chapters()) {
+			for (std::size_t n = 0; n < group.steps.size(); ++n) {
+				const auto& step = group.steps[n];
+				const auto label = screen.loc.text(step.title);
+				CAPTURE(label, n);
+				const auto results = find_guide_steps(screen.loc, label);
+				REQUIRE_FALSE(results.empty());
+				CHECK(std::ranges::find(results, GuidePosition{group.topic, n})
+					  != results.end());
+				const auto best = results.front();
+				CHECK(screen.loc.text(
+						  guide_chapter(best.topic).steps[best.step].title)
+					  == label);
+			}
+		}
+		const auto results = find_guide_steps(
+			screen.loc, language == Language::English ? "  jPeG / COPY "
+													  : "  КОПИ / jPeG  ");
+		REQUIRE_FALSE(results.empty());
+		const auto first = results.front();
+		CHECK(first.topic == Topic::Photos);
+		CHECK(guide_chapter(first.topic).steps[first.step].target
+			  == GuideTarget::PhotoExport);
+		const auto first_title_for = [&](std::string_view input) {
+			CAPTURE(input);
+			const auto list = find_guide_steps(screen.loc, input);
+			REQUIRE_FALSE(list.empty());
+			const auto top = list.front();
+			return guide_chapter(top.topic).steps[top.step].title;
+		};
+		if (language == Language::Russian) {
+			CHECK(first_title_for("как удалить фото")
+				  == Message::GuideTitlePhotoDelete);
+			CHECK(first_title_for("восстановить")
+				  == Message::GuideTitleBackupImport);
+			CHECK(first_title_for("продать") == Message::GuideTitleSaleStart);
+			for (auto match : find_guide_steps(screen.loc, "тег"))
+				CHECK(guide_chapter(match.topic).steps[match.step].target
+					  != GuideTarget::Categories);
+		} else {
+			CHECK(first_title_for("photo jpg")
+				  == Message::GuideTitlePhotoExport);
+			CHECK(first_title_for("how to sell")
+				  == Message::GuideTitleSaleStart);
+			CHECK(first_title_for("remove tags")
+				  == Message::GuideTitleEditTags);
+		}
+	}
+}
+
+juce::TextEditor* visible_search(juce::Component& parent) {
+	for (auto* child : parent.getChildren()) {
+		if (!child->isVisible())
+			continue;
+		if (auto* editor = dynamic_cast<juce::TextEditor*>(child))
+			return editor;
+		if (auto* found = visible_search(*child))
+			return found;
+	}
+	return nullptr;
+}
+
+TEST_CASE(
+	"A guide can resume, jump to a step and search without changing the "
+	"catalog",
+	"[ui][guide][search]") {
+	for (auto language : {Language::English, Language::Russian}) {
+		test_support::ScreenHarness screen(language);
+		GuideOverlay overlay(screen.loc, {});
+		const juce::Rectangle<int> bounds{0, 0, 320, 568};
+		overlay.layout(bounds, bounds.reduced(10));
+		overlay.open(Page::More, true);
+		REQUIRE(overlay.showing_index());
+		auto* search = visible_search(overlay);
+		REQUIRE(search);
+		auto edit = [&](const juce::String& value) {
+			search->setText(value, juce::dontSendNotification);
+			search->onTextChange();
+		};
+		edit("nonexistent678901");
+		REQUIRE(overlay.handle_back());
+		CHECK(overlay.showing_index());
+		CHECK(search->isEmpty());
+		edit("jpeg");
+		press_guide_button(overlay, screen.loc, Message::GuideSearchClear);
+		REQUIRE(search->isEmpty());
+		CHECK(overlay.showing_index());
+		edit("jpeg");
+		press_guide_button(overlay, screen.loc, Message::GuideTitlePhotoExport);
+		const auto position = overlay.position();
+		CHECK_FALSE(overlay.showing_index());
+		REQUIRE(position.topic == Topic::Photos);
+		const auto& photos = guide_chapter(position.topic);
+		CHECK(photos.steps[position.step].target == GuideTarget::PhotoExport);
+		press_guide_button(overlay, screen.loc, Message::GuideSteps);
+		CHECK(overlay.showing_index());
+		CHECK_FALSE(visible_search(overlay));
+		const auto first_title =
+			juce_text(screen.loc.text(photos.steps.front().title));
+		press_guide_label(overlay, "1.  " + first_title);
+		CHECK(overlay.position() == GuidePosition{Topic::Photos, 0});
+		overlay.show_step(position);
+		press_guide_button(overlay, screen.loc, Message::GuideSteps);
+		overlay.layout({0, 0, 640, 300}, {12, 10, 616, 280});
+		press_guide_button(overlay, screen.loc, Message::GuideReturn);
+		CHECK_FALSE(overlay.showing_index());
+		CHECK(overlay.position() == position);
+		press_guide_button(overlay, screen.loc, Message::GuideSteps);
+		REQUIRE(overlay.handle_back());
+		CHECK(overlay.position() == position);
+		press_guide_button(overlay, screen.loc, Message::GuideClose);
+		overlay.open(Page::Other, true);
+		press_guide_button(overlay, screen.loc, Message::GuideResume);
+		CHECK(overlay.position() == position);
+		press_guide_button(overlay, screen.loc, Message::GuideIndex);
+		REQUIRE(search->isEmpty());
+		edit("jpeg");
+		REQUIRE(overlay.handle_back());
+		CHECK(overlay.showing_index());
+		REQUIRE(overlay.handle_back());
+		CHECK_FALSE(overlay.showing_index());
+		CHECK(overlay.position() == position);
+		overlay.close();
+	}
 }
 
 TEST_CASE(
@@ -310,7 +449,7 @@ TEST_CASE(
 								  <= viewport->getViewHeight());
 					}
 				}
-				CHECK(buttons.size() == 4);
+				CHECK(buttons.size() == 5);
 			}
 		}
 		overlay.close();
