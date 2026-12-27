@@ -4,6 +4,7 @@
 #include "Core/Identifier.hpp"
 #include "Persistence/MetadataSchema.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -160,12 +161,22 @@ struct JsonTextWriteResult final {
 [[nodiscard]] CatalogJsonlLoadResult load_catalog_jsonl(
 	const CatalogJsonlDocuments& documents);
 
+// Persist accepted records in canonical order, followed by the original
+// rejected lines in their relative order. This keeps a duplicate behind its
+// accepted record. The temp-file validator must verify the rejection set.
 [[nodiscard]] JsonTextWriteResult write_item_jsonl(
-	std::span<const ItemEnvelope> records);
+	std::span<const ItemEnvelope> records,
+	std::span<const QuarantineEntry> retained = {});
 [[nodiscard]] JsonTextWriteResult write_storage_jsonl(
-	std::span<const StorageEnvelope> records);
+	std::span<const StorageEnvelope> records,
+	std::span<const QuarantineEntry> retained = {});
 [[nodiscard]] JsonTextWriteResult write_photo_jsonl(
-	std::span<const PhotoEnvelope> records);
+	std::span<const PhotoEnvelope> records,
+	std::span<const QuarantineEntry> retained = {});
+
+[[nodiscard]] bool matches_retained_quarantine(
+	std::span<const QuarantineEntry> loaded,
+	std::span<const QuarantineEntry> retained, std::size_t accepted_count);
 
 [[nodiscard]] RecoveryReport make_recovery_report(
 	const CatalogJsonlLoadResult& load_result,

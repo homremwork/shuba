@@ -148,10 +148,13 @@ void append_diagnostics(PhotoImportSummary& summary,
 }
 
 [[nodiscard]] std::optional<core::Diagnostic> validate_photos_jsonl_text(
-	std::string_view text) {
+	std::string_view text,
+	std::span<const persistence::QuarantineEntry> retained, std::size_t count) {
 	const persistence::PhotoTableLoadResult loaded =
 		persistence::load_photo_jsonl(text);
-	if (loaded.quarantine_entries.empty())
+	if (loaded.records.size() == count
+		&& persistence::matches_retained_quarantine(loaded.quarantine_entries,
+													retained, count))
 		return std::nullopt;
 
 	return make_diagnostic(
@@ -441,11 +444,6 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 
 	std::vector<persistence::PhotoEnvelope> committed_photos =
 		request.current_state.photos;
-	const persistence::MetadataTextValidator validator =
-		request.photo_table_validator
-			? request.photo_table_validator
-			: persistence::MetadataTextValidator{validate_photos_jsonl_text};
-
 	for (std::size_t index = 0; index < request.sources.size(); ++index) {
 		const platform::ContentSourceDescriptor& source =
 			request.sources[index];
@@ -617,7 +615,8 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 			infer_source_mime_type(photo_result.source_display_name),
 			std::move(source_md5), import_clock.now()));
 		persistence::JsonTextWriteResult photos_jsonl =
-			persistence::write_photo_jsonl(candidate_photos);
+			persistence::write_photo_jsonl(candidate_photos,
+										   request.retained_quarantine);
 		if (!photos_jsonl.succeeded()) {
 			cleanup_media_file(summary, photo_result);
 			cleanup_staged_source(summary, photo_result);
@@ -646,7 +645,15 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 					.serialized_content	  = std::move(photos_jsonl.text),
 					.committed_at		  = import_clock.now(),
 					.operation_id		  = operation.context().operation_id,
-					.validator			  = validator,
+					.validator =
+						[&request, count = candidate_photos.size()](
+							std::string_view text) {
+			auto error = validate_photos_jsonl_text(
+				text, request.retained_quarantine, count);
+			if (error || !request.photo_table_validator)
+				return error;
+			return request.photo_table_validator(text);
+		},
 					.create_previous_copy = request.create_previous_copy});
 		append_diagnostics(summary, photo_result, committed.diagnostics);
 		if (committed.failed()) {

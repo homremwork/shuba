@@ -277,6 +277,85 @@ TEST_CASE("B19 imports photos through session and rebuilds photo projections") {
 	REQUIRE_FALSE(progress.events().empty());
 }
 
+TEST_CASE("B19 photo imports, main selection and deletion retain damaged rows",
+		  "[recovery][photo]") {
+	using namespace shuba;
+	TemporaryDirectory temporary{"shuba-b19-preserve-quarantine"};
+	platform::LinuxFakePathProvider paths{temporary.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	identifiers.script_stable_identifier("catalog-b19-damaged");
+	identifiers.script_operation_identifier("operation-init-damaged");
+	core::ManualClock clock{core::EpochMilliseconds{1000}};
+	auto session = load_session(paths, identifiers, clock);
+	identifiers.script_stable_identifier("box");
+	identifiers.script_operation_identifier("operation-box");
+	const auto storage = ui::save_storage_draft(
+		edit_request(session, identifiers, clock),
+		{.display_name = "Bedroom", .storage_type = "Box"});
+	REQUIRE(storage.succeeded());
+	const auto root			  = session.paths->active_catalog_root;
+	const auto photos		  = root / "data/photos.jsonl";
+	const auto media		  = root / "media/photos/first.jxl";
+	const std::string damaged = "{\"damaged\":true}\nnot-json\n";
+	write_text(photos, damaged);
+	session = load_session(paths, identifiers, clock);
+	REQUIRE(session.degraded());
+	import_two_photos_into_owner(
+		session, temporary, identifiers, clock,
+		{.type = domain::PhotoOwnerType::Storage, .id = make_id("box")},
+		"operation-photos", "first", "second", "quarantine");
+	CHECK(session.degraded());
+	CHECK(session.load_result.photos.summary.rejected_lines == 2U);
+	CHECK(read_text(photos).ends_with(damaged));
+	REQUIRE(std::filesystem::exists(media));
+
+	identifiers.script_operation_identifier("operation-change-main");
+	const auto selected = ui::set_main_photo_in_session(
+		edit_request(session, identifiers, clock), make_id("second"));
+	REQUIRE(selected.succeeded());
+	CHECK(selected.session.degraded());
+	CHECK(selected.session.load_result.photos.summary.rejected_lines == 2U);
+	CHECK(read_text(photos).ends_with(damaged));
+
+	SECTION("an unrelated bad row survives a metadata-first delete") {
+		identifiers.script_operation_identifier("operation-delete");
+		const auto deleted = ui::delete_photo_in_session(
+			edit_request(selected.session, identifiers, clock),
+			make_id("first"));
+		REQUIRE(deleted.succeeded());
+		CHECK_FALSE(std::filesystem::exists(media));
+		CHECK(read_text(photos).ends_with(damaged));
+		const auto reopened = load_session(paths, identifiers, clock);
+		CHECK(reopened.degraded());
+		REQUIRE(reopened.repository.photos.size() == 1U);
+		CHECK(reopened.repository.photos.front().record.id
+			  == make_id("second"));
+		CHECK(reopened.load_result.photos.quarantine_entries
+			  == deleted.session.load_result.photos.quarantine_entries);
+		REQUIRE(reopened.load_result.photos.quarantine_entries.size() == 2U);
+		CHECK(reopened.load_result.photos.quarantine_entries.front().line
+			  == 2U);
+	}
+
+	SECTION(
+		"deleting an accepted photo cannot promote its quarantined duplicate") {
+		const auto original	  = read_text(photos);
+		const auto first_line = original.substr(0, original.find('\n') + 1U);
+		REQUIRE(first_line.find("first") != std::string::npos);
+		write_text(photos, original + first_line);
+		const auto with_duplicate = load_session(paths, identifiers, clock);
+		REQUIRE(with_duplicate.load_result.photos.summary.rejected_lines == 3U);
+		identifiers.script_operation_identifier("operation-delete-duplicate");
+		const auto deleted = ui::delete_photo_in_session(
+			edit_request(with_duplicate, identifiers, clock), make_id("first"));
+		REQUIRE(deleted.failed());
+		CHECK_FALSE(deleted.metadata_changed);
+		CHECK(read_text(photos) == original + first_line);
+		CHECK(std::filesystem::exists(media));
+		CHECK(deleted.session.repository.photos.size() == 2U);
+	}
+}
+
 TEST_CASE("B19 set-main updates only photo metadata and keeps owner data") {
 	TemporaryDirectory temporary{"shuba-b19-set-main"};
 	shuba::platform::LinuxFakePathProvider path_provider{temporary.path()};

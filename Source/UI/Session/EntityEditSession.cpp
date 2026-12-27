@@ -3,6 +3,7 @@
 #include "Catalog/CatalogRepository.hpp"
 #include "Persistence/CatalogStorage.hpp"
 #include "Persistence/MetadataSchema.hpp"
+#include "UI/Session/CatalogStartupSession.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -18,7 +19,6 @@
 
 namespace shuba::ui {
 namespace {
-using shuba::catalog::CatalogMediaSnapshot;
 using shuba::core::Diagnostic;
 using shuba::core::DiagnosticSeverity;
 using shuba::persistence::JsonlDiagnostic;
@@ -77,59 +77,15 @@ void append_edit_diagnostics(EntityEditResult& result,
 	}
 }
 
-[[nodiscard]] CatalogMediaSnapshot scan_photo_media(
-	const std::filesystem::path& active_catalog_root,
-	std::vector<Diagnostic>& diagnostics) {
-	CatalogMediaSnapshot snapshot;
-	const std::filesystem::path media_directory =
-		active_catalog_root
-		/ std::filesystem::path{
-			std::string{persistence::photo_media_directory_path}};
-
-	std::error_code error;
-	const bool exists = std::filesystem::exists(media_directory, error);
-	if (error) {
-		snapshot.complete_scan_available = false;
-		diagnostics.push_back(make_diagnostic(
-			DiagnosticSeverity::DegradedLoad, "media_scan_unavailable",
-			"Photo media directory status could not be checked.",
-			error.message()));
-		return snapshot;
-	}
-	if (!exists)
-		return snapshot;
-
-	std::filesystem::directory_iterator iterator{media_directory, error};
-	if (error) {
-		snapshot.complete_scan_available = false;
-		diagnostics.push_back(make_diagnostic(
-			DiagnosticSeverity::DegradedLoad, "media_scan_unavailable",
-			"Photo media directory could not be scanned.", error.message()));
-		return snapshot;
-	}
-
-	for (const std::filesystem::directory_entry& entry : iterator) {
-		error.clear();
-		if (!entry.is_regular_file(error) || error)
-			continue;
-
-		std::filesystem::path relative_path =
-			std::filesystem::path{
-				std::string{persistence::photo_media_directory_path}}
-			/ entry.path().filename();
-		snapshot.readable_photo_media_files.push_back(
-			relative_path.generic_string());
-	}
-
-	std::ranges::sort(snapshot.readable_photo_media_files);
-	return snapshot;
-}
-
 [[nodiscard]] std::optional<Diagnostic> validate_items_jsonl_text(
-	std::string_view text, std::string code, std::string message) {
+	std::string_view text,
+	std::span<const persistence::QuarantineEntry> retained, std::size_t count,
+	std::string code, std::string message) {
 	persistence::ItemTableLoadResult loaded =
 		persistence::load_item_jsonl(text);
-	if (loaded.summary.rejected_lines == 0U)
+	if (loaded.records.size() == count
+		&& persistence::matches_retained_quarantine(loaded.quarantine_entries,
+													retained, count))
 		return std::nullopt;
 	return make_diagnostic(
 		DiagnosticSeverity::WriteBlockingError, std::move(code),
@@ -139,10 +95,14 @@ void append_edit_diagnostics(EntityEditResult& result,
 }
 
 [[nodiscard]] std::optional<Diagnostic> validate_storages_jsonl_text(
-	std::string_view text, std::string code, std::string message) {
+	std::string_view text,
+	std::span<const persistence::QuarantineEntry> retained, std::size_t count,
+	std::string code, std::string message) {
 	persistence::StorageTableLoadResult loaded =
 		persistence::load_storage_jsonl(text);
-	if (loaded.summary.rejected_lines == 0U)
+	if (loaded.records.size() == count
+		&& persistence::matches_retained_quarantine(loaded.quarantine_entries,
+													retained, count))
 		return std::nullopt;
 	return make_diagnostic(
 		DiagnosticSeverity::WriteBlockingError, std::move(code),
@@ -167,40 +127,6 @@ void append_edit_diagnostics(EntityEditResult& result,
 	if (request.current_session.paths)
 		return request.current_session.paths->active_catalog_root;
 	return {};
-}
-
-[[nodiscard]] CatalogSessionState rebuild_edit_session(
-	CatalogSessionState session, std::vector<persistence::ItemEnvelope> items,
-	std::vector<persistence::StorageEnvelope> storages,
-	const std::filesystem::path& active_catalog_root) {
-	session.load_result.items = persistence::ItemTableLoadResult{
-		.records = items,
-		.summary = persistence::JsonlFileSummary{
-			.path			  = std::string{persistence::items_data_file_path},
-			.accepted_records = static_cast<std::uint64_t>(items.size())}};
-	session.load_result.storages = persistence::StorageTableLoadResult{
-		.records = storages,
-		.summary = persistence::JsonlFileSummary{
-			.path = std::string{persistence::storages_data_file_path},
-			.accepted_records = static_cast<std::uint64_t>(storages.size())}};
-	session.load_result.diagnostics.clear();
-	session.load_result.load_status = persistence::CatalogLoadStatus::Normal;
-	CatalogMediaSnapshot media =
-		scan_photo_media(active_catalog_root, session.startup_diagnostics);
-	const bool media_scan_degraded = !media.complete_scan_available;
-	session.repository =
-		catalog::build_catalog_repository(catalog::CatalogRepositoryInput{
-			.items	  = std::move(items),
-			.storages = std::move(storages),
-			.photos	  = session.load_result.photos.records,
-			.media	  = std::move(media)});
-	session.search_index = catalog::build_search_index(session.repository);
-	session.load_status =
-		session.repository.diagnostics.empty() && !media_scan_degraded
-			? persistence::CatalogLoadStatus::Normal
-			: persistence::CatalogLoadStatus::Degraded;
-	session.load_result.load_status = session.load_status;
-	return session;
 }
 
 [[nodiscard]] std::optional<EntityEditDiagnostic>
@@ -329,8 +255,10 @@ void append_item_save_nudges(EntityEditResult& result,
 	EntityEditResult& result, const EntityEditRequest& request,
 	std::span<const persistence::ItemEnvelope> candidate_items,
 	const std::filesystem::path& active_catalog_root) {
+	const auto& retained =
+		request.current_session.load_result.items.quarantine_entries;
 	persistence::JsonTextWriteResult item_text =
-		persistence::write_item_jsonl(candidate_items);
+		persistence::write_item_jsonl(candidate_items, retained);
 	if (!item_text.succeeded()) {
 		append_edit_diagnostics(result, item_text.diagnostics);
 		return make_entity_diagnostic(
@@ -348,9 +276,10 @@ void append_item_save_nudges(EntityEditResult& result,
 				.committed_at		  = request.clock.now(),
 				.operation_id = request.identifiers.next_operation_identifier(),
 				.validator =
-					[](std::string_view text) {
+					[&retained,
+					 count = candidate_items.size()](std::string_view text) {
 		return validate_items_jsonl_text(
-			text, "items_jsonl_validation_failed",
+			text, retained, count, "items_jsonl_validation_failed",
 			"Item metadata JSONL did not validate before replacement.");
 	},
 				.create_previous_copy = request.create_previous_copy});
@@ -367,8 +296,10 @@ void append_item_save_nudges(EntityEditResult& result,
 	EntityEditResult& result, const EntityEditRequest& request,
 	std::span<const persistence::StorageEnvelope> candidate_storages,
 	const std::filesystem::path& active_catalog_root) {
+	const auto& retained =
+		request.current_session.load_result.storages.quarantine_entries;
 	persistence::JsonTextWriteResult storage_text =
-		persistence::write_storage_jsonl(candidate_storages);
+		persistence::write_storage_jsonl(candidate_storages, retained);
 	if (!storage_text.succeeded()) {
 		append_edit_diagnostics(result, storage_text.diagnostics);
 		return make_entity_diagnostic(
@@ -386,9 +317,10 @@ void append_item_save_nudges(EntityEditResult& result,
 				.committed_at		  = request.clock.now(),
 				.operation_id = request.identifiers.next_operation_identifier(),
 				.validator =
-					[](std::string_view text) {
+					[&retained,
+					 count = candidate_storages.size()](std::string_view text) {
 		return validate_storages_jsonl_text(
-			text, "storages_jsonl_validation_failed",
+			text, retained, count, "storages_jsonl_validation_failed",
 			"Storage metadata JSONL did not validate before replacement.");
 	},
 				.create_previous_copy = request.create_previous_copy});
@@ -518,9 +450,10 @@ EntityEditResult save_item_draft(const EntityEditRequest& request,
 		append_edit_diagnostic(result, std::move(*diagnostic));
 		return result;
 	}
-	result.session = rebuild_edit_session(
-		request.current_session, std::move(candidate_items),
-		request.current_session.repository.storages, active_catalog_root);
+	result.session.load_result.items.records = std::move(candidate_items);
+	result.session.load_result.items.summary.accepted_records =
+		result.session.load_result.items.records.size();
+	refresh_catalog_after_commit(result.session, active_catalog_root);
 	result.saved_record_id	= item_id;
 	result.metadata_changed = true;
 	return result;
@@ -648,9 +581,10 @@ EntityEditResult save_storage_draft(const EntityEditRequest& request,
 		append_edit_diagnostic(result, std::move(*diagnostic));
 		return result;
 	}
-	result.session = rebuild_edit_session(
-		request.current_session, request.current_session.repository.items,
-		std::move(candidate_storages), active_catalog_root);
+	result.session.load_result.storages.records = std::move(candidate_storages);
+	result.session.load_result.storages.summary.accepted_records =
+		result.session.load_result.storages.records.size();
+	refresh_catalog_after_commit(result.session, active_catalog_root);
 	result.saved_record_id	= storage_id;
 	result.metadata_changed = true;
 	return result;

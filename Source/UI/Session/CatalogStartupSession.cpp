@@ -738,26 +738,36 @@ void append_core_technical_details(std::vector<std::string>& details,
 	return result;
 }
 
-void load_canonical_catalog(CatalogSessionState& state) {
-	if (!state.paths)
-		return;
+void refresh_projections(CatalogSessionState& state,
+						 const std::filesystem::path& root) {
+	CatalogMediaSnapshot media =
+		scan_photo_media(root, state.startup_diagnostics);
+	const bool media_scan_degraded = !media.complete_scan_available;
+	state.repository			   = catalog::build_catalog_repository(
+		  catalog::make_catalog_repository_input(state.load_result,
+															 std::move(media)));
+	state.search_index = catalog::build_search_index(state.repository);
+	state.load_status  = combine_load_status(
+		 state.load_result.load_status, state.load_result.diagnostics,
+		 !state.repository.diagnostics.empty(), media_scan_degraded);
+	state.load_result.load_status = state.load_status;
+	if (state.load_status == CatalogLoadStatus::Fatal)
+		state.source = CatalogSessionStartupSource::LoadFailed;
+}
 
+void load_canonical_catalog(CatalogSessionState& state,
+							const std::filesystem::path& root) {
 	std::vector<JsonlDiagnostic> singleton_diagnostics;
-	const std::optional<std::string> manifest_json =
-		read_text_file(state.paths->active_catalog_root,
-					   persistence::manifest_file_path, singleton_diagnostics);
-	const std::optional<std::string> settings_json =
-		read_text_file(state.paths->active_catalog_root,
-					   persistence::settings_file_path, singleton_diagnostics);
+	const std::optional<std::string> manifest_json = read_text_file(
+		root, persistence::manifest_file_path, singleton_diagnostics);
+	const std::optional<std::string> settings_json = read_text_file(
+		root, persistence::settings_file_path, singleton_diagnostics);
 	const std::optional<std::string> items_jsonl = read_text_file(
-		state.paths->active_catalog_root, persistence::items_data_file_path,
-		singleton_diagnostics);
+		root, persistence::items_data_file_path, singleton_diagnostics);
 	const std::optional<std::string> storages_jsonl = read_text_file(
-		state.paths->active_catalog_root, persistence::storages_data_file_path,
-		singleton_diagnostics);
+		root, persistence::storages_data_file_path, singleton_diagnostics);
 	const std::optional<std::string> photos_jsonl = read_text_file(
-		state.paths->active_catalog_root, persistence::photos_data_file_path,
-		singleton_diagnostics);
+		root, persistence::photos_data_file_path, singleton_diagnostics);
 
 	if (manifest_json && settings_json) {
 		parse_singleton_metadata(state, *manifest_json, *settings_json,
@@ -773,19 +783,7 @@ void load_canonical_catalog(CatalogSessionState& state) {
 										 singleton_diagnostics.begin(),
 										 singleton_diagnostics.end());
 
-	CatalogMediaSnapshot media = scan_photo_media(
-		state.paths->active_catalog_root, state.startup_diagnostics);
-	const bool media_scan_degraded = !media.complete_scan_available;
-	state.repository			   = catalog::build_catalog_repository(
-		catalog::make_catalog_repository_input(state.load_result,
-											   std::move(media)));
-	state.search_index = catalog::build_search_index(state.repository);
-	state.load_status  = combine_load_status(
-		state.load_result.load_status, state.load_result.diagnostics,
-		!state.repository.diagnostics.empty(), media_scan_degraded);
-	state.load_result.load_status = state.load_status;
-	if (state.load_status == CatalogLoadStatus::Fatal)
-		state.source = CatalogSessionStartupSource::LoadFailed;
+	refresh_projections(state, root);
 }
 }	 // namespace
 
@@ -914,7 +912,7 @@ CatalogSessionState load_catalog_session(
 			marker_exists(state.paths->active_catalog_root);
 	}
 
-	load_canonical_catalog(state);
+	load_canonical_catalog(state, state.paths->active_catalog_root);
 	return state;
 }
 
@@ -1010,12 +1008,25 @@ CatalogSessionState load_guarded_catalog_session(
 	}
 }
 
+void refresh_catalog_after_commit(
+	CatalogSessionState& state,
+	const std::filesystem::path& active_catalog_root) {
+	if (!state.load_result.diagnostics.empty()) {
+		load_canonical_catalog(state, active_catalog_root);
+		return;
+	}
+	// Repository and media warnings may have been fixed by the edit.
+	state.load_result.load_status = CatalogLoadStatus::Normal;
+	refresh_projections(state, active_catalog_root);
+}
+
 CatalogSessionState reload_catalog_session(CatalogSessionState session) {
 	session.source = CatalogSessionStartupSource::ExistingCatalog;
 	session.existing_canonical_metadata = true;
 	session.initialized_empty_catalog	= false;
 	session.demo_catalog_seeded			= false;
-	load_canonical_catalog(session);
+	if (session.paths)
+		load_canonical_catalog(session, session.paths->active_catalog_root);
 	return session;
 }
 

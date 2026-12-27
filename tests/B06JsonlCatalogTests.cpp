@@ -247,3 +247,29 @@ TEST_CASE(
 	REQUIRE(empty_quarantine.succeeded());
 	REQUIRE(empty_quarantine.text.empty());
 }
+
+TEST_CASE("B06 metadata rewrites only accept the original rejected rows",
+		  "[recovery][edit]") {
+	using namespace shuba::persistence;
+	const auto original = load_item_jsonl("bad item\n{}\n");
+	REQUIRE(original.quarantine_entries.size() == 2U);
+	auto retained	   = original.quarantine_entries;
+	const auto written = write_item_jsonl({}, retained);
+	REQUIRE(written.succeeded());
+	CHECK(written.text == "bad item\n{}\n");
+	const auto reopened = load_item_jsonl(written.text);
+	CHECK(
+		matches_retained_quarantine(reopened.quarantine_entries, retained, 0));
+	CHECK_FALSE(
+		matches_retained_quarantine(reopened.quarantine_entries, retained, 1));
+	CHECK_FALSE(
+		matches_retained_quarantine(reopened.quarantine_entries, {}, 0));
+	CHECK_FALSE(write_photo_jsonl({}, retained).succeeded());
+	CHECK_FALSE(write_storage_jsonl({}, retained).succeeded());
+
+	retained[0].raw = "bad item changed";
+	CHECK_FALSE(
+		matches_retained_quarantine(reopened.quarantine_entries, retained, 0));
+	retained[0].raw = "bad item\ninjected";
+	CHECK_FALSE(write_item_jsonl({}, retained).succeeded());
+}

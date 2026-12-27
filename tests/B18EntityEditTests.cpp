@@ -221,6 +221,83 @@ TEST_CASE("B18 listing and finance fields survive a full save and reload") {
 	CHECK(record.finance.empty());
 }
 
+TEST_CASE(
+	"B18 editing accepted records retains rejected rows and recovery counts",
+	"[recovery][edit]") {
+	using namespace shuba;
+	TemporaryDirectory temporary{"shuba-b18-preserve-quarantine"};
+	platform::LinuxFakePathProvider paths{temporary.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	identifiers.script_stable_identifier("catalog-b18-damaged");
+	identifiers.script_operation_identifier("operation-init-damaged");
+	core::ManualClock clock{core::EpochMilliseconds{1000}};
+	auto session = load_session(paths, identifiers, clock);
+	REQUIRE(session.ready_for_browsing());
+	const auto data		= session.paths->active_catalog_root / "data";
+	const auto items	= data / "items.jsonl";
+	const auto storages = data / "storages.jsonl";
+	const auto photos	= data / "photos.jsonl";
+	identifiers.script_stable_identifier("valid");
+	identifiers.script_operation_identifier("operation-create-valid");
+	auto first = ui::save_item_draft(edit_request(session, identifiers, clock),
+									 {.display_name			= "Coat",
+									  .category				= "Clothing",
+									  .warning_acknowledged = true});
+	REQUIRE(first.succeeded());
+	const auto duplicate			  = read_text(items);
+	const std::string damaged		  = "{\"damaged\":\"Бирка\"}\r\n";
+	const std::string damaged_storage = "malformed storage\n";
+	const std::string damaged_photo	  = "malformed photo\n";
+	std::ofstream{items, std::ios::app | std::ios::binary} << damaged
+														   << duplicate;
+	std::ofstream{storages, std::ios::app | std::ios::binary}
+		<< damaged_storage;
+	std::ofstream{photos, std::ios::app | std::ios::binary} << damaged_photo;
+	session					 = load_session(paths, identifiers, clock);
+	const auto verify_counts = [](const ui::CatalogSessionState& state) {
+		CHECK(state.degraded());
+		CHECK(state.load_result.load_status
+			  == persistence::CatalogLoadStatus::Degraded);
+		CHECK(state.load_result.items.summary.rejected_lines == 2U);
+		CHECK(state.load_result.storages.summary.rejected_lines == 1U);
+		CHECK(state.load_result.photos.summary.rejected_lines == 1U);
+		CHECK(state.load_result.diagnostics.size() >= 4U);
+	};
+	verify_counts(session);
+
+	identifiers.script_stable_identifier("added-storage");
+	identifiers.script_operation_identifier("operation-create-storage");
+	const auto storage = ui::save_storage_draft(
+		edit_request(session, identifiers, clock),
+		{.display_name = "Wardrobe", .storage_type = "Closet"});
+	REQUIRE(storage.succeeded());
+	verify_counts(storage.session);
+	CHECK(read_text(storages).ends_with(damaged_storage));
+	CHECK(read_text(items) == duplicate + damaged + duplicate);
+	CHECK(read_text(photos) == damaged_photo);
+
+	identifiers.script_operation_identifier("operation-edit-valid");
+	const auto saved =
+		ui::save_item_draft(edit_request(storage.session, identifiers, clock),
+							{.existing_id		   = make_id("valid"),
+							 .display_name		   = "Updated coat",
+							 .category			   = "Clothing",
+							 .storage_id		   = storage.saved_record_id,
+							 .warning_acknowledged = true});
+	REQUIRE(saved.succeeded());
+	verify_counts(saved.session);
+	CHECK(read_text(items).ends_with(damaged + duplicate));
+	const auto reopened = load_session(paths, identifiers, clock);
+	verify_counts(reopened);
+	CHECK(only_item(reopened).record.display_name == "Updated coat");
+	CHECK(only_storage(reopened).record.display_name == "Wardrobe");
+	REQUIRE(reopened.load_result.items.quarantine_entries.size() == 2U);
+	CHECK(reopened.load_result.items.quarantine_entries[1].code
+		  == "duplicate_id");
+	CHECK(saved.session.load_result.items.quarantine_entries
+		  == reopened.load_result.items.quarantine_entries);
+}
+
 TEST_CASE("B18 pending item photos suppress only the no-photo warning") {
 	TemporaryDirectory temporary{"shuba-b18-item-pending-photos"};
 	shuba::platform::LinuxFakePathProvider path_provider{temporary.path()};

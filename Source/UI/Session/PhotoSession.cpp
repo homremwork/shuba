@@ -3,6 +3,7 @@
 #include "Catalog/CatalogRepository.hpp"
 #include "Persistence/CatalogStorage.hpp"
 #include "Persistence/MetadataSchema.hpp"
+#include "UI/Session/CatalogStartupSession.hpp"
 #include "UI/Session/EntityEditSession.hpp"
 
 #include <algorithm>
@@ -19,7 +20,6 @@
 
 namespace shuba::ui {
 namespace {
-using shuba::catalog::CatalogMediaSnapshot;
 using shuba::core::Diagnostic;
 using shuba::core::DiagnosticSeverity;
 using shuba::core::OperationResultCategory;
@@ -79,54 +79,6 @@ void append_edit_diagnostics(EntityEditResult& result,
 		append_edit_diagnostic(result, entity_diagnostic_from_core(diagnostic));
 }
 
-[[nodiscard]] CatalogMediaSnapshot scan_photo_media(
-	const std::filesystem::path& active_catalog_root,
-	std::vector<Diagnostic>& diagnostics) {
-	CatalogMediaSnapshot snapshot;
-	const std::filesystem::path media_directory =
-		active_catalog_root
-		/ std::filesystem::path{
-			std::string{persistence::photo_media_directory_path}};
-
-	std::error_code error;
-	const bool exists = std::filesystem::exists(media_directory, error);
-	if (error) {
-		snapshot.complete_scan_available = false;
-		diagnostics.push_back(make_diagnostic(
-			DiagnosticSeverity::DegradedLoad, "media_scan_unavailable",
-			"Photo media directory status could not be checked.",
-			error.message()));
-		return snapshot;
-	}
-	if (!exists)
-		return snapshot;
-
-	std::filesystem::directory_iterator iterator{media_directory, error};
-	if (error) {
-		snapshot.complete_scan_available = false;
-		diagnostics.push_back(make_diagnostic(
-			DiagnosticSeverity::DegradedLoad, "media_scan_unavailable",
-			"Photo media directory could not be scanned.", error.message()));
-		return snapshot;
-	}
-
-	for (const std::filesystem::directory_entry& entry : iterator) {
-		error.clear();
-		if (!entry.is_regular_file(error) || error)
-			continue;
-
-		std::filesystem::path relative_path =
-			std::filesystem::path{
-				std::string{persistence::photo_media_directory_path}}
-			/ entry.path().filename();
-		snapshot.readable_photo_media_files.push_back(
-			relative_path.generic_string());
-	}
-
-	std::ranges::sort(snapshot.readable_photo_media_files);
-	return snapshot;
-}
-
 [[nodiscard]] std::filesystem::path active_catalog_root_for_edit(
 	const EntityEditRequest& request) {
 	if (request.active_catalog_root_override)
@@ -148,27 +100,10 @@ void append_edit_diagnostics(EntityEditResult& result,
 [[nodiscard]] CatalogSessionState rebuild_photo_session(
 	CatalogSessionState session, std::vector<persistence::PhotoEnvelope> photos,
 	const std::filesystem::path& active_catalog_root) {
-	session.load_result.photos = persistence::PhotoTableLoadResult{
-		.records = photos,
-		.summary = persistence::JsonlFileSummary{
-			.path			  = std::string{persistence::photos_data_file_path},
-			.accepted_records = static_cast<std::uint64_t>(photos.size())}};
-	session.load_result.diagnostics.clear();
-	CatalogMediaSnapshot media =
-		scan_photo_media(active_catalog_root, session.startup_diagnostics);
-	const bool media_scan_degraded = !media.complete_scan_available;
-	session.repository =
-		catalog::build_catalog_repository(catalog::CatalogRepositoryInput{
-			.items	  = session.load_result.items.records,
-			.storages = session.load_result.storages.records,
-			.photos	  = std::move(photos),
-			.media	  = std::move(media)});
-	session.search_index = catalog::build_search_index(session.repository);
-	session.load_status =
-		session.repository.diagnostics.empty() && !media_scan_degraded
-			? persistence::CatalogLoadStatus::Normal
-			: persistence::CatalogLoadStatus::Degraded;
-	session.load_result.load_status = session.load_status;
+	session.load_result.photos.records = std::move(photos);
+	session.load_result.photos.summary.accepted_records =
+		session.load_result.photos.records.size();
+	refresh_catalog_after_commit(session, active_catalog_root);
 	return session;
 }
 
@@ -298,10 +233,14 @@ void append_cleanup_diagnostic(PendingPhotoCleanupResult& result,
 }
 
 [[nodiscard]] std::optional<Diagnostic> validate_photos_jsonl_text(
-	std::string_view text, std::string code, std::string message) {
+	std::string_view text,
+	std::span<const persistence::QuarantineEntry> retained, std::size_t count,
+	std::string code, std::string message) {
 	persistence::PhotoTableLoadResult loaded =
 		persistence::load_photo_jsonl(text);
-	if (loaded.summary.rejected_lines == 0U)
+	if (loaded.records.size() == count
+		&& persistence::matches_retained_quarantine(loaded.quarantine_entries,
+													retained, count))
 		return std::nullopt;
 	return make_diagnostic(
 		DiagnosticSeverity::WriteBlockingError, std::move(code),
@@ -569,8 +508,10 @@ void mark_pending_photo_sources_consumed(
 	EntityEditResult& result, const EntityEditRequest& request,
 	std::span<const persistence::PhotoEnvelope> candidate_photos,
 	const std::filesystem::path& active_catalog_root) {
+	const auto& retained =
+		request.current_session.load_result.photos.quarantine_entries;
 	persistence::JsonTextWriteResult photo_text =
-		persistence::write_photo_jsonl(candidate_photos);
+		persistence::write_photo_jsonl(candidate_photos, retained);
 	if (!photo_text.succeeded()) {
 		append_edit_diagnostics(result, photo_text.diagnostics);
 		return make_entity_diagnostic(
@@ -588,9 +529,10 @@ void mark_pending_photo_sources_consumed(
 				.committed_at		  = request.clock.now(),
 				.operation_id = request.identifiers.next_operation_identifier(),
 				.validator =
-					[](std::string_view text) {
+					[&retained,
+					 count = candidate_photos.size()](std::string_view text) {
 		return validate_photos_jsonl_text(
-			text, "photos_jsonl_validation_failed",
+			text, retained, count, "photos_jsonl_validation_failed",
 			"Photo metadata JSONL did not validate before replacement.");
 	},
 				.create_previous_copy = request.create_previous_copy});
@@ -910,12 +852,8 @@ PhotoImportSessionResult import_photos_into_session(
 			.paths		   = std::move(paths),
 			.owner		   = request.owner,
 			.sources	   = request.sources,
-			.photo_table_validator =
-				[](std::string_view text) {
-		return validate_photos_jsonl_text(
-			text, "photos_jsonl_validation_failed",
-			"Photo metadata JSONL did not validate before replacement.");
-	},
+			.retained_quarantine =
+				request.current_session.load_result.photos.quarantine_entries,
 			.create_previous_copy = request.create_previous_copy},
 		progress_sink, cancellation_token);
 	result.category			  = result.summary.category;
