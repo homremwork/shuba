@@ -686,3 +686,87 @@ TEST_CASE(
 	CHECK(harness.storage_form.errors.classification);
 	CHECK(harness.session.repository.storages.empty());
 }
+
+TEST_CASE("Save confirmation covers only omissions still visible to the user",
+		  "[forms][edit-coordinator][warning-lifecycle]") {
+	using namespace shuba;
+	using Message = localization::MessageId;
+	juce::ScopedJuceInitialiser_GUI juce_initialiser;
+	CoordinatorHarness harness{"shuba-recheck-warning"};
+	const auto storage = harness.create_storage();
+	harness.coordinator->open_new_item_form(std::nullopt);
+	harness.set_required_item_fields();
+	harness.coordinator->save_item_form();
+	REQUIRE(harness.feedback.edit_warning);
+	REQUIRE(harness.item_form.draft.reserved_new_id.has_value());
+	const auto reserved = harness.item_form.draft.reserved_new_id;
+	CHECK(harness.feedback.reveal_edit_message);
+	CHECK(harness.feedback.edit_message
+		  == harness.localization.text(Message::FormsMissingStorageAndPhoto));
+	harness.item_form.draft.storage_id = storage;
+	harness.coordinator->refresh_save_warning();
+	CHECK(harness.feedback.edit_message
+		  == harness.localization.text(Message::FormsMissingPhoto));
+	CHECK_FALSE(
+		has_edit_diagnostic(harness.feedback, "item_saved_without_storage"));
+	harness.item_form.draft.storage_id.reset();
+	harness.coordinator->refresh_save_warning();
+	CHECK_FALSE(harness.feedback.edit_warning);
+	CHECK_FALSE(harness.item_form.draft.warning_acknowledged);
+	CHECK(harness.feedback.edit_message.empty());
+	harness.coordinator->save_item_form();
+	REQUIRE(harness.session.repository.items.empty());
+	CHECK(harness.feedback.edit_warning);
+	CHECK(harness.item_form.draft.reserved_new_id == reserved);
+	harness.item_form.draft.storage_id = storage;
+	harness.attach_ready_pending_photo();
+	harness.coordinator->refresh_save_warning();
+	CHECK_FALSE(harness.feedback.edit_warning);
+	CHECK(harness.feedback.edit_diagnostics.empty());
+	CHECK(harness.feedback.edit_message.empty());
+	CHECK_FALSE(harness.feedback.reveal_edit_message);
+}
+
+TEST_CASE(
+	"Archiving a populated storage needs explicit confirmation and keeps all "
+	"edits",
+	"[forms][edit-coordinator][archive]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI juce_initialiser;
+	CoordinatorHarness harness{"shuba-archive-warning"};
+	const auto storage = harness.create_storage();
+	const auto created =
+		ui::save_item_draft({.current_session = harness.session,
+							 .identifiers	  = harness.identifiers,
+							 .clock			  = harness.clock},
+							{.display_name		   = "Coat",
+							 .category			   = "Jackets",
+							 .storage_id		   = storage,
+							 .warning_acknowledged = true});
+	REQUIRE(created.succeeded());
+	harness.session = created.session;
+	harness.coordinator->open_existing_storage_form(storage);
+	harness.storage_form.draft.lifecycle_status =
+		domain::StorageLifecycleStatus::Archived;
+	harness.editors.storage_notes_editor.setText("Moved",
+												 juce::dontSendNotification);
+	harness.coordinator->save_storage_form();
+	CHECK(harness.route.destination == ui::RootDestination::StorageForm);
+	CHECK_FALSE(domain::is_archived(
+		harness.session.repository.storages.front().record));
+	CHECK(harness.session.repository.storages.front().record.notes.empty());
+	CHECK(harness.feedback.edit_warning);
+	CHECK(harness.feedback.edit_message
+		  == harness.localization.text(
+			  localization::MessageId::FormsArchiveWithContents));
+	harness.coordinator->save_storage_form();
+	CHECK_FALSE(harness.feedback.edit_warning);
+	CHECK_FALSE(harness.feedback.reveal_edit_message);
+	CHECK(harness.feedback.edit_diagnostics.empty());
+	CHECK(harness.route.destination == ui::RootDestination::StorageDetail);
+	REQUIRE(domain::is_archived(
+		harness.session.repository.storages.front().record));
+	CHECK(harness.session.repository.storages.front().record.notes == "Moved");
+	CHECK(harness.session.repository.items.front().record.storage_id
+		  == storage);
+}

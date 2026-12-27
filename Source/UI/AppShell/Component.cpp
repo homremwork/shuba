@@ -956,6 +956,8 @@ void Component::clear_controlled_startup_attempt_marker() {
 }
 
 void Component::refresh_controls() {
+	if (edit_coordinator)
+		edit_coordinator->refresh_save_warning();
 	juce::String title;
 	switch (route.destination) {
 		case RootDestination::Catalog:
@@ -1029,12 +1031,7 @@ void Component::refresh_controls() {
 				has_catalog_filters(catalog_filter_state.applied),
 			.catalog_filter_panel_visible = catalog_filter_state.panel_visible,
 			.reviewing_discard			  = route.reviewing_discard,
-			.save_warning = std::ranges::any_of(feedback.edit_diagnostics,
-												[](const auto& diagnostic) {
-			return diagnostic.code == "item_saved_without_photo"
-				   || diagnostic.code == "item_saved_without_storage"
-				   || diagnostic.code == "archive_storage_with_contents";
-		})});
+			.save_warning				  = feedback.edit_warning});
 	}
 }
 
@@ -1076,13 +1073,11 @@ void Component::refresh_content() {
 			86, warning_panel_colour(), true);
 	} else {
 		if (!feedback.edit_message.empty()) {
-			content->add_label(juce_text(feedback.edit_message), 42,
-							   accent_colour().withAlpha(0.34f), true);
-		}
-		if (!feedback.edit_diagnostics.empty()) {
+			const bool review =
+				feedback.edit_warning || !feedback.edit_diagnostics.empty();
 			content->add_label(
-				juce_text(diagnostic_summary(feedback.edit_diagnostics)), 76,
-				warning_panel_colour(), true);
+				juce_text(feedback.edit_message), review ? 84 : 46,
+				review ? warning_panel_colour() : selected_colour(), true);
 		}
 		if (route.destination != RootDestination::PhotoViewer
 			&& !feedback.photo_message.empty()) {
@@ -1140,7 +1135,10 @@ void Component::refresh_content() {
 		}
 	}
 	content->end_rebuild();
-	if (scroll_to)
+	if (!route.reviewing_discard
+		&& std::exchange(feedback.reveal_edit_message, false))
+		viewport.setViewPosition(0, 0);
+	else if (scroll_to)
 		viewport.setViewPosition(0, *scroll_to);
 }
 

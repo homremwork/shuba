@@ -60,6 +60,7 @@ public:
 	[[nodiscard]] bool has_unsaved_changes() const;
 	void set_item_pending_photo_as_main(std::size_t pending_photo_index);
 	void set_storage_pending_photo_as_main(std::size_t pending_photo_index);
+	void refresh_save_warning();
 	void save_item_form();
 	void save_storage_form();
 
@@ -74,17 +75,14 @@ private:
 		ManagedPhotoDeckState& photo_deck,
 		std::vector<PendingPhotoSource>& pending_photos,
 		std::size_t pending_photo_index);
-	void clear_edit_feedback();
-	void prepare_item_save_feedback_for_submission();
 	void reset_item_form();
 	void reset_storage_form();
 	void load_item_form_from_record(const persistence::ItemEnvelope& item);
 	void load_storage_form_from_record(
 		const persistence::StorageEnvelope& storage);
-	void apply_item_save_with_pending_photos_result(
-		ItemSaveWithPendingPhotosResult result);
-	void apply_storage_save_with_pending_photos_result(
-		StorageSaveWithPendingPhotosResult result);
+	[[nodiscard]] bool report_save_issue(const EntityEditResult& result);
+	template<typename Form, typename SaveResult>
+	void apply_pending_save(Form& form, SaveResult result);
 
 	CatalogSessionState& session;
 	RouteState& route;

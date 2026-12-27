@@ -144,6 +144,7 @@ RouteCoordinator::RouteCoordinator(Dependencies dependencies)
 	, refresh_all_handler(std::move(dependencies.refresh_all)) {}
 
 void RouteCoordinator::select_root(RootDestination destination_value) {
+	feedback.clear_edit();
 	const RootDestination previous_destination = route.destination;
 	if (destination_value == RootDestination::BackupRecovery
 		&& previous_destination != destination_value)
@@ -162,6 +163,7 @@ void RouteCoordinator::select_root(RootDestination destination_value) {
 
 void RouteCoordinator::open_item_detail(
 	core::StableIdentifier item_id) {
+	feedback.clear_edit();
 	if (const std::optional<RouteLocation> location =
 			current_location())
 		route.remember_location(*location);
@@ -174,6 +176,7 @@ void RouteCoordinator::open_item_detail(
 
 void RouteCoordinator::open_storage_detail(
 	core::StableIdentifier storage_id) {
+	feedback.clear_edit();
 	if (const std::optional<RouteLocation> location =
 			current_location())
 		route.remember_location(*location);
@@ -188,6 +191,7 @@ void RouteCoordinator::open_storage_detail(
 void RouteCoordinator::open_photo_viewer(
 	const domain::PhotoOwner& owner,
 	const std::optional<core::StableIdentifier>& requested_photo_id) {
+	feedback.clear_edit();
 	route.selected_photo_owner = owner;
 	route.selected_photo_id =
 		requested_photo_id.has_value()
@@ -212,6 +216,7 @@ void RouteCoordinator::open_photo_viewer(
 
 void RouteCoordinator::return_from_form(
 	RootDestination destination_value) {
+	feedback.clear_edit();
 	const RootDestination previous_destination = route.destination;
 	leave_current_form_if_needed(destination_value);
 	route.destination = destination_value;
@@ -359,6 +364,7 @@ void RouteState::finish_form_save(
 }
 
 void RouteCoordinator::restore_contextual_return_location() {
+	feedback.clear_edit();
 	const RouteLocation location =
 		route.contextual_return_locations.back();
 	route.contextual_return_locations.pop_back();

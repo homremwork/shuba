@@ -139,6 +139,14 @@ struct StorageFormState final {
 struct FeedbackState final {
 	std::string edit_message;
 	std::vector<EntityEditDiagnostic> edit_diagnostics;
+	bool edit_warning{};
+	bool reveal_edit_message{};
+	void clear_edit() {
+		edit_message.clear();
+		edit_diagnostics.clear();
+		edit_warning		= false;
+		reveal_edit_message = false;
+	}
 	std::string photo_message;
 	std::vector<core::Diagnostic> photo_diagnostics;
 	std::string backup_message;
