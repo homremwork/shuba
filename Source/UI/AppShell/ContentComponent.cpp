@@ -110,7 +110,10 @@ PhotoViewerImageComponent& ContentComponent::add_photo_viewer_image(
 		std::make_unique<PhotoViewerImageComponent>(
 			std::move(model), std::move(handlers), localization);
 	PhotoViewerImageComponent& reference = *viewer;
-	add_row(std::move(viewer), height);
+	auto* view							 = viewer.get();
+	add_row(std::move(viewer), height, [view, height](int width) {
+		return view->preferred_height(width, height);
+	});
 	return reference;
 }
 
@@ -134,28 +137,6 @@ ContentComponent::add_compact_storage_strip(
 													   localization);
 	CompactStorageStripComponent& reference = *strip;
 	add_row(std::move(strip), height);
-	return reference;
-}
-
-InlineButtonRowComponent& ContentComponent::add_inline_buttons(
-	juce::String title, std::vector<InlineButtonRowComponent::Action> actions,
-	int height) {
-	std::unique_ptr<InlineButtonRowComponent> row =
-		std::make_unique<InlineButtonRowComponent>(std::move(title),
-												   std::move(actions));
-	InlineButtonRowComponent& reference = *row;
-	add_row(std::move(row), height);
-	return reference;
-}
-
-ButtonGridComponent& ContentComponent::add_button_grid(
-	juce::String title, std::vector<ButtonGridComponent::Action> actions,
-	int column_count, int height) {
-	std::unique_ptr<ButtonGridComponent> grid =
-		std::make_unique<ButtonGridComponent>(std::move(title),
-											  std::move(actions), column_count);
-	ButtonGridComponent& reference = *grid;
-	add_row(std::move(grid), height);
 	return reference;
 }
 

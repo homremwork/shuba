@@ -42,6 +42,7 @@ add_executable(shuba_headless_tests
 	B23UiSafeAreaTests.cpp
 	CatalogViewTests.cpp
 	DetailViewTests.cpp
+	PhotoViewerTests.cpp
 	FormViewTests.cpp
 	B24FatalStartupRecoveryTests.cpp
 	B25AndroidPreviousExitTests.cpp

@@ -1314,6 +1314,82 @@ msgctxt "details.items.hidden"
 msgid "All items here are archived. Include archived to see them."
 msgstr ""
 
+msgctxt "photo.viewer.zoom_out"
+msgid "Zoom out"
+msgstr ""
+
+msgctxt "photo.viewer.zoom_in"
+msgid "Zoom in"
+msgstr ""
+
+msgctxt "photo.viewer.fit"
+msgid "Fit to screen"
+msgstr ""
+
+msgctxt "photo.viewer.retry"
+msgid "Try again"
+msgstr ""
+
+msgctxt "photo.viewer.unavailable"
+msgid "This photo is missing or unreadable."
+msgstr ""
+
+msgctxt "photo.viewer.empty_hint"
+msgid "Add a photo from your device."
+msgstr ""
+
+msgctxt "photo.viewer.metadata"
+msgid "Photo details"
+msgstr ""
+
+msgctxt "photo.viewer.item"
+msgid "Item"
+msgstr ""
+
+msgctxt "photo.viewer.storage"
+msgid "Storage"
+msgstr ""
+
+msgctxt "photo.viewer.dimensions"
+msgid "Dimensions"
+msgstr ""
+
+msgctxt "photo.viewer.size"
+msgid "Stored size"
+msgstr ""
+
+msgctxt "photo.viewer.source"
+msgid "Source format"
+msgstr ""
+
+msgctxt "photo.viewer.rotation_hint"
+msgid "Rotation only affects this view. The stored photo and JPEG export keep their original orientation."
+msgstr ""
+
+msgctxt "photo.viewer.delete_warning"
+msgid "Delete this photo from the catalog? This cannot be undone. The original on your device will stay where it is."
+msgstr ""
+
+msgctxt "photo.viewer.keep"
+msgid "Keep photo"
+msgstr ""
+
+msgctxt "photo.viewer.main"
+msgid "Main photo"
+msgstr ""
+
+msgctxt "photo.size.bytes"
+msgid "B"
+msgstr ""
+
+msgctxt "photo.size.kib"
+msgid "KiB"
+msgstr ""
+
+msgctxt "photo.size.mib"
+msgid "MiB"
+msgstr ""
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr ""

@@ -49,6 +49,9 @@ struct ItemDetailAction final {
 	const catalog::ItemProjection& projection,
 	const catalog::CatalogRepositoryState& repository);
 
+inline constexpr ImagePreviewSize detail_preview_size{.max_width  = 640U,
+													  .max_height = 420U};
+
 class ScreenRenderer final {
 public:
 	struct Queries final {

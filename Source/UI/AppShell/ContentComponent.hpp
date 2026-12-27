@@ -51,12 +51,6 @@ public:
 	CompactStorageStripComponent& add_compact_storage_strip(
 		std::vector<CompactStorageCardContent> cards,
 		localization::Localization& localization, int height);
-	InlineButtonRowComponent& add_inline_buttons(
-		juce::String title,
-		std::vector<InlineButtonRowComponent::Action> actions, int height);
-	ButtonGridComponent& add_button_grid(
-		juce::String title, std::vector<ButtonGridComponent::Action> actions,
-		int column_count, int height);
 	void add_choices(ChoiceState& position,
 					 localization::Localization& localization,
 					 juce::String title,

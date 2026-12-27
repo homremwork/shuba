@@ -382,18 +382,23 @@ std::string photo_summary(const persistence::PhotoEnvelope& photo,
 	return text;
 }
 
-std::string owner_caption(const catalog::CatalogRepositoryState& repository,
-						  const domain::PhotoOwner& owner) {
-	if (owner.type == domain::PhotoOwnerType::Item) {
-		const persistence::ItemEnvelope* item =
-			catalog::find_item_envelope(repository, owner.id);
-		return item == nullptr ? "Missing item owner"
-							   : "Item: " + item->record.display_name;
-	}
-	const persistence::StorageEnvelope* storage =
-		catalog::find_storage_envelope(repository, owner.id);
-	return storage == nullptr ? "Missing storage owner"
-							  : "Storage: " + storage->record.display_name;
+juce::String photo_file_size(std::uint64_t bytes,
+							 const localization::Localization& localization) {
+	using Message				= localization::MessageId;
+	constexpr std::uint64_t kib = 1024;
+	constexpr std::uint64_t mib = kib * kib;
+	if (bytes < kib)
+		return juce::String(static_cast<int>(bytes)) + " "
+			   + juce_text(localization.text(Message::PhotoUnitByte));
+	if (bytes < mib)
+		return juce::String(static_cast<int>((bytes + kib / 2) / kib)) + " "
+			   + juce_text(localization.text(Message::PhotoUnitKiB));
+	auto value =
+		juce::String(static_cast<double>(bytes) / static_cast<double>(mib), 1);
+	if (localization.initialization().active_language
+		== localization::Language::Russian)
+		value = value.replaceCharacter('.', ',');
+	return value + " " + juce_text(localization.text(Message::PhotoUnitMiB));
 }
 
 const catalog::OwnerPhotoProjection* owner_photo_projection(

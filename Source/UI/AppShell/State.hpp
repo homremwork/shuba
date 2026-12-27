@@ -193,6 +193,10 @@ struct PhotoDisplayState final {
 	std::optional<core::StableIdentifier> viewer_transform_photo_id;
 	std::uint64_t display_request_generation{};
 	int viewer_rotation_quarter_turns{};
+	float viewer_zoom{1.0f};
+	float viewer_pan_x{};
+	float viewer_pan_y{};
+	bool metadata_expanded{};
 
 	// Late callbacks from the previous viewer must not replace the new photo.
 	void reset() {

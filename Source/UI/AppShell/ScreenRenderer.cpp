@@ -16,10 +16,6 @@ constexpr ImagePreviewSize list_preview_target_size{.max_width	= 96U,
 													.max_height = 96U};
 constexpr ImagePreviewSize compact_storage_preview_target_size{
 	.max_width = 128U, .max_height = 128U};
-constexpr ImagePreviewSize detail_preview_target_size{.max_width  = 640U,
-													  .max_height = 420U};
-constexpr ImagePreviewSize edit_photo_deck_preview_target_size{
-	.max_width = 640U, .max_height = 420U};
 constexpr int compact_photo_deck_height						   = 86;
 constexpr int populated_photo_deck_height					   = 410;
 constexpr std::size_t maximum_immediate_current_photo_previews = 3U;
@@ -591,7 +587,7 @@ void ScreenRenderer::add_photo_management_deck(
 	std::vector<CurrentPhotoCardEntry> current_entries;
 	if (owner.has_value()) {
 		current_entries = build_current_photo_card_entries(
-			*owner, edit_photo_deck_preview_target_size,
+			*owner, detail_preview_size,
 			!staged_selected && current_count > 0U
 				? std::optional<std::size_t>{selected_index}
 				: std::nullopt,
@@ -599,7 +595,7 @@ void ScreenRenderer::add_photo_management_deck(
 	}
 	std::vector<StagedPhotoCardEntry> staged_entries =
 		build_staged_photo_card_entries(
-			pending_sources, edit_photo_deck_preview_target_size,
+			pending_sources, detail_preview_size,
 			staged_selected && staged_count > 0U
 				? std::optional<std::size_t>{selected_index}
 				: std::nullopt,
@@ -707,9 +703,9 @@ void ScreenRenderer::add_owner_photos(const domain::PhotoOwner& owner) {
 								 .index = index,
 								 .count = ids.size()};
 		if (usable) {
-			const auto preview = load_internal_preview_image(
-				*selected, detail_preview_target_size,
-				ImagePreviewRequestPriority::High);
+			const auto preview =
+				load_internal_preview_image(*selected, detail_preview_size,
+											ImagePreviewRequestPriority::High);
 			slide.image = preview.image;
 			slide.state = preview.state;
 		}
@@ -719,7 +715,7 @@ void ScreenRenderer::add_owner_photos(const domain::PhotoOwner& owner) {
 							   is_usable](const core::StableIdentifier& id) {
 			if (is_usable(id))
 				(void)load_internal_preview_image(
-					id, detail_preview_target_size,
+					id, detail_preview_size,
 					ImagePreviewRequestPriority::Normal);
 		};
 		if (ids.size() > 1)

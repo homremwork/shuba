@@ -426,29 +426,135 @@ void PhotoCarouselComponent::move_selection(int direction) {
 	select(next);
 }
 
+void PhotoToolButton::paintButton(juce::Graphics& graphics, bool highlighted,
+								  bool down) {
+	auto plate = getLocalBounds().toFloat().reduced(1.0f);
+	graphics.setColour(down ? selected_colour()
+					   : (highlighted && isEnabled()) || hasKeyboardFocus(false)
+						   ? elevated_surface_colour()
+						   : surface_colour());
+	graphics.fillRoundedRectangle(plate, 11.0f);
+	draw_icon(
+		graphics, icon, plate.withSizeKeepingCentre(22, 22),
+		isEnabled() ? text_colour() : muted_text_colour().withAlpha(0.45f));
+}
+
 PhotoViewerImageComponent::PhotoViewerImageComponent(
 	PhotoViewerImageModel model_value, PhotoViewerImageHandlers handlers_value,
 	localization::Localization& localization_value)
 	: model(std::move(model_value))
 	, handlers(std::move(handlers_value))
-	, localization(localization_value) {
+	, zoom_scale(std::clamp(model.initial_zoom, minimum_zoom_scale,
+							maximum_zoom_scale))
+	, pan_offset(model.initial_pan) {
+	using Message = localization::MessageId;
 	setOpaque(true);
-	setBufferedToImage(true);
+	setTitle(model.title);
+	setDescription(model.placeholder);
+	const auto setup = [&](PhotoButton& button, Message label,
+						   std::function<void()> handler) {
+		const auto text = juce_text(localization_value.text(label));
+		button.setTitle(text);
+		button.setName(text);
+		button.setButtonText(text);
+		button.setTooltip(text);
+		button.onClick = std::move(handler);
+		addAndMakeVisible(button);
+	};
+	if (model.multiple_photos && !model.confirming_delete) {
+		setup(previous, Message::Previous, handlers.select_previous);
+		setup(next, Message::Next, handlers.select_next);
+	}
+	if (has_tools()) {
+		setup(rotate_left, Message::PreviewViewerRotateLeft,
+			  [this] { rotate(-1); });
+		setup(rotate_right, Message::PreviewViewerRotateRight,
+			  [this] { rotate(1); });
+		setup(zoom_out, Message::ViewerZoomOut,
+			  [this] { zoom(0.5f, image_slot.toFloat().getCentre()); });
+		setup(zoom_in, Message::ViewerZoomIn,
+			  [this] { zoom(2.0f, image_slot.toFloat().getCentre()); });
+		setup(fit, Message::ViewerFit, [this] { reset_zoom(); });
+	}
+	update_controls();
 	refresh_viewport_drag_policy();
 }
 
-PhotoViewerImageComponent::Layout PhotoViewerImageComponent::calculate_layout()
-	const {
-	Layout layout;
-	juce::Rectangle<int> area = getLocalBounds().reduced(8, 8);
-	layout.caption			  = area.removeFromBottom(58);
-	area.removeFromBottom(4);
-	layout.image = area;
-	return layout;
+bool PhotoViewerImageComponent::has_tools() const noexcept {
+	return model.image.isValid() && !model.confirming_delete;
+}
+
+int PhotoViewerImageComponent::tool_height(int width) const noexcept {
+	if (!has_tools())
+		return 0;
+	return width >= 5 * 46 ? 54 : 104;
+}
+
+int PhotoViewerImageComponent::preferred_height(
+	int width, int image_height) const noexcept {
+	return image_height + tool_height(width)
+		   + (model.title.isNotEmpty() ? 52 : 0);
+}
+
+void PhotoViewerImageComponent::resized() {
+	auto area = getLocalBounds();
+	if (model.title.isNotEmpty()) {
+		caption = area.removeFromTop(46);
+		if (previous.isVisible()) {
+			previous.setBounds(caption.removeFromLeft(50));
+			next.setBounds(caption.removeFromRight(50));
+		}
+		area.removeFromTop(6);
+	}
+	if (has_tools()) {
+		auto tools		 = area.removeFromBottom(tool_height(getWidth()));
+		const auto place = [](juce::Rectangle<int> row,
+							  std::initializer_list<PhotoButton*> buttons) {
+			const int count = static_cast<int>(buttons.size());
+			const int width = std::min(70, row.getWidth() / count);
+			row				= row.withSizeKeepingCentre(width * count, 46);
+			for (auto* button : buttons)
+				button->setBounds(row.removeFromLeft(width));
+		};
+		if (tools.getHeight() > 54) {
+			place(tools.removeFromBottom(46), {&rotate_left, &rotate_right});
+			place(tools.removeFromBottom(50), {&zoom_out, &fit, &zoom_in});
+		} else {
+			place(tools.removeFromBottom(46),
+				  {&rotate_left, &zoom_out, &fit, &zoom_in, &rotate_right});
+		}
+	}
+	image_slot = area.reduced(2);
+	clamp_pan();
+}
+
+void PhotoViewerImageComponent::update_controls() {
+	zoom_in.setEnabled(zoom_scale < maximum_zoom_scale - 0.01f);
+	zoom_out.setEnabled(zoomed());
+	fit.setEnabled(zoomed());
+}
+
+void PhotoViewerImageComponent::transform_changed() {
+	update_controls();
+	refresh_viewport_drag_policy();
+	if (handlers.transform_changed)
+		handlers.transform_changed(model.rotation_quarter_turns, zoom_scale,
+								   pan_offset);
+	repaint();
+}
+
+void PhotoViewerImageComponent::rotate(int direction) {
+	model.rotation_quarter_turns =
+		normalised_quarter_turns(model.rotation_quarter_turns + direction);
+	reset_zoom();
+}
+
+void PhotoViewerImageComponent::zoom(float factor, juce::Point<float> anchor) {
+	apply_pinch_update({.scale_factor = factor, .midpoint = anchor});
 }
 
 juce::Rectangle<float> PhotoViewerImageComponent::image_gesture_bounds() const {
-	return calculate_layout().image.reduced(8).toFloat();
+	return image_slot.toFloat();
 }
 
 bool PhotoViewerImageComponent::zoomed() const noexcept {
@@ -479,8 +585,7 @@ void PhotoViewerImageComponent::apply_pinch_update(
 	zoom_scale = transform.zoom_scale;
 	pan_offset = transform.pan_offset;
 	clamp_pan();
-	refresh_viewport_drag_policy();
-	repaint();
+	transform_changed();
 }
 
 void PhotoViewerImageComponent::clamp_pan() {
@@ -489,8 +594,7 @@ void PhotoViewerImageComponent::clamp_pan() {
 		return;
 	}
 
-	const Layout layout				 = calculate_layout();
-	const juce::Rectangle<int> slot	 = layout.image.reduced(8);
+	const auto slot					 = image_slot;
 	const ViewerImageMetrics metrics = calculate_viewer_image_metrics(
 		model.image, slot, model.rotation_quarter_turns, zoom_scale);
 	const float maximum_x = std::max(
@@ -509,8 +613,7 @@ void PhotoViewerImageComponent::reset_zoom() {
 	pinch_gesture.reset();
 	tracking_pointer	 = false;
 	single_pointer_index = -1;
-	refresh_viewport_drag_policy();
-	repaint();
+	transform_changed();
 }
 
 void PhotoViewerImageComponent::refresh_viewport_drag_policy() {
@@ -520,56 +623,57 @@ void PhotoViewerImageComponent::refresh_viewport_drag_policy() {
 
 void PhotoViewerImageComponent::paint(juce::Graphics& graphics) {
 	graphics.fillAll(background_colour());
-	draw_card_background(graphics, getLocalBounds(), surface_colour(), false);
-	const Layout layout		  = calculate_layout();
-	juce::Rectangle<int> slot = layout.image.reduced(8);
-	graphics.setColour(juce::Colours::black.withAlpha(0.42f));
-	graphics.fillRoundedRectangle(slot.toFloat(), 14.0f);
-	graphics.setColour(outline_colour().withAlpha(0.62f));
-	graphics.drawRoundedRectangle(slot.toFloat(), 14.0f, 1.0f);
-
+	if (model.title.isNotEmpty()) {
+		graphics.setColour(text_colour());
+		graphics.setFont(juce::FontOptions(16.0f, juce::Font::bold));
+		graphics.drawFittedText(model.title, caption.reduced(4, 0),
+								juce::Justification::centred, 2, 0.94f);
+	}
+	const auto slot = image_slot.toFloat();
+	graphics.setColour(panel_colour());
+	graphics.fillRoundedRectangle(slot, 13.0f);
 	if (model.image.isValid()) {
-		draw_viewer_image_transformed(graphics, model.image, slot.reduced(6),
+		const juce::Graphics::ScopedSaveState saved(graphics);
+		juce::Path clip;
+		clip.addRoundedRectangle(slot, 13);
+		graphics.reduceClipRegion(clip);
+		graphics.fillAll(juce::Colours::black.withAlpha(0.52f));
+		draw_viewer_image_transformed(graphics, model.image, image_slot,
 									  model.rotation_quarter_turns, zoom_scale,
 									  pan_offset);
+		if (zoomed()) {
+			auto plate =
+				image_slot.reduced(10).removeFromTop(28).removeFromRight(62);
+			graphics.setColour(background_colour().withAlpha(0.86f));
+			graphics.fillRoundedRectangle(plate.toFloat(), 9);
+			graphics.setColour(text_colour());
+			graphics.setFont(juce::FontOptions(14.5f, juce::Font::bold));
+			graphics.drawText(
+				juce::String(juce::roundToInt(zoom_scale * 100)) + "%", plate,
+				juce::Justification::centred);
+		}
 	} else {
-		graphics.setColour(panel_colour());
-		graphics.fillRoundedRectangle(slot.reduced(6).toFloat(), 11.0f);
-		graphics.setColour(muted_text_colour());
-		graphics.setFont(juce::FontOptions(17.0f, juce::Font::plain));
-		graphics.drawFittedText(
-			preview_placeholder_text(model.placeholder, model.state,
-									 localization),
-			slot.reduced(16), juce::Justification::centred, 4, 0.92f);
-		draw_preview_badge(graphics, slot, model.state, localization);
+		const bool broken = model.state == PreviewImageVisualState::Broken;
+		const auto colour = broken ? warning_colour() : muted_text_colour();
+		auto info		  = image_slot.withSizeKeepingCentre(
+			std::max(1, image_slot.getWidth() - 28),
+			std::min(106, image_slot.getHeight() - 12));
+		draw_icon(
+			graphics, broken ? Icon::BrokenPhoto : Icon::Photo,
+			info.removeFromTop(42).toFloat().withSizeKeepingCentre(36, 36),
+			colour);
+		info.removeFromTop(6);
+		graphics.setColour(colour);
+		graphics.setFont(juce::FontOptions(16));
+		graphics.drawFittedText(model.placeholder, info,
+								juce::Justification::centredTop, 3, 0.94f);
 	}
-
-	juce::Rectangle<int> caption	= layout.caption.reduced(6, 0);
-	juce::Rectangle<int> title_line = caption.removeFromTop(22);
-	juce::Rectangle<int> state_line = caption.removeFromBottom(18);
-	graphics.setColour(text_colour());
-	graphics.setFont(juce::FontOptions(15.5f, juce::Font::bold));
-	graphics.drawFittedText(
-		model.title.isEmpty()
-			? juce_text(localization.text(
-				  localization::MessageId::PreviewViewerTitle))
-			: model.title,
-		title_line, juce::Justification::centredLeft, 1, 0.90f);
-	graphics.setColour(muted_text_colour());
-	graphics.setFont(juce::FontOptions(12.8f, juce::Font::plain));
-	graphics.drawFittedText(model.caption, caption,
-							juce::Justification::centredLeft, 2, 0.88f);
-	juce::String state_text =
-		zoomed() ? juce_text(localization.preview_viewer_zoom_hint(zoom_scale))
-				 : juce_text(localization.text(
-					   localization::MessageId::PreviewViewerGestureHint));
-	graphics.drawFittedText(state_text, state_line,
-							juce::Justification::centredLeft, 1, 0.88f);
 }
 
 void PhotoViewerImageComponent::mouseDown(const juce::MouseEvent& event) {
-	if (!photo_viewer_gesture_starts_in_image_slot(image_gesture_bounds(),
-												   event.position)) {
+	if (!isEnabled() || model.confirming_delete
+		|| !photo_viewer_gesture_starts_in_image_slot(image_gesture_bounds(),
+													  event.position)) {
 		refresh_viewport_drag_policy();
 		return;
 	}
@@ -613,7 +717,7 @@ void PhotoViewerImageComponent::mouseDrag(const juce::MouseEvent& event) {
 		pan_offset =
 			drag_start_pan + event.position - single_pointer_start_position;
 		clamp_pan();
-		repaint();
+		transform_changed();
 		return;
 	}
 
@@ -664,7 +768,9 @@ void PhotoViewerImageComponent::mouseUp(const juce::MouseEvent& event) {
 
 	tracking_pointer	 = false;
 	single_pointer_index = -1;
-	if (zoomed())
+	refresh_viewport_drag_policy();
+	if (zoomed() || !model.multiple_photos || model.confirming_delete
+		|| !isEnabled())
 		return;
 
 	const int distance_x = event.getDistanceFromDragStartX();
@@ -673,28 +779,22 @@ void PhotoViewerImageComponent::mouseUp(const juce::MouseEvent& event) {
 		|| std::abs(distance_x) <= std::abs(distance_y)) {
 		return;
 	}
-	if (distance_x < 0) {
-		if (handlers.select_next)
-			handlers.select_next();
-	} else if (handlers.select_previous) {
-		handlers.select_previous();
-	}
+	auto action =
+		distance_x < 0 ? handlers.select_next : handlers.select_previous;
+	if (action)
+		action();
 }
 
-void PhotoViewerImageComponent::mouseDoubleClick(const juce::MouseEvent&) {
-	if (!model.image.isValid() || pinch_gesture.active())
+void PhotoViewerImageComponent::mouseDoubleClick(
+	const juce::MouseEvent& event) {
+	if (!isEnabled() || !has_tools() || pinch_gesture.active()
+		|| !photo_viewer_gesture_starts_in_image_slot(image_gesture_bounds(),
+													  event.position))
 		return;
-
-	if (zoomed()) {
+	if (zoomed())
 		reset_zoom();
-		return;
-	}
-
-	zoom_scale = 2.0f;
-	pan_offset = {};
-	clamp_pan();
-	refresh_viewport_drag_policy();
-	repaint();
+	else
+		zoom(2.0f, event.position);
 }
 
 namespace {

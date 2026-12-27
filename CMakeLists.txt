@@ -262,7 +262,8 @@ add_library(shuba_juce_platform STATIC
 	Source/UI/AppShell/Component.cpp
 	Source/UI/AppShell/ScreenRenderer.cpp
 	Source/UI/Screens/CatalogScreens.cpp
-	Source/UI/Screens/FormAndPhotoScreens.cpp
+	Source/UI/Screens/FormScreens.cpp
+	Source/UI/Screens/PhotoViewerScreen.cpp
 	Source/UI/Screens/ItemFinance.cpp
 	Source/UI/Screens/MaintenanceScreens.cpp
 	Source/UI/Screens/StorageScreens.cpp

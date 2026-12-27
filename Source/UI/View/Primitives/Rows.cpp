@@ -81,7 +81,9 @@ RowButtonComponent::RowButtonComponent(const juce::String& text_value,
 	, icon(icon_value)
 	, link(link_value)
 	, label(text_value, juce::FontOptions(16.0f, juce::Font::bold),
-			icon == Icon::Warning ? warning_colour() : text_colour()) {
+			icon == Icon::Delete	? error_colour()
+			: icon == Icon::Warning ? warning_colour()
+									: text_colour()) {
 	setOpaque(true);
 	setTitle(text_value);
 }
@@ -102,8 +104,9 @@ void RowButtonComponent::paintButton(juce::Graphics& graphics, bool highlighted,
 		draw_card_background(graphics, getLocalBounds(), fill,
 							 highlighted || hasKeyboardFocus(false));
 
-	const auto highlight =
-		icon == Icon::Warning ? warning_colour() : accent_colour();
+	const auto highlight = icon == Icon::Delete	   ? error_colour()
+						   : icon == Icon::Warning ? warning_colour()
+												   : accent_colour();
 	const auto colour =
 		isEnabled() ? highlight : muted_text_colour().withAlpha(0.58f);
 	auto text_bounds		= getLocalBounds().reduced(link ? 4 : 12, 4);

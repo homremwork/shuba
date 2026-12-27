@@ -35,6 +35,11 @@ enum class Icon : std::uint8_t {
 	ZoomIn,
 	ZoomOut,
 	Fit,
+	RotateLeft,
+	RotateRight,
+	Delete,
+	Star,
+	Retry,
 };
 
 // Coordinates are in a square 24-unit view box. Rectangular touch targets

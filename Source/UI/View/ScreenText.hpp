@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "Catalog/BackupArchive.hpp"
 #include "Catalog/CatalogRepository.hpp"
 #include "Catalog/Search.hpp"
@@ -119,9 +121,8 @@ void apply_tag_key_candidate(std::vector<domain::TagRow>& tags,
 [[nodiscard]] std::string photo_summary(const persistence::PhotoEnvelope& photo,
 										std::size_t position,
 										std::size_t total);
-[[nodiscard]] std::string owner_caption(
-	const catalog::CatalogRepositoryState& repository,
-	const domain::PhotoOwner& owner);
+[[nodiscard]] juce::String photo_file_size(
+	std::uint64_t bytes, const localization::Localization& localization);
 [[nodiscard]] const catalog::OwnerPhotoProjection* owner_photo_projection(
 	const catalog::CatalogRepositoryState& repository,
 	const domain::PhotoOwner& owner);

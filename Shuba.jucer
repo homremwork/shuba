@@ -244,8 +244,10 @@
         <GROUP id="uiscreens01" name="Screens">
           <FILE id="catalogscreenscpp" name="CatalogScreens.cpp" compile="1"
                 resource="0" file="Source/UI/Screens/CatalogScreens.cpp"/>
-          <FILE id="formandphotoscreenscpp" name="FormAndPhotoScreens.cpp" compile="1"
-                resource="0" file="Source/UI/Screens/FormAndPhotoScreens.cpp"/>
+          <FILE id="formandphotoscreenscpp" name="FormScreens.cpp" compile="1"
+                resource="0" file="Source/UI/Screens/FormScreens.cpp"/>
+          <FILE id="photoviewerscreencpp" name="PhotoViewerScreen.cpp" compile="1"
+                resource="0" file="Source/UI/Screens/PhotoViewerScreen.cpp"/>
           <FILE id="itemfinancecpp" name="ItemFinance.cpp" compile="1" resource="0"
                 file="Source/UI/Screens/ItemFinance.cpp"/>
           <FILE id="maintenancescreenscpp" name="MaintenanceScreens.cpp" compile="1"

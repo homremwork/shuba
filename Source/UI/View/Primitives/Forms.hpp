@@ -15,49 +15,6 @@ class Localization;
 }
 
 namespace shuba::ui {
-class InlineButtonRowComponent final : public juce::Component {
-public:
-	struct Action final {
-		juce::String label;
-		std::function<void()> handler;
-		bool enabled{true};
-	};
-
-	InlineButtonRowComponent(juce::String title_value,
-							 std::vector<Action> actions_value);
-
-	void resized() override;
-	void paint(juce::Graphics& graphics) override;
-
-private:
-	juce::String title;
-	std::vector<std::unique_ptr<juce::TextButton>> buttons;
-};
-
-class ButtonGridComponent final : public juce::Component {
-public:
-	struct Action final {
-		juce::String label;
-		std::function<void()> handler;
-		bool enabled{true};
-	};
-
-	ButtonGridComponent(juce::String title_value,
-						std::vector<Action> actions_value,
-						int column_count_value);
-
-	[[nodiscard]] static int preferred_height(int action_count,
-											  int column_count_value) noexcept;
-
-	void resized() override;
-	void paint(juce::Graphics& graphics) override;
-
-private:
-	juce::String title;
-	int column_count{1};
-	std::vector<std::unique_ptr<juce::TextButton>> buttons;
-};
-
 class ChipGridComponent final : public juce::Component {
 public:
 	struct Action final {

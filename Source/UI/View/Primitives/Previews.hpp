@@ -92,19 +92,34 @@ private:
 	bool vertical_gesture{};
 };
 
+class PhotoToolButton : public juce::TextButton {
+public:
+	explicit PhotoToolButton(Icon icon_value) : icon(icon_value) {}
+	void paintButton(juce::Graphics& graphics, bool highlighted,
+					 bool down) override;
+
+private:
+	Icon icon;
+};
+
+using PhotoButton = TouchSafeButton<PhotoToolButton>;
+
 struct PhotoViewerImageModel final {
 	juce::Image image;
 	juce::String title;
-	juce::String caption;
 	juce::String placeholder;
 	PreviewImageVisualState state{PreviewImageVisualState::Loading};
 	int rotation_quarter_turns{};
+	float initial_zoom{1.0f};
+	juce::Point<float> initial_pan;
 	bool multiple_photos{};
+	bool confirming_delete{};
 };
 
 struct PhotoViewerImageHandlers final {
 	std::function<void()> select_previous;
 	std::function<void()> select_next;
+	std::function<void(int, float, juce::Point<float>)> transform_changed;
 };
 
 class PhotoViewerImageComponent final : public juce::Component {
@@ -112,21 +127,23 @@ public:
 	PhotoViewerImageComponent(PhotoViewerImageModel model_value,
 							  PhotoViewerImageHandlers handlers_value,
 							  localization::Localization& localization_value);
-
+	[[nodiscard]] int preferred_height(int width,
+									   int image_height) const noexcept;
+	void resized() override;
 	void paint(juce::Graphics& graphics) override;
 
 private:
-	struct Layout final {
-		juce::Rectangle<int> image;
-		juce::Rectangle<int> caption;
-	};
-
+	void rotate(int direction);
+	void zoom(float factor, juce::Point<float> anchor);
+	void update_controls();
+	void transform_changed();
+	[[nodiscard]] bool has_tools() const noexcept;
+	[[nodiscard]] int tool_height(int width) const noexcept;
 	void mouseDown(const juce::MouseEvent& event) override;
 	void mouseDrag(const juce::MouseEvent& event) override;
 	void mouseUp(const juce::MouseEvent& event) override;
 	void mouseDoubleClick(const juce::MouseEvent& event) override;
 
-	[[nodiscard]] Layout calculate_layout() const;
 	[[nodiscard]] juce::Rectangle<float> image_gesture_bounds() const;
 	[[nodiscard]] bool zoomed() const noexcept;
 	void apply_pinch_update(const PhotoViewerPinchUpdate& update);
@@ -141,7 +158,15 @@ private:
 
 	PhotoViewerImageModel model;
 	PhotoViewerImageHandlers handlers;
-	localization::Localization& localization;
+	PhotoButton previous{Icon::Back};
+	PhotoButton next{Icon::Forward};
+	PhotoButton rotate_left{Icon::RotateLeft};
+	PhotoButton rotate_right{Icon::RotateRight};
+	PhotoButton zoom_in{Icon::ZoomIn};
+	PhotoButton zoom_out{Icon::ZoomOut};
+	PhotoButton fit{Icon::Fit};
+	juce::Rectangle<int> image_slot;
+	juce::Rectangle<int> caption;
 	float zoom_scale{minimum_zoom_scale};
 	juce::Point<float> pan_offset;
 	juce::Point<float> drag_start_pan;
