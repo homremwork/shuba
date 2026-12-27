@@ -160,6 +160,7 @@ add_library(shuba_core
 	Source/UI/Session/AndroidPreviousExitArtifacts.cpp
 	Source/UI/Session/StartupRecoverySession.cpp
 	Source/UI/Session/EntityEditSession.cpp
+	Source/UI/Session/ItemFinanceFields.cpp
 	Source/UI/Session/ImagePreviewSession.cpp
 	Source/UI/Session/PhotoSession.cpp
 	Source/UI/Session/BackupRecoverySession.cpp
@@ -255,12 +256,14 @@ add_library(shuba_juce_platform STATIC
 	Source/UI/AppShell/PreviewScheduler.cpp
 	Source/UI/AppShell/BackupActions.cpp
 	Source/UI/AppShell/EditCoordinator.cpp
+	Source/UI/AppShell/FormEditors.cpp
 	Source/UI/AppShell/PhotoCoordinator.cpp
 	Source/UI/AppShell/RouteCoordinator.cpp
 	Source/UI/AppShell/Component.cpp
 	Source/UI/AppShell/ScreenRenderer.cpp
 	Source/UI/Screens/CatalogScreens.cpp
 	Source/UI/Screens/FormAndPhotoScreens.cpp
+	Source/UI/Screens/ItemFinance.cpp
 	Source/UI/Screens/MaintenanceScreens.cpp
 	Source/UI/Screens/StorageScreens.cpp
 	Source/UI/AppShell/ChromeComponent.cpp
@@ -271,6 +274,7 @@ add_library(shuba_juce_platform STATIC
 	Source/UI/View/Primitives/Rows.cpp
 	Source/UI/View/Primitives/Previews.cpp
 	Source/UI/View/Primitives/Forms.cpp
+	Source/UI/View/Primitives/Field.cpp
 	Source/UI/View/Primitives/PhotoManagement.cpp
 	Source/UI/View/ScreenText.cpp)
 target_compile_features(shuba_juce_platform PUBLIC cxx_std_23)

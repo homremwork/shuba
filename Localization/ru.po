@@ -985,13 +985,85 @@ msgctxt "forms.finance.acquisition_source"
 msgid "Acquisition source"
 msgstr "Источник приобретения"
 
-msgctxt "forms.finance.money_note"
-msgid ""
-"Money fields stay omitted from this compact JUCE form pass; existing values "
-"are preserved when editing."
-msgstr ""
-"Денежные поля не отображаются в этой компактной форме JUCE; существующие "
-"значения сохраняются при редактировании."
+msgctxt "forms.listing.date"
+msgid "Listing date"
+msgstr "Дата размещения"
+
+msgctxt "forms.listing.price"
+msgid "Asking price"
+msgstr "Цена в объявлении"
+
+msgctxt "forms.finance.date"
+msgid "Acquisition date"
+msgstr "Дата приобретения"
+
+msgctxt "forms.finance.cost"
+msgid "Acquisition cost"
+msgstr "Стоимость приобретения"
+
+msgctxt "forms.finance.original_price"
+msgid "Original price"
+msgstr "Изначальная цена"
+
+msgctxt "forms.finance.sale_price"
+msgid "Sale price"
+msgstr "Цена продажи"
+
+msgctxt "forms.finance.expenses"
+msgid "Total expenses"
+msgstr "Общие расходы"
+
+msgctxt "forms.finance.profit"
+msgid "Profit"
+msgstr "Прибыль"
+
+msgctxt "forms.finance.profit_hint"
+msgid "To see profit, enter the sale price, cost and expenses in the same currency. Use 0 for no expenses."
+msgstr "Для расчёта прибыли укажите цену продажи, стоимость приобретения и расходы в одной валюте. Если расходов нет, введите 0."
+
+msgctxt "forms.finance.profit_currency"
+msgid "Profit is unavailable because the currencies differ."
+msgstr "Валюты различаются, поэтому прибыль не рассчитана."
+
+msgctxt "forms.finance.profit_overflow"
+msgid "The amounts are too large to calculate profit."
+msgstr "Суммы слишком велики для расчёта прибыли."
+
+msgctxt "forms.money.amount"
+msgid "Amount"
+msgstr "Сумма"
+
+msgctxt "forms.money.currency"
+msgid "Currency"
+msgstr "Валюта"
+
+msgctxt "forms.date.hint"
+msgid "YYYY-MM-DD"
+msgstr "ГГГГ-ММ-ДД"
+
+msgctxt "forms.date.invalid"
+msgid "Enter a valid date in YYYY-MM-DD format."
+msgstr "Укажите дату в формате ГГГГ-ММ-ДД."
+
+msgctxt "forms.money.missing_amount"
+msgid "Enter an amount or clear the currency."
+msgstr "Введите сумму или уберите валюту."
+
+msgctxt "forms.money.missing_currency"
+msgid "Enter a currency or clear the amount."
+msgstr "Укажите валюту или уберите сумму."
+
+msgctxt "forms.money.invalid"
+msgid "Use digits and a single decimal point or comma."
+msgstr "Введите цифры с одной точкой или запятой."
+
+msgctxt "forms.money.precision"
+msgid "Use up to 9 digits after the decimal separator."
+msgstr "Можно указать до 9 знаков после запятой."
+
+msgctxt "forms.money.overflow"
+msgid "That amount is too large to save."
+msgstr "Слишком большая сумма для сохранения."
 
 msgctxt "forms.edit_only_actions"
 msgid "Edit-only actions"

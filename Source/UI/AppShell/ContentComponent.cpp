@@ -37,6 +37,12 @@ void ContentComponent::end_rebuild() {
 	resized();
 }
 
+void ContentComponent::add_field(FieldModel field) {
+	auto row		 = std::make_unique<FieldComponent>(std::move(field));
+	const int height = row->preferred_height() + 8;
+	add_row(std::move(row), height);
+}
+
 TextRowComponent& ContentComponent::add_label(juce::String text,
 													  int height,
 													  juce::Colour colour,

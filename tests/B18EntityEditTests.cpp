@@ -4,6 +4,7 @@
 #include "UI/Session/BackupRecoverySession.hpp"
 #include "UI/Session/CatalogStartupSession.hpp"
 #include "UI/Session/EntityEditSession.hpp"
+#include "UI/Session/ItemFinanceFields.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -163,6 +164,61 @@ TEST_CASE(
 		saved.session.paths->active_catalog_root / "data/items.jsonl");
 	REQUIRE(contains(items_text, "item-created"));
 	REQUIRE(contains(items_text, "Boots"));
+}
+
+TEST_CASE("B18 listing and finance fields survive a full save and reload") {
+	using namespace shuba;
+	TemporaryDirectory temporary{"shuba-b18-finance"};
+	platform::LinuxFakePathProvider paths{temporary.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	identifiers.script_stable_identifier("catalog-b18-finance");
+	identifiers.script_operation_identifier("operation-init-finance");
+	core::ManualClock clock{core::EpochMilliseconds{1000}};
+	auto session = load_session(paths, identifiers, clock);
+	REQUIRE(session.ready_for_browsing());
+
+	ui::ItemDraft draft{.display_name		  = "Coat",
+						.category			  = "Clothing",
+						.warning_acknowledged = true};
+	draft.listing.marketplace = "Market";
+	draft.acquisition.source  = "Outlet";
+	const ui::ItemFinanceFields values{
+		.listed_on		  = "2024-06-30",
+		.listing_price	  = {"150.95", "USD"},
+		.acquired_on	  = "2024-02-29",
+		.acquisition_cost = {"49.995", "€"},
+		.original_price	  = {"255.000000001", "руб."},
+		.sale_price		  = {"84.5", "€"},
+		.expenses		  = {"3.3", "€"},
+	};
+	REQUIRE_FALSE(ui::apply_item_finance_fields(values, draft));
+	identifiers.script_stable_identifier("coat");
+	identifiers.script_operation_identifier("operation-save-coat");
+	auto saved =
+		ui::save_item_draft(edit_request(session, identifiers, clock), draft);
+	REQUIRE(saved.succeeded());
+
+	const auto reopened = load_session(paths, identifiers, clock);
+	const auto& coat	= only_item(reopened).record;
+	REQUIRE(coat.listing == draft.listing);
+	REQUIRE(coat.acquisition == draft.acquisition);
+	REQUIRE(coat.finance == draft.finance);
+
+	draft.existing_id = coat.id;
+	REQUIRE_FALSE(ui::apply_item_finance_fields({}, draft));
+	identifiers.script_operation_identifier("operation-clear-coat");
+	saved =
+		ui::save_item_draft(edit_request(reopened, identifiers, clock), draft);
+	REQUIRE(saved.succeeded());
+	const auto cleared = load_session(paths, identifiers, clock);
+	const auto& record = only_item(cleared).record;
+	CHECK(record.listing.marketplace == "Market");
+	CHECK(record.acquisition.source == "Outlet");
+	CHECK_FALSE(record.listing.price);
+	CHECK_FALSE(record.listing.listed_on);
+	CHECK_FALSE(record.acquisition.acquired_on);
+	CHECK_FALSE(record.acquisition.cost);
+	CHECK(record.finance.empty());
 }
 
 TEST_CASE("B18 pending item photos suppress only the no-photo warning") {

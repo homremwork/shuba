@@ -6,6 +6,7 @@
 #include "Domain/Domain.hpp"
 #include "UI/Session/BackupRecoveryTypes.hpp"
 #include "UI/Session/EntityEditTypes.hpp"
+#include "UI/Session/ItemFinanceFields.hpp"
 #include "UI/Session/PhotoSessionTypes.hpp"
 
 #include <cstddef>
@@ -75,6 +76,7 @@ struct ItemFormState final {
 	bool tag_candidates_expanded{};
 	bool listing_expanded{};
 	bool finance_expanded{};
+	std::optional<ItemFinanceError> finance_error;
 };
 
 struct StorageFormState final {

@@ -34,6 +34,7 @@ add_executable(shuba_headless_tests
 	B16CatalogReplacementTests.cpp
 	B17CatalogSessionTests.cpp
 	B18EntityEditTests.cpp
+	ItemFinanceFieldsTests.cpp
 	B19PhotoWorkflowTests.cpp
 	B20BackupRecoverySessionTests.cpp
 	B21PendingPhotoStagingTests.cpp

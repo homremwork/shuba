@@ -4,6 +4,7 @@
 #include "Core/Clock.hpp"
 #include "Core/Identifier.hpp"
 #include "Platform/PlatformServices.hpp"
+#include "UI/AppShell/FormEditors.hpp"
 #include "UI/AppShell/OperationRunner.hpp"
 #include "UI/AppShell/State.hpp"
 #include "UI/Session/CatalogSessionState.hpp"
@@ -50,20 +51,6 @@ struct ItemDetailAction final {
 
 class ScreenRenderer final {
 public:
-	struct Editors final {
-		juce::TextEditor& item_name_editor;
-		juce::TextEditor& item_category_editor;
-		juce::TextEditor& item_notes_editor;
-		juce::TextEditor& item_listing_marketplace_editor;
-		juce::TextEditor& item_listing_url_editor;
-		juce::TextEditor& item_listing_note_editor;
-		juce::TextEditor& item_acquisition_source_editor;
-		juce::TextEditor& storage_name_editor;
-		juce::TextEditor& storage_type_editor;
-		juce::TextEditor& storage_location_editor;
-		juce::TextEditor& storage_notes_editor;
-	};
-
 	struct Queries final {
 		std::function<std::string()> catalog_query;
 		std::function<std::string()> storage_query;
@@ -135,7 +122,7 @@ public:
 		OperationState& shell_operation_state;
 		localization::Localization& localization;
 		ContentComponent& content;
-		Editors editors;
+		FormEditors& editors;
 		Queries queries;
 		Actions actions;
 	};
@@ -226,6 +213,7 @@ private:
 		const domain::PhotoOwner& owner, ImagePreviewSize target_size,
 		std::optional<std::size_t> immediate_preview_index,
 		bool load_default_previews);
+	void add_listing_and_finance_fields();
 	void add_photo_management_deck(
 		std::optional<domain::PhotoOwner> owner,
 		std::span<const PendingPhotoSource> pending_sources,
@@ -296,17 +284,7 @@ private:
 	OperationState& shell_operation_state;
 	localization::Localization& localization;
 	ContentComponent* content{};
-	juce::TextEditor& item_name_editor;
-	juce::TextEditor& item_category_editor;
-	juce::TextEditor& item_notes_editor;
-	juce::TextEditor& item_listing_marketplace_editor;
-	juce::TextEditor& item_listing_url_editor;
-	juce::TextEditor& item_listing_note_editor;
-	juce::TextEditor& item_acquisition_source_editor;
-	juce::TextEditor& storage_name_editor;
-	juce::TextEditor& storage_type_editor;
-	juce::TextEditor& storage_location_editor;
-	juce::TextEditor& storage_notes_editor;
+	FormEditors& editors;
 	std::function<std::string()> catalog_query_provider;
 	std::function<std::string()> storage_query_provider;
 	std::function<void(RootDestination)> select_root_handler;

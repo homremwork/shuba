@@ -9,6 +9,8 @@ public:
 	TextRowComponent(juce::String text_value, juce::Colour background_value,
 					 bool strong_value);
 
+	void set_content(juce::String text_value, juce::Colour background_value,
+					 bool strong_value);
 	void paint(juce::Graphics& graphics) override;
 
 private:

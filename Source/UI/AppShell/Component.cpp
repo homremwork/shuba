@@ -234,8 +234,8 @@ Component::Component(CatalogSessionState session_state,
 				[this] { cleanup_storage_pending_photos(); },
 			.refresh_all = [this] { refresh_all(); }});
 
-	edit_coordinator = std::make_unique<EditCoordinator>(
-		EditCoordinator::Dependencies{
+	edit_coordinator =
+		std::make_unique<EditCoordinator>(EditCoordinator::Dependencies{
 			.session					= session,
 			.route						= route,
 			.item_form					= item_form,
@@ -251,21 +251,7 @@ Component::Component(CatalogSessionState session_state,
 			.shell_operation_runner		= *shell_operation_runner,
 			.shell_operation_state		= shell_operation,
 			.localization				= localization,
-			.editors =
-				EditCoordinator::Editors{
-					.item_name_editor	  = item_name_editor,
-					.item_category_editor = item_category_editor,
-					.item_notes_editor	  = item_notes_editor,
-					.item_listing_marketplace_editor =
-						item_listing_marketplace_editor,
-					.item_listing_url_editor  = item_listing_url_editor,
-					.item_listing_note_editor = item_listing_note_editor,
-					.item_acquisition_source_editor =
-						item_acquisition_source_editor,
-					.storage_name_editor	 = storage_name_editor,
-					.storage_type_editor	 = storage_type_editor,
-					.storage_location_editor = storage_location_editor,
-					.storage_notes_editor	 = storage_notes_editor},
+			.editors					= editors,
 			.cleanup_item_pending_photos =
 				[this] { cleanup_item_pending_photos(); },
 			.cleanup_storage_pending_photos =
@@ -298,20 +284,7 @@ Component::Component(CatalogSessionState session_state,
 			.shell_operation_state = shell_operation,
 			.localization = localization,
 			.content = *content,
-			.editors = ScreenRenderer::Editors{
-				.item_name_editor = item_name_editor,
-				.item_category_editor = item_category_editor,
-				.item_notes_editor = item_notes_editor,
-				.item_listing_marketplace_editor =
-					item_listing_marketplace_editor,
-				.item_listing_url_editor = item_listing_url_editor,
-				.item_listing_note_editor = item_listing_note_editor,
-				.item_acquisition_source_editor =
-					item_acquisition_source_editor,
-				.storage_name_editor = storage_name_editor,
-				.storage_type_editor = storage_type_editor,
-				.storage_location_editor = storage_location_editor,
-				.storage_notes_editor = storage_notes_editor},
+			.editors = editors,
 			.queries = ScreenRenderer::Queries{
 				.catalog_query = [this] {
 					return chrome != nullptr ? chrome->catalog_query()

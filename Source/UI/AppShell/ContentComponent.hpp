@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Domain/Domain.hpp"
+#include "UI/View/Primitives/Field.hpp"
 #include "UI/View/Primitives/Forms.hpp"
 #include "UI/View/Primitives/Palette.hpp"
 #include "UI/View/Primitives/PhotoManagement.hpp"
@@ -24,6 +25,7 @@ public:
 	void begin_rebuild() noexcept;
 	void end_rebuild();
 
+	void add_field(FieldModel field);
 	TextRowComponent& add_label(juce::String text, int height,
 								juce::Colour colour = panel_colour(),
 								bool bold			= false);

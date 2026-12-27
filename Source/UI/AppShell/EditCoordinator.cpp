@@ -41,19 +41,7 @@ EditCoordinator::EditCoordinator(Dependencies dependencies)
 	, shell_operation_runner(dependencies.shell_operation_runner)
 	, shell_operation_state(dependencies.shell_operation_state)
 	, localization(dependencies.localization)
-	, item_name_editor(dependencies.editors.item_name_editor)
-	, item_category_editor(dependencies.editors.item_category_editor)
-	, item_notes_editor(dependencies.editors.item_notes_editor)
-	, item_listing_marketplace_editor(
-		  dependencies.editors.item_listing_marketplace_editor)
-	, item_listing_url_editor(dependencies.editors.item_listing_url_editor)
-	, item_listing_note_editor(dependencies.editors.item_listing_note_editor)
-	, item_acquisition_source_editor(
-		  dependencies.editors.item_acquisition_source_editor)
-	, storage_name_editor(dependencies.editors.storage_name_editor)
-	, storage_type_editor(dependencies.editors.storage_type_editor)
-	, storage_location_editor(dependencies.editors.storage_location_editor)
-	, storage_notes_editor(dependencies.editors.storage_notes_editor)
+	, editors(dependencies.editors)
 	, cleanup_item_pending_photos_handler(
 		  std::move(dependencies.cleanup_item_pending_photos))
 	, cleanup_storage_pending_photos_handler(
@@ -143,17 +131,21 @@ void EditCoordinator::save_item_form() {
 			refresh_all_handler();
 		return;
 	}
-	item_form.draft.display_name = item_name_editor.getText().toStdString();
-	item_form.draft.category	 = item_category_editor.getText().toStdString();
-	item_form.draft.notes		 = item_notes_editor.getText().toStdString();
-	item_form.draft.listing.marketplace =
-		item_listing_marketplace_editor.getText().toStdString();
-	item_form.draft.listing.url =
-		item_listing_url_editor.getText().toStdString();
-	item_form.draft.listing.note =
-		item_listing_note_editor.getText().toStdString();
-	item_form.draft.acquisition.source =
-		item_acquisition_source_editor.getText().toStdString();
+	editors.read_item_text(item_form.draft);
+	item_form.finance_error =
+		apply_item_finance_fields(editors.finance_fields(), item_form.draft);
+	if (const auto error = item_form.finance_error) {
+		clear_edit_feedback();
+		if (error->field == ItemFinanceField::ListedOn
+			|| error->field == ItemFinanceField::ListingPrice)
+			item_form.listing_expanded = true;
+		else
+			item_form.finance_expanded = true;
+		if (refresh_all_handler)
+			refresh_all_handler();
+		editors.reveal(editors.editor_for(*error));
+		return;
+	}
 	item_form.draft.pending_photo_import_planned =
 		has_ready_pending_photo(item_form.pending_photos);
 
@@ -233,13 +225,7 @@ void EditCoordinator::save_storage_form() {
 			refresh_all_handler();
 		return;
 	}
-	storage_form.draft.display_name =
-		storage_name_editor.getText().toStdString();
-	storage_form.draft.storage_type =
-		storage_type_editor.getText().toStdString();
-	storage_form.draft.location =
-		storage_location_editor.getText().toStdString();
-	storage_form.draft.notes = storage_notes_editor.getText().toStdString();
+	editors.read_storage_text(storage_form.draft);
 	storage_form.draft.archive_warning_acknowledged =
 		storage_form.archive_warning_acknowledged;
 	if (!has_ready_pending_photo(storage_form.pending_photos)) {
@@ -401,12 +387,8 @@ void EditCoordinator::reset_item_form() {
 	item_form.listing_expanded			  = false;
 	item_form.finance_expanded			  = false;
 	item_form.photo_deck				  = ManagedPhotoDeckState{};
-	for (juce::TextEditor* editor :
-		 {&item_name_editor, &item_category_editor, &item_notes_editor,
-		  &item_listing_marketplace_editor, &item_listing_url_editor,
-		  &item_listing_note_editor, &item_acquisition_source_editor}) {
-		editor->setText(juce::String{}, juce::dontSendNotification);
-	}
+	item_form.finance_error.reset();
+	editors.load_item(item_form.draft);
 }
 
 void EditCoordinator::reset_storage_form() {
@@ -419,11 +401,7 @@ void EditCoordinator::reset_storage_form() {
 	storage_form.tag_candidates_expanded	  = false;
 	storage_form.archive_warning_acknowledged = false;
 	storage_form.photo_deck					  = ManagedPhotoDeckState{};
-	for (juce::TextEditor* editor :
-		 {&storage_name_editor, &storage_type_editor, &storage_location_editor,
-		  &storage_notes_editor}) {
-		editor->setText(juce::String{}, juce::dontSendNotification);
-	}
+	editors.load_storage(storage_form.draft);
 }
 
 void EditCoordinator::load_item_form_from_record(
@@ -440,20 +418,8 @@ void EditCoordinator::load_item_form_from_record(
 								.acquisition  = item.record.acquisition,
 								.finance	  = item.record.finance,
 								.warning_acknowledged = true};
-	item_name_editor.setText(juce_text(item.record.display_name),
-							 juce::dontSendNotification);
-	item_category_editor.setText(juce_text(item.record.category),
-								 juce::dontSendNotification);
-	item_notes_editor.setText(juce_text(item.record.notes),
-							  juce::dontSendNotification);
-	item_listing_marketplace_editor.setText(
-		juce_text(item.record.listing.marketplace), juce::dontSendNotification);
-	item_listing_url_editor.setText(juce_text(item.record.listing.url),
-									juce::dontSendNotification);
-	item_listing_note_editor.setText(juce_text(item.record.listing.note),
-									 juce::dontSendNotification);
-	item_acquisition_source_editor.setText(
-		juce_text(item.record.acquisition.source), juce::dontSendNotification);
+	item_form.finance_error.reset();
+	editors.load_item(item_form.draft);
 	item_form.listing_expanded = !item.record.listing.empty();
 	item_form.finance_expanded =
 		!item.record.acquisition.empty() || !item.record.finance.empty();
@@ -475,14 +441,7 @@ void EditCoordinator::load_storage_form_from_record(
 					 .notes				= storage.record.notes,
 					 .lifecycle_status	= storage.record.lifecycle_status,
 					 .archive_warning_acknowledged = true};
-	storage_name_editor.setText(juce_text(storage.record.display_name),
-								juce::dontSendNotification);
-	storage_type_editor.setText(juce_text(storage.record.storage_type),
-								juce::dontSendNotification);
-	storage_location_editor.setText(juce_text(storage.record.location),
-									juce::dontSendNotification);
-	storage_notes_editor.setText(juce_text(storage.record.notes),
-								 juce::dontSendNotification);
+	editors.load_storage(storage_form.draft);
 	storage_form.parent_candidates_expanded	  = false;
 	storage_form.tag_candidates_expanded	  = false;
 	storage_form.archive_warning_acknowledged = false;

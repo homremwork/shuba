@@ -523,9 +523,46 @@ constexpr std::array static_message_table{
 				  "Add finance details"},
 	StaticMessage{MessageId::FormsFinanceAcquisitionSource,
 				  "forms.finance.acquisition_source", "Acquisition source"},
-	StaticMessage{MessageId::FormsFinanceMoneyNote, "forms.finance.money_note",
-				  "Money fields stay omitted from this compact JUCE form pass; "
-				  "existing values are preserved when editing."},
+	StaticMessage{MessageId::FormsListedOn, "forms.listing.date",
+				  "Listing date"},
+	StaticMessage{MessageId::FormsListingPrice, "forms.listing.price",
+				  "Asking price"},
+	StaticMessage{MessageId::FormsAcquiredOn, "forms.finance.date",
+				  "Acquisition date"},
+	StaticMessage{MessageId::FormsAcquisitionCost, "forms.finance.cost",
+				  "Acquisition cost"},
+	StaticMessage{MessageId::FormsOriginalPrice, "forms.finance.original_price",
+				  "Original price"},
+	StaticMessage{MessageId::FormsSalePrice, "forms.finance.sale_price",
+				  "Sale price"},
+	StaticMessage{MessageId::FormsExpenses, "forms.finance.expenses",
+				  "Total expenses"},
+	StaticMessage{MessageId::FormsProfit, "forms.finance.profit", "Profit"},
+	StaticMessage{MessageId::FormsProfitHint, "forms.finance.profit_hint",
+				  "To see profit, enter the sale price, cost and expenses in "
+				  "the same currency. Use 0 for no expenses."},
+	StaticMessage{MessageId::FormsProfitCurrency,
+				  "forms.finance.profit_currency",
+				  "Profit is unavailable because the currencies differ."},
+	StaticMessage{MessageId::FormsProfitOverflow,
+				  "forms.finance.profit_overflow",
+				  "The amounts are too large to calculate profit."},
+	StaticMessage{MessageId::FormsAmount, "forms.money.amount", "Amount"},
+	StaticMessage{MessageId::FormsCurrency, "forms.money.currency", "Currency"},
+	StaticMessage{MessageId::FormsDateHint, "forms.date.hint", "YYYY-MM-DD"},
+	StaticMessage{MessageId::FormsInvalidDate, "forms.date.invalid",
+				  "Enter a valid date in YYYY-MM-DD format."},
+	StaticMessage{MessageId::FormsMissingAmount, "forms.money.missing_amount",
+				  "Enter an amount or clear the currency."},
+	StaticMessage{MessageId::FormsMissingCurrency,
+				  "forms.money.missing_currency",
+				  "Enter a currency or clear the amount."},
+	StaticMessage{MessageId::FormsInvalidAmount, "forms.money.invalid",
+				  "Use digits and a single decimal point or comma."},
+	StaticMessage{MessageId::FormsAmountPrecision, "forms.money.precision",
+				  "Use up to 9 digits after the decimal separator."},
+	StaticMessage{MessageId::FormsAmountOverflow, "forms.money.overflow",
+				  "That amount is too large to save."},
 	StaticMessage{MessageId::FormsEditOnlyActions, "forms.edit_only_actions",
 				  "Edit-only actions"},
 	StaticMessage{MessageId::FormsArchiveItem, "forms.archive_item",
@@ -903,7 +940,14 @@ constexpr std::array progress_message_definition_table{
 		"Catalog replacement completed."},
 };
 
-static_assert(static_message_table.size() == 238U);
+static_assert(static_message_table.size()
+			  == static_cast<std::size_t>(MessageId::Count));
+static_assert([] {
+	for (std::size_t i = 0; i < static_message_table.size(); ++i)
+		if (static_message_table[i].id != static_cast<MessageId>(i))
+			return false;
+	return true;
+}(), "Each static message must appear once, in MessageId order");
 static_assert(
 	presentation_message_table.size()
 	== static_cast<std::size_t>(PresentationMessageIndex::StartupSourceSafeMode)
@@ -958,10 +1002,9 @@ MessageId recovery_action_message(ui::RecoveryAction action) noexcept {
 }
 
 const StaticMessage& static_message(MessageId id) noexcept {
-	for (const StaticMessage& message : static_message_table)
-		if (message.id == id)
-			return message;
-	return static_message_table.front();
+	const auto index = static_cast<std::size_t>(id);
+	return index < static_message_table.size() ? static_message_table[index]
+											   : static_message_table.front();
 }
 
 const StaticMessage& static_template_message(MessageId id) noexcept {

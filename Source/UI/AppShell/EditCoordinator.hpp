@@ -2,6 +2,7 @@
 
 #include "Persistence/MetadataSchema.hpp"
 #include "Platform/PlatformServices.hpp"
+#include "UI/AppShell/FormEditors.hpp"
 #include "UI/AppShell/OperationRunner.hpp"
 #include "UI/AppShell/State.hpp"
 #include "UI/Session/CatalogSessionState.hpp"
@@ -22,20 +23,6 @@ class Localization;
 namespace shuba::ui {
 class EditCoordinator final {
 public:
-	struct Editors final {
-		juce::TextEditor& item_name_editor;
-		juce::TextEditor& item_category_editor;
-		juce::TextEditor& item_notes_editor;
-		juce::TextEditor& item_listing_marketplace_editor;
-		juce::TextEditor& item_listing_url_editor;
-		juce::TextEditor& item_listing_note_editor;
-		juce::TextEditor& item_acquisition_source_editor;
-		juce::TextEditor& storage_name_editor;
-		juce::TextEditor& storage_type_editor;
-		juce::TextEditor& storage_location_editor;
-		juce::TextEditor& storage_notes_editor;
-	};
-
 	struct Dependencies final {
 		CatalogSessionState& session;
 		RouteState& route;
@@ -52,7 +39,7 @@ public:
 		OperationRunner& shell_operation_runner;
 		OperationState& shell_operation_state;
 		localization::Localization& localization;
-		Editors editors;
+		FormEditors& editors;
 		std::function<void()> cleanup_item_pending_photos;
 		std::function<void()> cleanup_storage_pending_photos;
 		std::function<void()> invalidate_all_previews;
@@ -107,17 +94,7 @@ private:
 	OperationRunner& shell_operation_runner;
 	OperationState& shell_operation_state;
 	localization::Localization& localization;
-	juce::TextEditor& item_name_editor;
-	juce::TextEditor& item_category_editor;
-	juce::TextEditor& item_notes_editor;
-	juce::TextEditor& item_listing_marketplace_editor;
-	juce::TextEditor& item_listing_url_editor;
-	juce::TextEditor& item_listing_note_editor;
-	juce::TextEditor& item_acquisition_source_editor;
-	juce::TextEditor& storage_name_editor;
-	juce::TextEditor& storage_type_editor;
-	juce::TextEditor& storage_location_editor;
-	juce::TextEditor& storage_notes_editor;
+	FormEditors& editors;
 	std::function<void()> cleanup_item_pending_photos_handler;
 	std::function<void()> cleanup_storage_pending_photos_handler;
 	std::function<void()> invalidate_all_previews_handler;

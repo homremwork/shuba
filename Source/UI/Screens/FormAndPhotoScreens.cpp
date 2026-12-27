@@ -134,20 +134,22 @@ void ScreenRenderer::build_item_form_content() {
 	}, [this](std::size_t index) { set_item_pending_photo_as_main(index); });
 
 	content->add_editor_pair(
-		item_name_editor,
+		editors.item_name_editor,
 		juce_text(
 			localization.text(localization::MessageId::FormsItemDisplayName)),
-		item_category_editor,
+		editors.item_category_editor,
 		juce_text(
 			localization.text(localization::MessageId::FormsItemCategory)),
 		54);
-	item_name_editor.setEnabled(mutation_allowed);
-	item_category_editor.setEnabled(mutation_allowed);
-	item_name_editor.onTextChange = [this] {
-		item_form.draft.display_name = item_name_editor.getText().toStdString();
+	editors.item_name_editor.setEnabled(mutation_allowed);
+	editors.item_category_editor.setEnabled(mutation_allowed);
+	editors.item_name_editor.onTextChange = [this] {
+		item_form.draft.display_name =
+			editors.item_name_editor.getText().toStdString();
 	};
-	item_category_editor.onTextChange = [this] {
-		item_form.draft.category = item_category_editor.getText().toStdString();
+	editors.item_category_editor.onTextChange = [this] {
+		item_form.draft.category =
+			editors.item_category_editor.getText().toStdString();
 	};
 
 	content->add_inline_buttons(
@@ -322,94 +324,16 @@ void ScreenRenderer::build_item_form_content() {
 
 	content
 		->add_editor(
-			item_notes_editor,
+			editors.item_notes_editor,
 			juce_text(localization.text(localization::MessageId::FormsNotes)),
 			80, true)
 		.onTextChange = [this] {
-		item_form.draft.notes = item_notes_editor.getText().toStdString();
+		item_form.draft.notes =
+			editors.item_notes_editor.getText().toStdString();
 	};
-	item_notes_editor.setEnabled(mutation_allowed);
+	editors.item_notes_editor.setEnabled(mutation_allowed);
 
-	content->add_label(
-		juce_text(listing_summary(item_form.draft.listing, localization)), 46,
-		panel_colour(), !item_form.draft.listing.empty());
-	juce::Button& listing_toggle = content->add_button(
-		juce_text(localization.text(
-			item_form.listing_expanded
-				? localization::MessageId::FormsListingCollapse
-				: localization::MessageId::FormsListingExpand)),
-		38);
-	listing_toggle.onClick = [this] {
-		item_form.listing_expanded = !item_form.listing_expanded;
-		refresh_all();
-	};
-	listing_toggle.setEnabled(mutation_allowed);
-	if (item_form.listing_expanded) {
-		content
-			->add_editor(item_listing_marketplace_editor,
-						 juce_text(localization.text(
-							 localization::MessageId::FormsListingMarketplace)),
-						 44)
-			.onTextChange = [this] {
-			item_form.draft.listing.marketplace =
-				item_listing_marketplace_editor.getText().toStdString();
-		};
-		item_listing_marketplace_editor.setEnabled(mutation_allowed);
-		content
-			->add_editor(item_listing_url_editor,
-						 juce_text(localization.text(
-							 localization::MessageId::FormsListingUrl)),
-						 44)
-			.onTextChange = [this] {
-			item_form.draft.listing.url =
-				item_listing_url_editor.getText().toStdString();
-		};
-		item_listing_url_editor.setEnabled(mutation_allowed);
-		content
-			->add_editor(item_listing_note_editor,
-						 juce_text(localization.text(
-							 localization::MessageId::FormsListingNote)),
-						 70, true)
-			.onTextChange = [this] {
-			item_form.draft.listing.note =
-				item_listing_note_editor.getText().toStdString();
-		};
-		item_listing_note_editor.setEnabled(mutation_allowed);
-	}
-
-	content->add_label(
-		juce_text(finance_summary(item_form.draft.acquisition,
-								  item_form.draft.finance, localization)),
-		46, panel_colour(),
-		!item_form.draft.acquisition.empty()
-			|| !item_form.draft.finance.empty());
-	juce::Button& finance_toggle = content->add_button(
-		juce_text(localization.text(
-			item_form.finance_expanded
-				? localization::MessageId::FormsFinanceCollapse
-				: localization::MessageId::FormsFinanceExpand)),
-		38);
-	finance_toggle.onClick = [this] {
-		item_form.finance_expanded = !item_form.finance_expanded;
-		refresh_all();
-	};
-	finance_toggle.setEnabled(mutation_allowed);
-	if (item_form.finance_expanded) {
-		content
-			->add_editor(
-				item_acquisition_source_editor,
-				juce_text(localization.text(
-					localization::MessageId::FormsFinanceAcquisitionSource)),
-				44)
-			.onTextChange = [this] {
-			item_form.draft.acquisition.source =
-				item_acquisition_source_editor.getText().toStdString();
-		};
-		item_acquisition_source_editor.setEnabled(mutation_allowed);
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::FormsFinanceMoneyNote)),
-						   52, panel_colour());
-	}
+	add_listing_and_finance_fields();
 
 	if (item_form.mode == FormMode::Edit) {
 		content->add_label(juce_text(localization.text(
@@ -454,21 +378,21 @@ void ScreenRenderer::build_storage_form_content() {
 	}, [this](std::size_t index) { set_storage_pending_photo_as_main(index); });
 
 	content->add_editor_pair(
-		storage_name_editor,
+		editors.storage_name_editor,
 		juce_text(localization.text(
 			localization::MessageId::FormsStorageDisplayName)),
-		storage_type_editor,
+		editors.storage_type_editor,
 		juce_text(localization.text(localization::MessageId::FormsStorageType)),
 		54);
-	storage_name_editor.setEnabled(mutation_allowed);
-	storage_type_editor.setEnabled(mutation_allowed);
-	storage_name_editor.onTextChange = [this] {
+	editors.storage_name_editor.setEnabled(mutation_allowed);
+	editors.storage_type_editor.setEnabled(mutation_allowed);
+	editors.storage_name_editor.onTextChange = [this] {
 		storage_form.draft.display_name =
-			storage_name_editor.getText().toStdString();
+			editors.storage_name_editor.getText().toStdString();
 	};
-	storage_type_editor.onTextChange = [this] {
+	editors.storage_type_editor.onTextChange = [this] {
 		storage_form.draft.storage_type =
-			storage_type_editor.getText().toStdString();
+			editors.storage_type_editor.getText().toStdString();
 	};
 
 	content->add_inline_buttons(
@@ -541,15 +465,15 @@ void ScreenRenderer::build_storage_form_content() {
 	}
 
 	content
-		->add_editor(storage_location_editor,
+		->add_editor(editors.storage_location_editor,
 					 juce_text(localization.text(
 						 localization::MessageId::FormsStorageLocation)),
 					 46)
 		.onTextChange = [this] {
 		storage_form.draft.location =
-			storage_location_editor.getText().toStdString();
+			editors.storage_location_editor.getText().toStdString();
 	};
-	storage_location_editor.setEnabled(mutation_allowed);
+	editors.storage_location_editor.setEnabled(mutation_allowed);
 
 	content->add_inline_buttons(
 		juce_text(tag_row_count_summary(storage_form.draft.tags)),
@@ -656,13 +580,14 @@ void ScreenRenderer::build_storage_form_content() {
 
 	content
 		->add_editor(
-			storage_notes_editor,
+			editors.storage_notes_editor,
 			juce_text(localization.text(localization::MessageId::FormsNotes)),
 			80, true)
 		.onTextChange = [this] {
-		storage_form.draft.notes = storage_notes_editor.getText().toStdString();
+		storage_form.draft.notes =
+			editors.storage_notes_editor.getText().toStdString();
 	};
-	storage_notes_editor.setEnabled(mutation_allowed);
+	editors.storage_notes_editor.setEnabled(mutation_allowed);
 	if (storage_form.mode == FormMode::Edit) {
 		content->add_label(juce_text(localization.text(
 							   localization::MessageId::FormsEditOnlyActions)),

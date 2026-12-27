@@ -854,8 +854,84 @@ msgctxt "forms.finance.acquisition_source"
 msgid "Acquisition source"
 msgstr ""
 
-msgctxt "forms.finance.money_note"
-msgid "Money fields stay omitted from this compact JUCE form pass; existing values are preserved when editing."
+msgctxt "forms.listing.date"
+msgid "Listing date"
+msgstr ""
+
+msgctxt "forms.listing.price"
+msgid "Asking price"
+msgstr ""
+
+msgctxt "forms.finance.date"
+msgid "Acquisition date"
+msgstr ""
+
+msgctxt "forms.finance.cost"
+msgid "Acquisition cost"
+msgstr ""
+
+msgctxt "forms.finance.original_price"
+msgid "Original price"
+msgstr ""
+
+msgctxt "forms.finance.sale_price"
+msgid "Sale price"
+msgstr ""
+
+msgctxt "forms.finance.expenses"
+msgid "Total expenses"
+msgstr ""
+
+msgctxt "forms.finance.profit"
+msgid "Profit"
+msgstr ""
+
+msgctxt "forms.finance.profit_hint"
+msgid "To see profit, enter the sale price, cost and expenses in the same currency. Use 0 for no expenses."
+msgstr ""
+
+msgctxt "forms.finance.profit_currency"
+msgid "Profit is unavailable because the currencies differ."
+msgstr ""
+
+msgctxt "forms.finance.profit_overflow"
+msgid "The amounts are too large to calculate profit."
+msgstr ""
+
+msgctxt "forms.money.amount"
+msgid "Amount"
+msgstr ""
+
+msgctxt "forms.money.currency"
+msgid "Currency"
+msgstr ""
+
+msgctxt "forms.date.hint"
+msgid "YYYY-MM-DD"
+msgstr ""
+
+msgctxt "forms.date.invalid"
+msgid "Enter a valid date in YYYY-MM-DD format."
+msgstr ""
+
+msgctxt "forms.money.missing_amount"
+msgid "Enter an amount or clear the currency."
+msgstr ""
+
+msgctxt "forms.money.missing_currency"
+msgid "Enter a currency or clear the amount."
+msgstr ""
+
+msgctxt "forms.money.invalid"
+msgid "Use digits and a single decimal point or comma."
+msgstr ""
+
+msgctxt "forms.money.precision"
+msgid "Use up to 9 digits after the decimal separator."
+msgstr ""
+
+msgctxt "forms.money.overflow"
+msgid "That amount is too large to save."
 msgstr ""
 
 msgctxt "forms.edit_only_actions"

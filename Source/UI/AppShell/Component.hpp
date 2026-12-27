@@ -7,18 +7,19 @@
 #include "Platform/JuceHashing.hpp"
 #include "Platform/JuceZipArchive.hpp"
 #include "UI/AppShell/BackHandler.hpp"
+#include "UI/AppShell/ChromeComponent.hpp"
+#include "UI/AppShell/FormEditors.hpp"
 #include "UI/AppShell/LifecycleHandler.hpp"
 #include "UI/AppShell/OperationRunner.hpp"
 #include "UI/AppShell/PhotoCoordinator.hpp"
+#include "UI/AppShell/ScreenRenderer.hpp"
 #include "UI/AppShell/State.hpp"
 #include "UI/CallbackLifetime.hpp"
-#include "UI/AppShell/ScreenRenderer.hpp"
 #include "UI/Session/BackupRecoveryTypes.hpp"
 #include "UI/Session/CatalogSessionState.hpp"
 #include "UI/Session/EntityEditTypes.hpp"
 #include "UI/Session/ImagePreviewSession.hpp"
 #include "UI/Session/PhotoSessionTypes.hpp"
-#include "UI/AppShell/ChromeComponent.hpp"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -220,17 +221,7 @@ private:
 	std::unique_ptr<ChromeComponent> chrome;
 	std::unique_ptr<ShellOperationProgressComponent> shell_operation_progress;
 	juce::Viewport viewport;
-	juce::TextEditor item_name_editor;
-	juce::TextEditor item_category_editor;
-	juce::TextEditor item_notes_editor;
-	juce::TextEditor item_listing_marketplace_editor;
-	juce::TextEditor item_listing_url_editor;
-	juce::TextEditor item_listing_note_editor;
-	juce::TextEditor item_acquisition_source_editor;
-	juce::TextEditor storage_name_editor;
-	juce::TextEditor storage_type_editor;
-	juce::TextEditor storage_location_editor;
-	juce::TextEditor storage_notes_editor;
+	FormEditors editors;
 	std::unique_ptr<ContentComponent> content;
 };
 }	 // namespace shuba::ui

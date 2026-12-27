@@ -11,8 +11,19 @@ TextRowComponent::TextRowComponent(juce::String text_value,
 	: text(std::move(text_value))
 	, background(background_value)
 	, strong(strong_value) {
+	setTitle(text);
 	setOpaque(true);
 	setBufferedToImage(true);
+}
+
+void TextRowComponent::set_content(juce::String text_value,
+								   juce::Colour background_value,
+								   bool strong_value) {
+	text = std::move(text_value);
+	setTitle(text);
+	background = background_value;
+	strong	   = strong_value;
+	repaint();
 }
 
 void TextRowComponent::paint(juce::Graphics& graphics) {

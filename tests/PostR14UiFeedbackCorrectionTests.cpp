@@ -208,36 +208,22 @@ public:
 
 		coordinator = std::make_unique<shuba::ui::EditCoordinator>(
 			shuba::ui::EditCoordinator::Dependencies{
-				.session					= session,
-				.route						= route,
-				.item_form					= item_form,
-				.storage_form				= storage_form,
-				.feedback					= feedback,
-				.identifiers				= identifiers,
-				.clock						= clock,
-				.operation_gate				= operation_gate,
-				.content_staging_service	= staging_service,
-				.source_fingerprint_service = fingerprint_service,
-				.source_decode_service		= decode_service,
-				.internal_photo_codec		= photo_codec,
-				.shell_operation_runner		= runner,
-				.shell_operation_state		= operation_state,
-				.localization				= localization,
-				.editors =
-					shuba::ui::EditCoordinator::Editors{
-						.item_name_editor	  = item_name_editor,
-						.item_category_editor = item_category_editor,
-						.item_notes_editor	  = item_notes_editor,
-						.item_listing_marketplace_editor =
-							item_listing_marketplace_editor,
-						.item_listing_url_editor  = item_listing_url_editor,
-						.item_listing_note_editor = item_listing_note_editor,
-						.item_acquisition_source_editor =
-							item_acquisition_source_editor,
-						.storage_name_editor	 = storage_name_editor,
-						.storage_type_editor	 = storage_type_editor,
-						.storage_location_editor = storage_location_editor,
-						.storage_notes_editor	 = storage_notes_editor},
+				.session						= session,
+				.route							= route,
+				.item_form						= item_form,
+				.storage_form					= storage_form,
+				.feedback						= feedback,
+				.identifiers					= identifiers,
+				.clock							= clock,
+				.operation_gate					= operation_gate,
+				.content_staging_service		= staging_service,
+				.source_fingerprint_service		= fingerprint_service,
+				.source_decode_service			= decode_service,
+				.internal_photo_codec			= photo_codec,
+				.shell_operation_runner			= runner,
+				.shell_operation_state			= operation_state,
+				.localization					= localization,
+				.editors						= editors,
 				.cleanup_item_pending_photos	= {},
 				.cleanup_storage_pending_photos = {},
 				.invalidate_all_previews		= {},
@@ -298,8 +284,9 @@ public:
 	}
 
 	void set_required_item_fields() {
-		item_name_editor.setText("Camera", juce::dontSendNotification);
-		item_category_editor.setText("Electronics", juce::dontSendNotification);
+		editors.item_name_editor.setText("Camera", juce::dontSendNotification);
+		editors.item_category_editor.setText("Electronics",
+											 juce::dontSendNotification);
 	}
 
 	TemporaryDirectory temporary;
@@ -321,17 +308,7 @@ public:
 	std::shared_ptr<BlockingPoint> blocking_point;
 	TestWorkerServiceFactory worker_factory;
 	shuba::ui::OperationRunner runner;
-	juce::TextEditor item_name_editor;
-	juce::TextEditor item_category_editor;
-	juce::TextEditor item_notes_editor;
-	juce::TextEditor item_listing_marketplace_editor;
-	juce::TextEditor item_listing_url_editor;
-	juce::TextEditor item_listing_note_editor;
-	juce::TextEditor item_acquisition_source_editor;
-	juce::TextEditor storage_name_editor;
-	juce::TextEditor storage_type_editor;
-	juce::TextEditor storage_location_editor;
-	juce::TextEditor storage_notes_editor;
+	shuba::ui::FormEditors editors;
 	std::unique_ptr<shuba::ui::EditCoordinator> coordinator;
 	std::uint32_t refresh_count{};
 	std::uint32_t completion_count{};
@@ -396,6 +373,63 @@ TEST_CASE("Post-R14 item detail exposes distinct edit and storage routes",
 		REQUIRE(actions.size() == 1U);
 		REQUIRE(actions.front().destination_id == item_id);
 	}
+}
+
+TEST_CASE(
+	"Invalid prices keep staged photos and reveal the problem before "
+	"submission",
+	"[edit-coordinator][finance]") {
+	juce::ScopedJuceInitialiser_GUI juce_initialiser;
+	CoordinatorHarness harness{"shuba-finance-staged"};
+	harness.coordinator->open_new_item_form(harness.create_storage());
+	harness.set_required_item_fields();
+	harness.attach_ready_pending_photo();
+	auto& editors = harness.editors;
+	editors.listed_on.setText("2024-02-30", juce::dontSendNotification);
+	editors.sale_price.amount.setText("45,50", juce::dontSendNotification);
+
+	harness.coordinator->save_item_form();
+	REQUIRE_FALSE(harness.operation_state.active());
+	REQUIRE(harness.item_form.listing_expanded);
+	REQUIRE(harness.item_form.finance_error
+			== shuba::ui::ItemFinanceError{
+				shuba::ui::ItemFinanceField::ListedOn,
+				shuba::ui::ItemFinanceIssue::InvalidDate});
+	REQUIRE(harness.session.repository.items.empty());
+	editors.listed_on.setText("2024-02-29", juce::dontSendNotification);
+	harness.coordinator->save_item_form();
+	REQUIRE_FALSE(harness.operation_state.active());
+	REQUIRE(harness.item_form.finance_expanded);
+	REQUIRE(harness.item_form.finance_error
+			== shuba::ui::ItemFinanceError{
+				shuba::ui::ItemFinanceField::SalePrice,
+				shuba::ui::ItemFinanceIssue::MissingCurrency});
+	REQUIRE(harness.item_form.pending_photos.size() == 1U);
+	REQUIRE(std::filesystem::exists(
+		*harness.item_form.pending_photos.front().staged_path));
+	REQUIRE_FALSE(harness.item_form.draft.listing.listed_on);
+	REQUIRE(harness.session.repository.items.empty());
+
+	editors.sale_price.currency.setText("EUR", juce::dontSendNotification);
+	harness.coordinator->save_item_form();
+	REQUIRE(harness.operation_state.active());
+	harness.blocking_point->wait_until_entered();
+	harness.blocking_point->release();
+	pump_messages_until([&harness] { return harness.completion_count == 1U; });
+	REQUIRE_FALSE(harness.item_form.finance_error);
+	REQUIRE(harness.session.repository.items.size() == 1U);
+	const auto& record = harness.session.repository.items.front().record;
+	REQUIRE(record.listing.listed_on);
+	CHECK(record.listing.listed_on->value == "2024-02-29");
+	CHECK(record.finance.real_sale_price
+		  == shuba::domain::parse_money_amount("45.5", "EUR").amount);
+
+	harness.coordinator->open_existing_item_form(record.id);
+	CHECK(editors.listed_on.getText() == "2024-02-29");
+	CHECK(editors.sale_price.currency.getText() == "EUR");
+	CHECK(editors.sale_price.amount.getText() == "45.5");
+	harness.coordinator->open_new_item_form(std::nullopt);
+	CHECK(editors.finance_fields() == shuba::ui::ItemFinanceFields{});
 }
 
 TEST_CASE("Post-R14 assigned pending-photo item save owns current feedback",

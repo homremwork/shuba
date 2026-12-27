@@ -170,6 +170,10 @@
               resource="0" file="Source/UI/AppShell/EditCoordinator.cpp"/>
         <FILE id="editcoordinatorhpp" name="EditCoordinator.hpp" compile="0"
               resource="0" file="Source/UI/AppShell/EditCoordinator.hpp"/>
+        <FILE id="formeditorscpp" name="FormEditors.cpp" compile="1" resource="0"
+              file="Source/UI/AppShell/FormEditors.cpp"/>
+        <FILE id="formeditorshpp" name="FormEditors.hpp" compile="0" resource="0"
+              file="Source/UI/AppShell/FormEditors.hpp"/>
         <FILE id="photocoordinatorcpp" name="PhotoCoordinator.cpp" compile="1"
               resource="0" file="Source/UI/AppShell/PhotoCoordinator.cpp"/>
         <FILE id="photocoordinatorhpp" name="PhotoCoordinator.hpp" compile="0"
@@ -213,6 +217,8 @@
                   file="Source/UI/View/Primitives/Previews.hpp"/>
             <FILE id="formscpp" name="Forms.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Forms.cpp"/>
             <FILE id="formshpp" name="Forms.hpp" compile="0" resource="0" file="Source/UI/View/Primitives/Forms.hpp"/>
+            <FILE id="fieldcpp" name="Field.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Field.cpp"/>
+            <FILE id="fieldhpp" name="Field.hpp" compile="0" resource="0" file="Source/UI/View/Primitives/Field.hpp"/>
             <FILE id="photomanagementcpp" name="PhotoManagement.cpp" compile="1"
                   resource="0" file="Source/UI/View/Primitives/PhotoManagement.cpp"/>
             <FILE id="photomanagementhpp" name="PhotoManagement.hpp" compile="0"
@@ -228,6 +234,8 @@
                 resource="0" file="Source/UI/Screens/CatalogScreens.cpp"/>
           <FILE id="formandphotoscreenscpp" name="FormAndPhotoScreens.cpp" compile="1"
                 resource="0" file="Source/UI/Screens/FormAndPhotoScreens.cpp"/>
+          <FILE id="itemfinancecpp" name="ItemFinance.cpp" compile="1" resource="0"
+                file="Source/UI/Screens/ItemFinance.cpp"/>
           <FILE id="maintenancescreenscpp" name="MaintenanceScreens.cpp" compile="1"
                 resource="0" file="Source/UI/Screens/MaintenanceScreens.cpp"/>
           <FILE id="storagescreenscpp" name="StorageScreens.cpp" compile="1"
@@ -256,6 +264,10 @@
                 resource="0" file="Source/UI/Session/EntityEditSession.cpp"/>
           <FILE id="entityeditsessionhpp" name="EntityEditSession.hpp" compile="0"
                 resource="0" file="Source/UI/Session/EntityEditSession.hpp"/>
+          <FILE id="itemfinancefieldscpp" name="ItemFinanceFields.cpp" compile="1"
+                resource="0" file="Source/UI/Session/ItemFinanceFields.cpp"/>
+          <FILE id="itemfinancefieldshpp" name="ItemFinanceFields.hpp" compile="0"
+                resource="0" file="Source/UI/Session/ItemFinanceFields.hpp"/>
           <FILE id="photosessioncpp" name="PhotoSession.cpp" compile="1" resource="0"
                 file="Source/UI/Session/PhotoSession.cpp"/>
           <FILE id="backuprecoverysessioncpp" name="BackupRecoverySession.cpp"
