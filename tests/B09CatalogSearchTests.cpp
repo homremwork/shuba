@@ -478,3 +478,70 @@ TEST_CASE("B09 storage search applies storage-specific filters",
 	REQUIRE(storage_ids(child_results)
 			== std::vector<std::string>{"storage-shelf"});
 }
+
+TEST_CASE(
+	"B09 requested sort orders work independently of search ranking and "
+	"archive filters",
+	"[b09][search][order]") {
+	using namespace shuba::catalog;
+	auto fixture	  = make_search_fixture();
+	const auto browse = [&](SearchOrder order) {
+		return search_catalog(
+			fixture.index, "", {.include_archived = true},
+			{.include_storage_results_for_empty_query = true, .order = order});
+	};
+	const auto recent = browse(SearchOrder::RecentlyUpdated);
+	CHECK(item_ids(recent)
+		  == std::vector<std::string>{"item-archived", "item-boots",
+									  "item-jacket", "item-broken-photo",
+									  "item-mixed-photo", "item-nested-scarf",
+									  "item-active-archived-storage"});
+	CHECK(storage_ids(recent)
+		  == std::vector<std::string>{"storage-root", "storage-box",
+									  "storage-shelf", "storage-archived"});
+	auto reverse_items = item_ids(recent);
+	std::ranges::reverse(reverse_items);
+	CHECK(item_ids(browse(SearchOrder::OldestUpdated)) == reverse_items);
+	const auto names = browse(SearchOrder::Name);
+	CHECK(item_ids(names)
+		  == std::vector<std::string>{"item-active-archived-storage",
+									  "item-archived", "item-broken-photo",
+									  "item-mixed-photo", "item-boots",
+									  "item-jacket", "item-nested-scarf"});
+	CHECK(storage_ids(names)
+		  == std::vector<std::string>{"storage-archived", "storage-root",
+									  "storage-shelf", "storage-box"});
+	CHECK(storage_ids(
+			  search_storages(fixture.index, "", {.order = SearchOrder::Name}))
+		  == std::vector<std::string>{"storage-root", "storage-shelf",
+									  "storage-box"});
+	CHECK(storage_ids(search_storages(
+			  fixture.index, "",
+			  {.root_only = true, .order = SearchOrder::OldestUpdated}))
+		  == std::vector<std::string>{"storage-root"});
+	CHECK(item_ids(search_catalog(fixture.index, "photo", {},
+								  {.order = SearchOrder::OldestUpdated}))
+		  == std::vector<std::string>{"item-mixed-photo", "item-broken-photo"});
+	CHECK(search_catalog(fixture.index, "photo", {})
+		  == search_catalog(fixture.index, "photo", {},
+							{.order = SearchOrder::BestMatch}));
+}
+
+TEST_CASE(
+	"B09 every ordering breaks equivalent title and time ties by stable ID",
+	"[b09][search][order]") {
+	using namespace shuba::catalog;
+	using shuba::domain::ItemStatus;
+	const auto index =
+		build_search_index(build_catalog_repository(CatalogRepositoryInput{
+			.items = {make_item("z", "Ёлка", "Winter", std::nullopt,
+								ItemStatus::Draft, 20),
+					  make_item("a", "Елка", "Winter", std::nullopt,
+								ItemStatus::Draft, 20)}}));
+	for (const auto order :
+		 {SearchOrder::BestMatch, SearchOrder::RecentlyUpdated,
+		  SearchOrder::OldestUpdated, SearchOrder::Name}) {
+		CHECK(item_ids(search_catalog(index, "елка", {}, {.order = order}))
+			  == std::vector<std::string>{"a", "z"});
+	}
+}

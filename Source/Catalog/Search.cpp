@@ -650,37 +650,33 @@ void append_item_detail_text(std::string& detail,
 
 [[nodiscard]] bool compare_scored_results(const ScoredSearchResult& left,
 										  const ScoredSearchResult& right,
-										  bool archived_only,
+										  SearchOrder order, bool archived_only,
 										  bool prefer_photos) {
-	if (left.result.match_tier != right.result.match_tier)
-		return left.result.match_tier < right.result.match_tier;
-	if (!archived_only && left.archived != right.archived)
-		return !left.archived;
-	if (prefer_photos
-		&& left.has_representative_photo != right.has_representative_photo)
-		return left.has_representative_photo;
-	if (left.updated_at != right.updated_at)
-		return left.updated_at > right.updated_at;
+	if (order == SearchOrder::BestMatch) {
+		if (left.result.match_tier != right.result.match_tier)
+			return left.result.match_tier < right.result.match_tier;
+		if (!archived_only && left.archived != right.archived)
+			return !left.archived;
+		if (prefer_photos
+			&& left.has_representative_photo != right.has_representative_photo)
+			return left.has_representative_photo;
+	}
+	if (order != SearchOrder::Name && left.updated_at != right.updated_at)
+		return order == SearchOrder::OldestUpdated
+				   ? left.updated_at < right.updated_at
+				   : left.updated_at > right.updated_at;
 	if (left.normalized_title != right.normalized_title)
 		return left.normalized_title < right.normalized_title;
 	return left.stable_id < right.stable_id;
 }
 
-void sort_item_results(std::vector<ScoredSearchResult>& results,
-					   bool archived_only) {
-	std::ranges::sort(results,
-					  [archived_only](const ScoredSearchResult& left,
-									  const ScoredSearchResult& right) {
-		return compare_scored_results(left, right, archived_only, true);
-	});
-}
-
-void sort_storage_results(std::vector<ScoredSearchResult>& results,
-						  bool archived_only) {
-	std::ranges::sort(results,
-					  [archived_only](const ScoredSearchResult& left,
-									  const ScoredSearchResult& right) {
-		return compare_scored_results(left, right, archived_only, false);
+void sort_results(std::vector<ScoredSearchResult>& results, SearchOrder order,
+				  SearchResultType group, bool archived_only = false) {
+	std::ranges::sort(results, [order, group, archived_only](
+								   const ScoredSearchResult& left,
+								   const ScoredSearchResult& right) {
+		return compare_scored_results(left, right, order, archived_only,
+									  group == SearchResultType::Item);
 	});
 }
 
@@ -874,7 +870,8 @@ CatalogSearchResultSet search_catalog(const SearchIndex& index,
 		item_results.push_back(
 			score_item_result(document, make_item_result(document, match)));
 	}
-	sort_item_results(item_results, item_archived_only(statuses));
+	sort_results(item_results, options.order, SearchResultType::Item,
+				 item_archived_only(statuses));
 
 	std::vector<ScoredSearchResult> storage_results;
 	const bool suppress_storage_results =
@@ -893,7 +890,7 @@ CatalogSearchResultSet search_catalog(const SearchIndex& index,
 				document, make_storage_result(document, match)));
 		}
 	}
-	sort_storage_results(storage_results, false);
+	sort_results(storage_results, options.order, SearchResultType::Storage);
 
 	CatalogSearchResultSet result{
 		.item_results	 = strip_scores(std::move(item_results)),
@@ -925,7 +922,7 @@ CatalogSearchResultSet search_storages(const SearchIndex& index,
 		storage_results.push_back(score_storage_result(
 			document, make_storage_result(document, match)));
 	}
-	sort_storage_results(storage_results, false);
+	sort_results(storage_results, filters.order, SearchResultType::Storage);
 
 	CatalogSearchResultSet result{
 		.storage_results = strip_scores(std::move(storage_results)),
