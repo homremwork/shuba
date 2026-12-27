@@ -158,7 +158,7 @@ void ScreenRenderer::add_photo_management_deck(
 			slide.state = preview.state;
 		} else
 			slide.state = PreviewImageVisualState::Broken;
-		selectable = !main && usable;
+		selectable = usable && (!main || projection->has_multiple_main_photos);
 		append(text(main ? Message::DeckMain : Message::DeckSaved));
 		if (photo && photo->record.width && photo->record.height)
 			append(juce::String(*photo->record.width) + juce_text(" × ")

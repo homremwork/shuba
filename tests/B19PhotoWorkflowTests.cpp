@@ -441,6 +441,36 @@ TEST_CASE("B19 set-main updates only photo metadata and keeps owner data") {
 	REQUIRE(photos_text.find(R"("id":"photo-b19-main-b")")
 			!= std::string::npos);
 	REQUIRE(photos_text.find(R"("isMain":true)") != std::string::npos);
+
+	// Older catalogs can contain more than one main flag. Re-selecting
+	// either photo must resolve the conflict without losing the other.
+	const auto path	 = session.paths->active_catalog_root / "data/photos.jsonl";
+	auto conflicting = main_set.session.repository.photos;
+	conflicting[0].record.is_main = true;
+	const auto written = shuba::persistence::write_photo_jsonl(conflicting);
+	REQUIRE(written);
+	write_text(path, written.text);
+	const auto damaged = load_session(path_provider, identifiers, clock);
+	REQUIRE(damaged.repository.item_photo_projections.at("item-b19-main")
+				.has_multiple_main_photos);
+	identifiers.script_operation_identifier("operation-repair-main");
+	const auto repair = shuba::ui::set_main_photo_in_session(
+		edit_request(damaged, identifiers, clock), make_id("photo-b19-main-a"));
+	REQUIRE(repair.succeeded());
+	CHECK(repair.metadata_changed);
+	const auto reloaded = load_session(path_provider, identifiers, clock);
+	REQUIRE(reloaded.repository.photos.size() == 2);
+	CHECK(reloaded.repository.photos[0].record.is_main);
+	CHECK_FALSE(reloaded.repository.photos[1].record.is_main);
+	CHECK_FALSE(reloaded.repository.item_photo_projections.at("item-b19-main")
+					.has_multiple_main_photos);
+	CHECK(read_text(session.paths->active_catalog_root / "data/items.jsonl")
+		  == item_text_before);
+	const auto again = shuba::ui::set_main_photo_in_session(
+		edit_request(reloaded, identifiers, clock),
+		make_id("photo-b19-main-a"));
+	CHECK(again.succeeded());
+	CHECK_FALSE(again.metadata_changed);
 }
 
 TEST_CASE("B19 deletes one photo metadata-first and preserves owner data") {

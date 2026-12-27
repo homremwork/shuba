@@ -657,7 +657,6 @@ EntityEditResult set_main_photo_in_session(
 	std::vector<persistence::PhotoEnvelope> candidate_photos =
 		request.current_session.repository.photos;
 	std::vector<domain::PhotoRecord> photo_records;
-	photo_records.reserve(candidate_photos.size());
 	for (const persistence::PhotoEnvelope& photo : candidate_photos) {
 		if (photo.record.owner_type == selected_owner.type
 			&& photo.record.owner_id == selected_owner.id) {
@@ -676,22 +675,19 @@ EntityEditResult set_main_photo_in_session(
 		return result;
 	}
 
+	// Selection only changes the flags. Both passes visit this owner's
+	// photos in the same order, including when other albums are interleaved.
+	auto updated = photo_records.cbegin();
 	bool changed = false;
 	for (persistence::PhotoEnvelope& candidate : candidate_photos) {
 		if (candidate.record.owner_type != selected_owner.type
 			|| candidate.record.owner_id != selected_owner.id) {
 			continue;
 		}
-		const std::vector<domain::PhotoRecord>::const_iterator updated =
-			std::ranges::find_if(photo_records,
-								 [&](const domain::PhotoRecord& photo) {
-			return photo.id == candidate.record.id;
-		});
-		if (updated == photo_records.end())
-			continue;
 		if (candidate.record.is_main != updated->is_main)
 			changed = true;
 		candidate.record.is_main = updated->is_main;
+		++updated;
 	}
 	if (!changed) {
 		result.saved_record_id = photo_id;

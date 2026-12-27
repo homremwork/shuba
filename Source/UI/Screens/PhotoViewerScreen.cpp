@@ -189,7 +189,7 @@ void ScreenRenderer::build_photo_viewer_content() {
 			refresh_content();
 		}, GuideTarget::RetryPhoto);
 	if (ready) {
-		if (!photo->record.is_main)
+		if (!photo->record.is_main || projection->has_multiple_main_photos)
 			button(Message::SetMain, Icon::Star, [this, id] {
 				request_set_main_photo(id);
 			}, GuideTarget::SetMain);

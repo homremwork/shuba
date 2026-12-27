@@ -54,6 +54,52 @@ void draw(ScreenHarness& screen) {
 	screen.draw(&ui::ScreenRenderer::build_photo_viewer_content);
 }
 
+TEST_CASE("A usable photo can resolve two competing main flags in either album",
+		  "[ui][viewer][photo-deck][recovery]") {
+	for (const bool editing : {false, true}) {
+		CAPTURE(editing);
+		ScreenHarness screen;
+		screen.load(
+			{.items	 = {{.record = {.id = id("coat"), .display_name = "Coat"}}},
+			 .photos = {{.record = {.id		  = id("photo-0"),
+									.owner_id = id("coat"),
+									.is_main  = true}},
+						{.record = {.id			= id("photo-1"),
+									.owner_id	= id("coat"),
+									.sort_order = 1,
+									.is_main	= true}}},
+			 .media	 = {
+				  .readable_photo_media_files = {"media/photos/photo-0.jxl"}}});
+		REQUIRE(screen.session.repository.item_photo_projections.at("coat")
+					.has_multiple_main_photos);
+		screen.route.selected_photo_owner =
+			domain::PhotoOwner{.id = id("coat")};
+		screen.route.selected_photo_id = id("photo-0");
+		screen.route.destination	   = editing ? ui::RootDestination::ItemForm
+												 : ui::RootDestination::PhotoViewer;
+		screen.item.mode			   = ui::FormMode::Edit;
+		screen.item.draft.existing_id  = id("coat");
+		std::optional<core::StableIdentifier> selected;
+		screen.actions.request_set_main_photo = [&](const auto& value) {
+			selected = value;
+		};
+		const auto redraw = [&] {
+			screen.draw(editing
+							? &ui::ScreenRenderer::build_item_form_content
+							: &ui::ScreenRenderer::build_photo_viewer_content);
+		};
+		decoded(screen);
+		redraw();
+		CHECK(screen.find(Message::SetMain));
+		if (screen.find(Message::SetMain))
+			screen.press(Message::SetMain);
+		CHECK(selected == id("photo-0"));
+		screen.press(Message::Next);
+		redraw();
+		CHECK_FALSE(screen.find(Message::SetMain));
+	}
+}
+
 TEST_CASE(
 	"Viewer controls have separate touch targets in narrow and wide layouts",
 	"[ui][viewer]") {
