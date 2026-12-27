@@ -360,8 +360,7 @@ CatalogReplacementResult CatalogReplacementUseCase::replace_with_staged_import(
 	const auto layout =
 		persistence::make_catalog_container_layout(request.app_private_root);
 	if (!core::validate_file_safe_identifier_text(operation_id.value())
-		|| !is_staged_directory(request.staged_catalog_root, layout)
-		|| !persistence::is_regular_catalog_tree(request.staged_catalog_root)) {
+		|| !is_staged_directory(request.staged_catalog_root, layout)) {
 		mark_rejected(
 			result, core::OperationResultCategory::ValidationFailure,
 			make_diagnostic(core::DiagnosticSeverity::ActionValidationError,

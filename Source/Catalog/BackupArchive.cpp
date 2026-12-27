@@ -1,4 +1,5 @@
 #include "Catalog/BackupArchive.hpp"
+#include "Persistence/CatalogStorage.hpp"
 
 #include <glaze/json.hpp>
 
@@ -137,12 +138,36 @@ void append_diagnostics(std::vector<core::Diagnostic>& target,
 
 [[nodiscard]] bool file_is_regular(const std::filesystem::path& path) {
 	std::error_code error;
-	return std::filesystem::is_regular_file(path, error) && !error;
+	return std::filesystem::is_regular_file(
+			   std::filesystem::symlink_status(path, error))
+		   && !error;
 }
 
 [[nodiscard]] bool directory_exists(const std::filesystem::path& path) {
 	std::error_code error;
-	return std::filesystem::is_directory(path, error) && !error;
+	return std::filesystem::is_directory(
+			   std::filesystem::symlink_status(path, error))
+		   && !error;
+}
+
+[[nodiscard]] bool in_real_directory(const std::filesystem::path& root,
+									 const std::filesystem::path& directory) {
+	if (directory == root)
+		return directory_exists(root);
+	if (!directory_exists(root))
+		return false;
+	auto current		= root;
+	const auto relative = directory.lexically_relative(root);
+	if (relative.empty())
+		return false;
+	for (const auto& part : relative) {
+		if (part.empty() || part == ".." || part == ".")
+			return false;
+		current /= part;
+		if (!directory_exists(current))
+			return false;
+	}
+	return true;
 }
 
 [[nodiscard]] bool file_is_readable(const std::filesystem::path& path) {
@@ -175,12 +200,7 @@ void append_diagnostics(std::vector<core::Diagnostic>& target,
 
 [[nodiscard]] std::string generic_relative_path(
 	const std::filesystem::path& root, const std::filesystem::path& path) {
-	std::error_code error;
-	std::filesystem::path relative =
-		std::filesystem::relative(path, root, error);
-	if (error)
-		relative = path.filename();
-	return relative.generic_string();
+	return path.lexically_relative(root).generic_string();
 }
 
 void add_zip_entry(std::vector<platform::ZipArchiveEntrySource>& entries,
@@ -210,7 +230,8 @@ void add_zip_entry(std::vector<platform::ZipArchiveEntrySource>& entries,
 	const std::filesystem::path source_path =
 		active_catalog_root / std::filesystem::path{std::string{relative_path}};
 	const std::string archive_path{relative_path};
-	if (!file_is_regular(source_path) || !file_is_readable(source_path)) {
+	if (!in_real_directory(active_catalog_root, source_path.parent_path())
+		|| !file_is_regular(source_path) || !file_is_readable(source_path)) {
 		skipped_files.push_back(BackupArchiveFileIssue{
 			.archive_path = archive_path,
 			.reason = "required canonical file is missing or unreadable"});
@@ -239,7 +260,8 @@ void add_optional_file(std::vector<platform::ZipArchiveEntrySource>& entries,
 	const std::filesystem::path source_path =
 		active_catalog_root / std::filesystem::path{std::string{relative_path}};
 	const std::string archive_path{relative_path};
-	if (!file_is_regular(source_path) || !file_is_readable(source_path)) {
+	if (!in_real_directory(active_catalog_root, source_path.parent_path())
+		|| !file_is_regular(source_path) || !file_is_readable(source_path)) {
 		skipped_files.push_back(BackupArchiveFileIssue{
 			.archive_path = archive_path, .reason = std::move(missing_reason)});
 		return;
@@ -289,6 +311,10 @@ void add_optional_file(std::vector<platform::ZipArchiveEntrySource>& entries,
 				diagnostics, request.paths.active_catalog_root, relative_path))
 			required_files_ok = false;
 
+	const bool media_available =
+		in_real_directory(request.paths.active_catalog_root,
+						  request.paths.active_catalog_root
+							  / persistence::photo_media_directory_path);
 	for (const persistence::PhotoEnvelope& photo :
 		 request.current_state.photos) {
 		const std::string relative_path =
@@ -296,7 +322,8 @@ void add_optional_file(std::vector<platform::ZipArchiveEntrySource>& entries,
 		const std::filesystem::path source_path =
 			request.paths.active_catalog_root
 			/ std::filesystem::path{relative_path};
-		if (file_is_regular(source_path) && file_is_readable(source_path)) {
+		if (media_available && file_is_regular(source_path)
+			&& file_is_readable(source_path)) {
 			add_zip_entry(entries, entry_names, included_entries, source_path,
 						  relative_path);
 			continue;
@@ -331,7 +358,7 @@ void collect_recursive_files(
 	std::vector<BackupArchiveFileIssue>& skipped_files,
 	const std::filesystem::path& active_catalog_root,
 	const std::filesystem::path& directory) {
-	if (!directory_exists(directory))
+	if (!in_real_directory(active_catalog_root, directory))
 		return;
 
 	std::error_code error;
@@ -359,7 +386,9 @@ void collect_recursive_files(
 
 		const std::filesystem::directory_entry& entry = *iterator;
 		std::error_code status_error;
-		if (!entry.is_regular_file(status_error) || status_error)
+		if (!std::filesystem::is_regular_file(
+				entry.symlink_status(status_error))
+			|| status_error)
 			continue;
 
 		const std::string archive_path =
@@ -392,7 +421,7 @@ void collect_recursive_files(
 	}
 
 	std::filesystem::path file_path = directory / std::move(file_name);
-	std::ofstream output{file_path, std::ios::binary | std::ios::trunc};
+	std::ofstream output{file_path, std::ios::binary | std::ios::noreplace};
 	if (!output) {
 		append_diagnostic(
 			diagnostics,
@@ -418,7 +447,7 @@ void collect_recursive_files(
 
 [[nodiscard]] bool collect_diagnostic_archive_entries(
 	const BackupExportRequest& request, core::EpochMilliseconds created_at,
-	const core::OperationIdentifier& operation_id,
+	const std::filesystem::path& workspace,
 	std::vector<platform::ZipArchiveEntrySource>& entries,
 	std::vector<std::string>& included_entries,
 	std::vector<BackupArchiveFileIssue>& skipped_files,
@@ -460,11 +489,8 @@ void collect_recursive_files(
 		skipped_files, notes, diagnostics);
 	if (!report_json.has_value())
 		return false;
-	const std::string report_file_name =
-		"diagnostic-archive-report-" + operation_id.value() + ".json";
-	std::optional<std::filesystem::path> report_path =
-		write_temp_text_file(request.paths.export_tmp_root, report_file_name,
-							 *report_json, diagnostics);
+	const auto report_path = write_temp_text_file(workspace, "report.json",
+												  *report_json, diagnostics);
 	if (!report_path.has_value())
 		return false;
 
@@ -699,30 +725,64 @@ void copy_zip_metrics(BackupImportStagingResult& result,
 	return valid;
 }
 
-void cleanup_path(std::optional<std::filesystem::path> path,
-				  bool& cleanup_attempted) {
-	if (!path.has_value())
-		return;
-	cleanup_attempted = true;
-	std::error_code ignored;
-	std::filesystem::remove_all(*path, ignored);
-}
+namespace fs							 = std::filesystem;
+constexpr std::string_view review_folder = "import-staging";
 
-[[nodiscard]] std::filesystem::path export_temp_zip_path(
-	const platform::AppPrivatePaths& paths,
-	const core::OperationIdentifier& operation_id,
-	BackupArchiveKind archive_kind) {
-	const std::string prefix = archive_kind == BackupArchiveKind::NormalBackup
-								   ? "backup-"
-								   : "diagnostic-";
-	return paths.export_tmp_root / (prefix + operation_id.value() + ".zip");
-}
+// Every operation must acquire a new private subdirectory. A previous job's
+// files are never available for truncation, extraction or recursive cleanup.
+class BackupWorkspace final {
+public:
+	BackupWorkspace()								   = default;
+	BackupWorkspace(const BackupWorkspace&)			   = delete;
+	BackupWorkspace& operator=(const BackupWorkspace&) = delete;
+	~BackupWorkspace() {
+		if (owned) {
+			std::error_code ignored;
+			fs::remove_all(folder, ignored);
+		}
+	}
 
-[[nodiscard]] std::filesystem::path validation_temp_root(
-	const platform::AppPrivatePaths& paths,
-	const core::OperationIdentifier& operation_id) {
-	return paths.operation_tmp_root / "zip-validation" / operation_id.value();
-}
+	[[nodiscard]] bool create(const platform::AppPrivatePaths& paths,
+							  std::string_view area,
+							  const core::OperationIdentifier& operation,
+							  std::vector<core::Diagnostic>& diagnostics) {
+		const auto layout =
+			persistence::make_catalog_container_layout(paths.app_private_root);
+		const auto parent	 = layout.operation_tmp_root / area;
+		const auto directory = parent / operation.value();
+		std::error_code error;
+		if (!paths.app_private_root.empty()
+			&& layout.operation_tmp_root == paths.operation_tmp_root
+			&& core::validate_file_safe_identifier_text(operation.value())
+			&& directory_exists(paths.app_private_root)
+			&& directory_exists(layout.operation_tmp_root)) {
+			fs::create_directory(parent, error);
+			if (!error && directory_exists(parent)
+				&& fs::create_directory(directory, error)) {
+				folder = directory;
+				owned  = true;
+				return true;
+			}
+		}
+		append_diagnostic(
+			diagnostics,
+			make_diagnostic(
+				core::DiagnosticSeverity::WriteBlockingError,
+				"backup-workspace-unavailable",
+				"A fresh private directory could not be created for this "
+				"backup operation.",
+				directory.string()
+					+ (error ? ": " + error.message() : std::string{})));
+		return false;
+	}
+
+	[[nodiscard]] const fs::path& path() const noexcept { return folder; }
+	void retain() noexcept { owned = false; }
+
+private:
+	fs::path folder;
+	bool owned{};
+};
 }	 // namespace
 
 std::string_view to_string(BackupArchiveKind kind) noexcept {
@@ -809,6 +869,16 @@ StagedCatalogValidationResult validate_staged_catalog(
 				"staged-root-unavailable",
 				"Staged catalog root is not accessible as a directory.",
 				staged_catalog_root.string()));
+		return result;
+	}
+
+	if (!persistence::is_regular_catalog_tree(staged_catalog_root)) {
+		append_diagnostic(
+			result.diagnostics,
+			make_diagnostic(
+				core::DiagnosticSeverity::FatalCatalogError,
+				"staged-catalog-tree-unavailable",
+				"The backup must contain only regular files and directories."));
 		return result;
 	}
 
@@ -977,6 +1047,14 @@ BackupExportResult BackupArchiveUseCase::export_normal_backup(
 				"Offer a diagnostic archive as a companion action."));
 	}
 
+	BackupWorkspace workspace;
+	if (!workspace.create(request.paths, "exports", operation_id,
+						  result.diagnostics)) {
+		result.category =
+			core::OperationResultCategory::TemporaryStorageFailure;
+		return result;
+	}
+	result.temp_cleanup_attempted = true;
 	std::vector<platform::ZipArchiveEntrySource> entries;
 	if (!collect_normal_backup_entries(
 			request, entries, result.included_entries, result.skipped_files,
@@ -985,9 +1063,7 @@ BackupExportResult BackupArchiveUseCase::export_normal_backup(
 		return result;
 	}
 
-	result.temp_zip_path =
-		export_temp_zip_path(request.paths, operation.context().operation_id,
-							 BackupArchiveKind::NormalBackup);
+	result.temp_zip_path = workspace.path() / "backup.zip";
 	platform::PlatformValueResult<platform::ZipArchiveInspection> built =
 		zip_archives.build_zip_archive(
 			platform::ZipArchiveBuildRequest{
@@ -998,21 +1074,16 @@ BackupExportResult BackupArchiveUseCase::export_normal_backup(
 		if (built.was_user_cancelled())
 			result.status = BackupExportStatus::Cancelled;
 		append_diagnostics(result.diagnostics, built.diagnostics);
-		cleanup_path(result.temp_zip_path, result.temp_cleanup_attempted);
 		return result;
 	}
 	result.temp_zip_built = true;
 	copy_zip_metrics(result, *built.value);
 	if (!validate_normal_backup_inspection(result, request, *built.value)) {
 		result.category = core::OperationResultCategory::ValidationFailure;
-		cleanup_path(result.temp_zip_path, result.temp_cleanup_attempted);
 		return result;
 	}
 
-	const std::filesystem::path validation_root =
-		validation_temp_root(request.paths, operation.context().operation_id);
-	std::error_code ignored;
-	std::filesystem::remove_all(validation_root, ignored);
+	const auto validation_root = workspace.path() / "validation";
 	platform::PlatformValueResult<platform::ZipArchiveInspection> extracted =
 		zip_archives.extract_zip_archive(
 			platform::ZipArchiveExtractRequest{
@@ -1024,18 +1095,16 @@ BackupExportResult BackupArchiveUseCase::export_normal_backup(
 		if (extracted.was_user_cancelled())
 			result.status = BackupExportStatus::Cancelled;
 		append_diagnostics(result.diagnostics, extracted.diagnostics);
-		std::filesystem::remove_all(validation_root, ignored);
-		cleanup_path(result.temp_zip_path, result.temp_cleanup_attempted);
 		return result;
 	}
 	StagedCatalogValidationResult staged_validation =
 		validate_staged_catalog(validation_root, backup_clock.now());
+	std::error_code ignored;
 	std::filesystem::remove_all(validation_root, ignored);
 	if (staged_validation.load_status
 		== persistence::CatalogLoadStatus::Fatal) {
 		result.category = core::OperationResultCategory::ValidationFailure;
 		append_diagnostics(result.diagnostics, staged_validation.diagnostics);
-		cleanup_path(result.temp_zip_path, result.temp_cleanup_attempted);
 		return result;
 	}
 	result.temp_zip_validated = true;
@@ -1050,21 +1119,21 @@ BackupExportResult BackupArchiveUseCase::export_normal_backup(
 	if (copied.was_user_cancelled()) {
 		result.status	= BackupExportStatus::Cancelled;
 		result.category = core::OperationResultCategory::UserCancelled;
-		cleanup_path(result.temp_zip_path, result.temp_cleanup_attempted);
 		return result;
 	}
 	if (copied.failed()) {
 		result.category = copied.category();
 		append_diagnostics(result.diagnostics, copied.diagnostics());
-		cleanup_path(result.temp_zip_path, result.temp_cleanup_attempted);
 		return result;
 	}
 
 	result.destination_copied = true;
 	result.status			  = BackupExportStatus::Exported;
 	result.category			  = core::OperationResultCategory::Success;
-	if (!request.keep_temp_zip)
-		cleanup_path(result.temp_zip_path, result.temp_cleanup_attempted);
+	if (request.keep_temp_zip) {
+		result.temp_cleanup_attempted = false;
+		workspace.retain();
+	}
 	operation.publish_progress(
 		"backup-done", platform::ProgressMessageId::BackupCompleted,
 		std::nullopt, std::nullopt, "Normal backup export completed.", false);
@@ -1099,19 +1168,25 @@ BackupExportResult BackupArchiveUseCase::export_diagnostic_archive(
 							   std::uint64_t{0}, std::nullopt,
 							   "Preparing diagnostic archive.", true);
 
+	BackupWorkspace workspace;
+	if (!workspace.create(request.paths, "exports", operation_id,
+						  result.diagnostics)) {
+		result.category =
+			core::OperationResultCategory::TemporaryStorageFailure;
+		return result;
+	}
+	result.temp_cleanup_attempted = true;
 	std::vector<platform::ZipArchiveEntrySource> entries;
 	if (!collect_diagnostic_archive_entries(
-			request, backup_clock.now(), operation.context().operation_id,
-			entries, result.included_entries, result.skipped_files,
+			request, backup_clock.now(), workspace.path(), entries,
+			result.included_entries, result.skipped_files,
 			result.diagnostics)) {
 		result.category =
 			core::OperationResultCategory::TemporaryStorageFailure;
 		return result;
 	}
 
-	result.temp_zip_path =
-		export_temp_zip_path(request.paths, operation.context().operation_id,
-							 BackupArchiveKind::DiagnosticArchive);
+	result.temp_zip_path = workspace.path() / "diagnostic.zip";
 	platform::PlatformValueResult<platform::ZipArchiveInspection> built =
 		zip_archives.build_zip_archive(
 			platform::ZipArchiveBuildRequest{
@@ -1122,9 +1197,10 @@ BackupExportResult BackupArchiveUseCase::export_diagnostic_archive(
 		if (built.was_user_cancelled())
 			result.status = BackupExportStatus::Cancelled;
 		append_diagnostics(result.diagnostics, built.diagnostics);
-		cleanup_path(result.temp_zip_path, result.temp_cleanup_attempted);
 		return result;
 	}
+	std::error_code ignored;
+	std::filesystem::remove(workspace.path() / "report.json", ignored);
 	result.temp_zip_built	  = true;
 	result.temp_zip_validated = true;
 	copy_zip_metrics(result, *built.value);
@@ -1136,21 +1212,21 @@ BackupExportResult BackupArchiveUseCase::export_diagnostic_archive(
 	if (copied.was_user_cancelled()) {
 		result.status	= BackupExportStatus::Cancelled;
 		result.category = core::OperationResultCategory::UserCancelled;
-		cleanup_path(result.temp_zip_path, result.temp_cleanup_attempted);
 		return result;
 	}
 	if (copied.failed()) {
 		result.category = copied.category();
 		append_diagnostics(result.diagnostics, copied.diagnostics());
-		cleanup_path(result.temp_zip_path, result.temp_cleanup_attempted);
 		return result;
 	}
 
 	result.destination_copied = true;
 	result.status			  = BackupExportStatus::Exported;
 	result.category			  = core::OperationResultCategory::Success;
-	if (!request.keep_temp_zip)
-		cleanup_path(result.temp_zip_path, result.temp_cleanup_attempted);
+	if (request.keep_temp_zip) {
+		result.temp_cleanup_attempted = false;
+		workspace.retain();
+	}
 	operation.publish_progress("diagnostic-done",
 							   platform::ProgressMessageId::DiagnosticCompleted,
 							   std::nullopt, std::nullopt,
@@ -1185,23 +1261,20 @@ BackupImportStagingResult BackupArchiveUseCase::stage_and_validate_import(
 							   std::uint64_t{0}, std::nullopt,
 							   "Staging backup ZIP for import.", true);
 
-	const std::filesystem::path staged_zip_directory =
-		request.paths.operation_tmp_root / "imports";
-	const std::string display_name = request.source.display_name.empty()
-										 ? "backup.zip"
-										 : request.source.display_name;
-	const std::string staged_file_name =
-		platform::make_staged_content_file_name(
-			"backup-import", operation.context().operation_id, 1U,
-			display_name);
-	platform::PlatformValueResult<platform::StagedContent> staged =
-		staging.stage_content(
-			platform::ContentStagingRequest{
-				.source						= request.source,
-				.target_directory			= staged_zip_directory,
-				.target_file_name			= staged_file_name,
-				.allow_no_copy_optimization = false},
-			operation.context(), progress_sink, cancellation_token);
+	BackupWorkspace incoming;
+	if (!incoming.create(request.paths, "imports", operation_id,
+						 result.diagnostics)) {
+		result.category =
+			core::OperationResultCategory::TemporaryStorageFailure;
+		return result;
+	}
+	const auto expected = incoming.path() / "backup.zip";
+	const auto staged	= staging.stage_content(
+		  platform::ContentStagingRequest{.source			= request.source,
+										  .target_directory = incoming.path(),
+										  .target_file_name = "backup.zip",
+										  .allow_no_copy_optimization = false},
+		  operation.context(), progress_sink, cancellation_token);
 	if (!staged.succeeded()) {
 		result.category = staged.was_user_cancelled()
 							  ? core::OperationResultCategory::UserCancelled
@@ -1209,47 +1282,69 @@ BackupImportStagingResult BackupArchiveUseCase::stage_and_validate_import(
 		append_diagnostics(result.diagnostics, staged.diagnostics);
 		return result;
 	}
-	result.staged_zip_copied	= true;
-	result.staged_zip_path		= staged.value->staged_path;
-	result.staging_catalog_root = request.paths.operation_tmp_root
-								  / "import-staging"
-								  / operation.context().operation_id.value();
-	std::error_code ignored;
-	std::filesystem::remove_all(*result.staging_catalog_root, ignored);
+	std::error_code error;
+	if (staged.value->staged_path != expected
+		|| !fs::is_regular_file(fs::symlink_status(expected, error)) || error) {
+		result.category =
+			core::OperationResultCategory::TemporaryStorageFailure;
+		append_diagnostic(
+			result.diagnostics,
+			make_diagnostic(
+				core::DiagnosticSeverity::WriteBlockingError,
+				"backup-staged-source-invalid",
+				"The selected backup could not be copied to private storage."));
+		return result;
+	}
+	result.staged_zip_copied			= true;
+	result.staged_zip_path				= expected;
+	result.staged_zip_cleanup_attempted = !request.keep_staged_zip;
+	if (request.keep_staged_zip)
+		incoming.retain();
+	if (operation.cancellation_requested()) {
+		result.category = core::OperationResultCategory::UserCancelled;
+		return result;
+	}
 
-	platform::PlatformValueResult<platform::ZipArchiveInspection> extracted =
-		zip_archives.extract_zip_archive(
-			platform::ZipArchiveExtractRequest{
-				.archive_path	  = *result.staged_zip_path,
-				.target_directory = *result.staging_catalog_root},
-			operation.context(), progress_sink, cancellation_token);
+	BackupWorkspace review;
+	if (!review.create(request.paths, review_folder, operation_id,
+					   result.diagnostics)) {
+		result.category =
+			core::OperationResultCategory::TemporaryStorageFailure;
+		return result;
+	}
+	result.extracted_catalog_cleanup_attempted = true;
+	const auto extracted = zip_archives.extract_zip_archive(
+		platform::ZipArchiveExtractRequest{.archive_path	 = expected,
+										   .target_directory = review.path()},
+		operation.context(), progress_sink, cancellation_token);
 	if (!extracted.succeeded()) {
 		result.category = extracted.was_user_cancelled()
 							  ? core::OperationResultCategory::UserCancelled
 							  : extracted.category;
 		append_diagnostics(result.diagnostics, extracted.diagnostics);
-		if (!request.keep_staged_zip)
-			cleanup_path(result.staged_zip_path,
-						 result.staged_zip_cleanup_attempted);
-		if (!request.keep_extracted_catalog)
-			cleanup_path(result.staging_catalog_root,
-						 result.extracted_catalog_cleanup_attempted);
 		return result;
 	}
 	result.zip_extracted = true;
 	copy_zip_metrics(result, *extracted.value);
-	result.validation = validate_staged_catalog(*result.staging_catalog_root,
-												backup_clock.now());
+	if (operation.cancellation_requested()) {
+		result.category = core::OperationResultCategory::UserCancelled;
+		return result;
+	}
+	result.validation =
+		validate_staged_catalog(review.path(), backup_clock.now());
 	append_diagnostics(result.diagnostics, result.validation.diagnostics);
+	if (operation.cancellation_requested()) {
+		result.category = core::OperationResultCategory::UserCancelled;
+		return result;
+	}
 	result.category = result.validation.import_allowed()
 						  ? core::OperationResultCategory::Success
 						  : core::OperationResultCategory::ValidationFailure;
-	if (!request.keep_staged_zip)
-		cleanup_path(result.staged_zip_path,
-					 result.staged_zip_cleanup_attempted);
-	if (!request.keep_extracted_catalog)
-		cleanup_path(result.staging_catalog_root,
-					 result.extracted_catalog_cleanup_attempted);
+	if (result.succeeded() && request.keep_extracted_catalog) {
+		result.staging_catalog_root				   = review.path();
+		result.extracted_catalog_cleanup_attempted = false;
+		review.retain();
+	}
 	operation.publish_progress(
 		"backup-import-validated",
 		platform::ProgressMessageId::BackupImportValidated, std::nullopt,
