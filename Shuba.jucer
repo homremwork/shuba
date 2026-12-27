@@ -164,6 +164,8 @@
               resource="0" file="Source/UI/AppShell/RouteCoordinator.cpp"/>
         <FILE id="routecoordinatorhpp" name="RouteCoordinator.hpp" compile="0"
               resource="0" file="Source/UI/AppShell/RouteCoordinator.hpp"/>
+        <FILE id="backupactionscpp" name="BackupActions.cpp" compile="1"
+              resource="0" file="Source/UI/AppShell/BackupActions.cpp"/>
         <FILE id="editcoordinatorcpp" name="EditCoordinator.cpp" compile="1"
               resource="0" file="Source/UI/AppShell/EditCoordinator.cpp"/>
         <FILE id="editcoordinatorhpp" name="EditCoordinator.hpp" compile="0"

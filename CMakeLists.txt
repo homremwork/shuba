@@ -253,6 +253,7 @@ add_library(shuba_juce_platform STATIC
 	Source/Platform/JuceZipArchive.cpp
 	Source/UI/AppShell/OperationRunner.cpp
 	Source/UI/AppShell/PreviewScheduler.cpp
+	Source/UI/AppShell/BackupActions.cpp
 	Source/UI/AppShell/EditCoordinator.cpp
 	Source/UI/AppShell/PhotoCoordinator.cpp
 	Source/UI/AppShell/RouteCoordinator.cpp

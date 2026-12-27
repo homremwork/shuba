@@ -190,7 +190,7 @@ TEST_CASE("JI.4 preview completions use the shell timer refresh boundary",
 TEST_CASE("Maintenance document picker callbacks use shell lifetime guards",
 		  "[shell-operation][ui][lifetime][static-contract]") {
 	const std::string source =
-		read_source_file("Source/UI/Screens/MaintenanceScreens.cpp");
+		read_source_file("Source/UI/AppShell/BackupActions.cpp");
 	for (const std::string_view signature :
 		 {"void Component::request_export_backup()",
 		  "void Component::request_export_diagnostic_archive()",
