@@ -300,3 +300,75 @@ TEST_CASE(
 	REQUIRE(state.recovery_summary.broken_reference_count == 4);
 	REQUIRE(state.search_projection.tag_key_hints.empty());
 }
+
+TEST_CASE(
+	"A reverse-ordered hierarchy keeps paths, descendants and direct counts "
+	"independent of input order",
+	"[b08][catalog][hierarchy]") {
+	using namespace shuba;
+	catalog::CatalogRepositoryInput input;
+	constexpr int depth = 136;
+	for (int i = depth; i > 0; --i) {
+		const auto key = std::to_string(i);
+		input.storages.push_back(
+			make_storage(key, key, make_id(std::to_string(i - 1))));
+		input.items.push_back(make_item("item-" + key, "Coat", make_id(key)));
+	}
+	input.storages.push_back(make_storage("0", "Root"));
+	input.storages.push_back(make_storage("a", "Other", make_id("0")));
+	input.storages.push_back(make_storage("b", "Bin", make_id("a")));
+	input.items.push_back(
+		make_item("boot", "Boot", make_id("b"), domain::ItemStatus::Archived));
+	const auto state = catalog::build_catalog_repository(input);
+	const auto& root = state.storage_projections.at("0");
+	CHECK(root.direct_child_storage_ids
+		  == std::vector{make_id("1"), make_id("a")});
+	CHECK(root.direct_item_count == 0);
+	CHECK(root.nested_item_count == depth + 1);
+	CHECK(state.storage_projections.at("a").nested_item_count == 1);
+	CHECK(state.storage_projections.at("a").direct_item_count == 0);
+	for (int i = 1; i <= depth; ++i) {
+		const auto& p = state.storage_projections.at(std::to_string(i));
+		REQUIRE(p.path_segments.size() == static_cast<std::size_t>(i + 1));
+		CHECK(p.path_segments.front() == "Root");
+		CHECK(p.path_segments.back() == std::to_string(i));
+		CHECK(p.direct_item_count == 1);
+		CHECK(p.nested_item_count == static_cast<std::uint64_t>(depth - i + 1));
+		CHECK(p.nested_descendant_storage_ids.size()
+			  == static_cast<std::size_t>(depth - i));
+		CHECK(std::ranges::is_sorted(p.nested_descendant_storage_ids, {},
+									 &core::StableIdentifier::view));
+	}
+	std::ranges::reverse(input.storages);
+	const auto other = catalog::build_catalog_repository(std::move(input));
+	CHECK(other.storage_projections == state.storage_projections);
+	CHECK(other.item_projections == state.item_projections);
+}
+
+TEST_CASE(
+	"A long parent cycle keeps the valid incoming branch and isolates only the "
+	"repeated suffix",
+	"[b08][catalog][hierarchy]") {
+	using namespace shuba;
+	catalog::CatalogRepositoryInput input;
+	input.storages.push_back(make_storage("bin", "Bin", make_id("floor")));
+	input.storages.push_back(make_storage("floor", "Floor", make_id("node-0")));
+	input.items.push_back(make_item("coat", "Coat", make_id("bin")));
+	constexpr int size = 4096;
+	for (int i = 0; i < size; ++i)
+		input.storages.push_back(
+			make_storage("node-" + std::to_string(i), "Loop",
+						 make_id("node-" + std::to_string((i + 1) % size))));
+	const auto state = catalog::build_catalog_repository(std::move(input));
+	CHECK(count_diagnostic_code(state.diagnostics, "storage_parent_cycle")
+		  == size);
+	CHECK(state.storage_projections.at("node-0").has_parent_cycle);
+	CHECK(state.storage_projections.at("node-0")
+			  .nested_descendant_storage_ids.empty());
+	CHECK(state.storage_projections.at("node-0").nested_item_count == 0);
+	CHECK_FALSE(state.storage_projections.at("floor").has_parent_cycle);
+	CHECK(state.storage_projections.at("floor").path_label == "Floor");
+	CHECK(state.storage_projections.at("floor").nested_item_count == 1);
+	CHECK(state.item_projections.at("coat").storage_path_label
+		  == "Floor / Bin");
+}

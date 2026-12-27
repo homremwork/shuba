@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <map>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -431,16 +432,21 @@ void append_item_detail_text(std::string& detail,
 	return true;
 }
 
-[[nodiscard]] bool contains_stable_identifier(
-	const std::vector<core::StableIdentifier>& identifiers,
-	const core::StableIdentifier& id) {
-	return std::ranges::any_of(identifiers,
-							   [id](const core::StableIdentifier& candidate) {
-		return candidate == id;
-	});
+using StorageScope = std::span<const core::StableIdentifier>;
+
+[[nodiscard]] StorageScope nested_storage_scope(
+	const SearchIndex& index, const CatalogSearchFilters& filters) {
+	if (!filters.storage_id || !filters.include_nested_storage
+		|| filters.storage_unassigned_only)
+		return {};
+	const auto found = index.nested_storage_descendants_by_id.find(
+		filters.storage_id->value());
+	if (found == index.nested_storage_descendants_by_id.end())
+		return {};
+	return found->second;
 }
 
-[[nodiscard]] bool matches_storage_filter(const SearchIndex& index,
+[[nodiscard]] bool matches_storage_filter(StorageScope descendants,
 										  const ItemSearchDocument& document,
 										  const CatalogSearchFilters& filters) {
 	if (filters.storage_unassigned_only)
@@ -450,19 +456,10 @@ void append_item_detail_text(std::string& detail,
 	if (document.projection.broken_storage_reference
 		|| !document.projection.storage_id)
 		return false;
-	if (*document.projection.storage_id == *filters.storage_id)
-		return true;
-	if (!filters.include_nested_storage)
-		return false;
-
-	const std::map<std::string,
-				   std::vector<core::StableIdentifier>>::const_iterator found =
-		index.nested_storage_descendants_by_id.find(
-			filters.storage_id->value());
-	if (found == index.nested_storage_descendants_by_id.end())
-		return false;
-	return contains_stable_identifier(found->second,
-									  *document.projection.storage_id);
+	const auto& id = *document.projection.storage_id;
+	return id == *filters.storage_id
+		   || std::ranges::binary_search(descendants, id.view(), {},
+										 &core::StableIdentifier::view);
 }
 
 [[nodiscard]] bool matches_photo_presence_filter(
@@ -483,14 +480,14 @@ void append_item_detail_text(std::string& detail,
 }
 
 [[nodiscard]] bool matches_item_filters(
-	const SearchIndex& index, const ItemSearchDocument& document,
+	StorageScope descendants, const ItemSearchDocument& document,
 	const CatalogSearchFilters& filters,
 	const std::set<std::string>& normalized_categories,
 	const std::set<domain::ItemStatus>& statuses) {
 	return matches_normalized_value_filter(document.category,
 										   normalized_categories)
 		   && matches_status_and_archive_filter(document, filters, statuses)
-		   && matches_storage_filter(index, document, filters)
+		   && matches_storage_filter(descendants, document, filters)
 		   && matches_photo_presence_filter(document.projection.photo_presence,
 											filters.photo_presence);
 }
@@ -858,9 +855,10 @@ CatalogSearchResultSet search_catalog(const SearchIndex& index,
 	const std::set<domain::ItemStatus> statuses =
 		effective_item_status_filter(filters);
 
+	const auto descendants = nested_storage_scope(index, filters);
 	std::vector<ScoredSearchResult> item_results;
 	for (const ItemSearchDocument& document : index.items) {
-		if (!matches_item_filters(index, document, filters,
+		if (!matches_item_filters(descendants, document, filters,
 								  normalized_categories, statuses))
 			continue;
 		const MatchEvaluation match = evaluate_document_match(

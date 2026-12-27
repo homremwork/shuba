@@ -545,3 +545,37 @@ TEST_CASE(
 			  == std::vector<std::string>{"a", "z"});
 	}
 }
+
+TEST_CASE(
+	"Nested storage lookup covers both ends of a wide sorted scope and "
+	"excludes another root",
+	"[b09][catalog][search]") {
+	using namespace shuba;
+	catalog::CatalogRepositoryInput input;
+	input.storages.push_back(make_storage("root", "Home", "flat"));
+	input.storages.push_back(make_storage("outside", "Office", "building"));
+	for (int i = 240; i >= 0; --i) {
+		const auto key = std::to_string(i);
+		input.storages.push_back(
+			make_storage("s-" + key, "Shelf", "storage", make_id("root")));
+		input.items.push_back(
+			make_item("i-" + key, "Coat", "Clothing", make_id("s-" + key)));
+	}
+	input.items.push_back(
+		make_item("other", "Coat", "Clothing", make_id("outside")));
+	input.items.push_back(
+		make_item("direct", "Coat", "Clothing", make_id("root")));
+	const auto index = catalog::build_search_index(
+		catalog::build_catalog_repository(std::move(input)));
+	const auto all =
+		catalog::search_catalog(index, "coat", {.storage_id = make_id("root")});
+	CHECK(all.item_results.size() == 242);
+	CHECK(std::ranges::none_of(all.item_results, [](const auto& item) {
+		return item.record_id.value() == "other";
+	}));
+	const auto direct = catalog::search_catalog(
+		index, "coat",
+		{.storage_id = make_id("root"), .include_nested_storage = false});
+	REQUIRE(direct.item_results.size() == 1);
+	CHECK(direct.item_results.front().record_id.value() == "direct");
+}
