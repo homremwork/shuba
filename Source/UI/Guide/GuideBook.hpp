@@ -23,6 +23,7 @@ enum class GuideTopic : std::uint8_t {
 	Archive,
 	Backup,
 	Recovery,
+	Earlier,
 	Count,
 };
 
@@ -49,6 +50,10 @@ enum class GuidePage : std::uint8_t {
 	Warning,
 	Damaged,
 	SafeMode,
+	History,
+	HistoryEmpty,
+	ReviewLocal,
+	ReviewLocalRisk,
 	Other,
 };
 

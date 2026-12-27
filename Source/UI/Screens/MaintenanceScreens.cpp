@@ -27,6 +27,20 @@ juce::String count_text(std::uint64_t n) {
 	return juce::String(static_cast<juce::int64>(n));
 }
 
+juce::String local_copy_title(const LocalCatalogHistory& history,
+							  std::size_t index,
+							  const localization::Localization& localization) {
+	const auto& copy  = history.copies[index];
+	const auto number = history.copies.size() > 1 ? count_text(index + 1) + ". "
+												  : juce::String{};
+	if (!copy.saved_at)
+		return number
+			   + juce_text(
+				   localization.text(BackupText::BackupLocalInterrupted));
+	const juce::Time saved{copy.saved_at->count()};
+	return number + saved.formatted("%Y-%m-%d  %H:%M:%S");
+}
+
 CatalogCounts catalog_counts(
 	const CatalogSessionState& current,
 	const localization::Localization& localization,
@@ -180,9 +194,11 @@ void ScreenRenderer::add_backup_details() {
 		return juce_text(localization.text(m));
 	};
 	const bool pending = backup.pending_import_staging.has_value();
+	const bool list	   = backup.history && !pending;
 	const auto total =
 		feedback.backup_diagnostics.size()
-		+ (pending
+		+ (list ? 0
+		   : pending
 			   ? backup.pending_import_staging->validation.diagnostics.size()
 			   : session.repository.diagnostics.size()
 					 + session.load_result.diagnostics.size()
@@ -228,7 +244,7 @@ void ScreenRenderer::add_backup_details() {
 	append(feedback.backup_diagnostics);
 	if (pending)
 		append(backup.pending_import_staging->validation.diagnostics);
-	else {
+	else if (!list) {
 		append(session.repository.diagnostics);
 		append(session.load_result.diagnostics);
 		append(session.startup_diagnostics);
@@ -245,6 +261,77 @@ void ScreenRenderer::add_backup_details() {
 		};
 }
 
+void ScreenRenderer::build_local_catalogs() {
+	using Message	= localization::MessageId;
+	const auto text = [this](Message m) {
+		return juce_text(localization.text(m));
+	};
+	const auto enabled =
+		!shell_operation_state.active() && session.paths.has_value();
+	auto& history	= *backup.history;
+	const auto size = history.copies.size();
+	add_backup_details();
+	if (!size) {
+		content->add_empty_state(Icon::History, text(Message::BackupLocalEmpty),
+								 text(Message::BackupLocalEmptyHint));
+		auto& restore =
+			content->add_button(text(Message::ImportBackupButton), 68,
+								Icon::Import, text(Message::BackupImportHint));
+		mark_guide_target(restore, GuideTarget::EmptyLocal);
+		restore.setEnabled(enabled);
+		restore.onClick = request_import_backup_handler;
+	} else {
+		content->add_label(text(Message::BackupLocalIntro), 54, panel_colour());
+		constexpr std::size_t per_page = 5;
+		const auto last				   = (size - 1) / per_page;
+		history.page				   = std::min(history.page, last);
+		const auto start			   = history.page * per_page;
+		const auto end				   = std::min(size, start + per_page);
+		content->add_heading({.title = text(Message::BackupLocalOnDevice),
+							  .count = count_text(size)});
+		const auto page_button = [&](Message m, Icon icon, std::size_t page) {
+			auto& button = content->add_button(text(m), 48, icon);
+			button.setEnabled(enabled);
+			button.onClick = [this, page] {
+				if (!backup.history || shell_operation_state.active())
+					return;
+				backup.history->page = page;
+				backup.reveal_start	 = true;
+				refresh_all();
+			};
+		};
+		if (history.page)
+			page_button(Message::Previous, Icon::Back, history.page - 1);
+		for (auto index = start; index < end; ++index) {
+			const bool parked = history.copies[index].kind
+								== catalog::LocalCatalogKind::Interrupted;
+			auto& entry = content->add_button(
+				local_copy_title(history, index, localization), 76,
+				parked ? Icon::Warning : Icon::History,
+				text(parked ? Message::BackupLocalInterruptedHint
+							: Message::BackupLocalSavedHint));
+			if (index == start)
+				mark_guide_target(entry, GuideTarget::LocalCopy);
+			entry.setEnabled(enabled);
+			entry.onClick = [this, index] {
+				if (request_local_catalog_handler)
+					request_local_catalog_handler(index);
+			};
+		}
+		if (history.page < last)
+			page_button(Message::Next, Icon::Forward, history.page + 1);
+		content->add_label(text(Message::BackupLocalRetention), 54,
+						   panel_colour());
+	}
+	auto& rescan =
+		content->add_button(text(Message::BackupLocalRefresh), 54, Icon::Retry);
+	rescan.setEnabled(enabled);
+	rescan.onClick = [this] {
+		if (request_local_catalog_handler)
+			request_local_catalog_handler(std::nullopt);
+	};
+}
+
 void ScreenRenderer::build_backup_review() {
 	using Message	= localization::MessageId;
 	const auto text = [this](Message m) {
@@ -252,7 +339,13 @@ void ScreenRenderer::build_backup_review() {
 	};
 	const auto& stage  = *backup.pending_import_staging;
 	const auto& review = stage.validation;
-	if (!stage.source_name.empty()) {
+	if (backup.history && backup.history->selection
+		&& *backup.history->selection < backup.history->copies.size()) {
+		content->add_label(
+			local_copy_title(*backup.history, *backup.history->selection,
+							 localization),
+			40, panel_colour());
+	} else if (!stage.source_name.empty()) {
 		auto caption = juce_text(stage.source_name);
 		if (stage.archive_byte_count)
 			caption +=
@@ -262,7 +355,10 @@ void ScreenRenderer::build_backup_review() {
 	}
 	const bool enabled	   = !shell_operation_state.active();
 	const bool acknowledge = backup.awaiting_acknowledgement();
-	content->add_catalog_counts(catalog_counts(session, localization, &review));
+	auto counts			   = catalog_counts(session, localization, &review);
+	if (backup.history)
+		counts.incoming_title = text(Message::BackupLocalIncoming);
+	content->add_catalog_counts(std::move(counts));
 	content->mark_last_row(GuideTarget::Review);
 	if (review.explicit_warning_required()) {
 		content->add_label(text(Message::RecoveryDegradedImportConfirmation),
@@ -315,6 +411,10 @@ void ScreenRenderer::build_backup_recovery_content() {
 	}
 	if (backup.pending_import_staging) {
 		build_backup_review();
+		return;
+	}
+	if (backup.history) {
+		build_local_catalogs();
 		return;
 	}
 
@@ -389,6 +489,15 @@ void ScreenRenderer::build_backup_recovery_content() {
 	mark_guide_target(restore, GuideTarget::Import);
 	restore.onClick = [this] { request_import_backup(); };
 	restore.setEnabled(enabled);
+	auto& earlier =
+		content->add_button(text(Message::BackupLocalFind), 72, Icon::History,
+							text(Message::BackupLocalFindHint));
+	mark_guide_target(earlier, GuideTarget::FindLocal);
+	earlier.onClick = [this] {
+		if (request_local_catalog_handler)
+			request_local_catalog_handler(std::nullopt);
+	};
+	earlier.setEnabled(enabled);
 	auto& diagnostic =
 		content->add_button(text(Message::DiagnosticExportButton), 72,
 							Icon::Backup, text(Message::DiagnosticExportHint));

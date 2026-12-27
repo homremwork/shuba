@@ -25,7 +25,7 @@ Message staging_failure(const std::vector<core::Diagnostic>& issues) {
 }	 // namespace
 
 std::optional<std::uint64_t> Component::begin_backup_picker() {
-	if (shell_operation.active() || backup.pending_import_staging
+	if (shell_operation.active() || backup.detail_open()
 		|| backup.picker_generation || !session.paths
 		|| route.destination != RootDestination::BackupRecovery)
 		return std::nullopt;
@@ -38,7 +38,7 @@ bool Component::finish_backup_picker(std::uint64_t generation) {
 	if (backup.picker_generation != generation)
 		return false;
 	backup.picker_generation.reset();
-	if (shell_operation.active() || backup.pending_import_staging
+	if (shell_operation.active() || backup.detail_open()
 		|| route.destination != RootDestination::BackupRecovery)
 		return false;
 	backup.reveal_start = true;
@@ -129,6 +129,13 @@ void Component::request_export_archive(bool diagnostic) {
 }
 
 void Component::request_import_backup() {
+	if (backup.history && backup.history->copies.empty()
+		&& !shell_operation.active() && !backup.picker_generation
+		&& !backup.pending_import_staging) {
+		backup.history.reset();
+		backup.reveal_start = true;
+		refresh_all();
+	}
 	const auto picker = begin_backup_picker();
 	if (!picker)
 		return;
@@ -217,7 +224,7 @@ void Component::reset_catalog_navigation() {
 }
 
 void Component::retry_normal_startup() {
-	if (shell_operation.active() || backup.pending_import_staging
+	if (shell_operation.active() || backup.detail_open()
 		|| backup.picker_generation)
 		return;
 	if (session.source != CatalogSessionStartupSource::StartupCrashSafeMode) {
@@ -302,6 +309,87 @@ void Component::apply_backup_import_staging_result(
 	}
 }
 
+void Component::request_local_catalog(std::optional<std::size_t> index) {
+	if (shell_operation.active() || !session.paths || backup.picker_generation
+		|| backup.pending_import_staging
+		|| route.destination != RootDestination::BackupRecovery)
+		return;
+	std::optional<catalog::LocalCatalogCopy> selection;
+	if (index) {
+		if (!backup.history || *index >= backup.history->copies.size())
+			return;
+		selection = backup.history->copies[*index];
+	}
+	feedback.clear_backup();
+	backup.report		  = {};
+	const auto submission = shell_operation_runner->submit_local_catalog(
+		*session.paths, std::move(selection),
+		[this, index](OperationRunner::CompletionResult completion) {
+		if (shell_operation.generation != completion.generation
+			|| shell_operation.job_type != completion.job_type)
+			return;
+		shell_operation.state = ShellOperationState::Applying;
+		backup.reveal_start	  = true;
+		if (index)
+			apply_local_catalog_review(
+				*index, std::get<catalog::BackupImportStagingResult>(
+							std::move(completion.value)));
+		else
+			apply_local_catalog_list(std::get<catalog::LocalCatalogList>(
+				std::move(completion.value)));
+		complete_shell_operation();
+	});
+	if (!submission.accepted) {
+		backup.reveal_start		= true;
+		feedback.backup_warning = true;
+		feedback.backup_message =
+			localization.text(Message::ShellOperationBusy);
+		refresh_all();
+		return;
+	}
+	begin_shell_operation(index ? ShellOperationJobType::ReviewLocalCopy
+								: ShellOperationJobType::FindLocalCopies,
+						  submission.generation);
+}
+
+void Component::apply_local_catalog_list(catalog::LocalCatalogList list) {
+	if (list.was_user_cancelled()) {
+		feedback.backup_message =
+			localization.text(Message::BackupLocalCancelled);
+		return;
+	}
+	if (list.succeeded())
+		backup.history.emplace().copies = std::move(*list.value);
+	if (!list.succeeded() || !list.diagnostics.empty()) {
+		feedback.backup_warning = true;
+		feedback.backup_message = localization.text(
+			list.succeeded() ? Message::BackupLocalPartial
+							 : Message::BackupLocalScanFailed);
+		feedback.backup_diagnostics = std::move(list.diagnostics);
+	}
+}
+
+void Component::apply_local_catalog_review(
+	std::size_t index, catalog::BackupImportStagingResult result) {
+	if (result.succeeded() && result.staging_catalog_root) {
+		if (backup.history)
+			backup.history->selection = index;
+		backup.pending_import_staging				= std::move(result);
+		backup.pending_import_degraded_acknowledged = false;
+	} else if (result.was_user_cancelled()) {
+		feedback.backup_message =
+			localization.text(Message::BackupLocalCancelled);
+	} else {
+		feedback.backup_warning = true;
+		feedback.backup_message = localization.text(
+			result.category
+					== core::OperationResultCategory::TemporaryStorageFailure
+				? Message::BackupLocalSpace
+				: Message::BackupLocalReviewFailed);
+		feedback.backup_diagnostics = std::move(result.diagnostics);
+	}
+}
+
 // Back and "Keep current catalog" take exactly the same path. No catalog
 // metadata is written here. Large reviews are removed by the operation worker.
 void Component::discard_staged_backup_import() {
@@ -309,8 +397,7 @@ void Component::discard_staged_backup_import() {
 		return;
 	const auto& root = backup.pending_import_staging->staging_catalog_root;
 	if (!session.paths || !root) {
-		backup				= {};
-		backup.reveal_start = true;
+		backup.close_review();
 		feedback.clear_backup();
 		refresh_all();
 		return;
@@ -324,8 +411,7 @@ void Component::discard_staged_backup_import() {
 			return;
 		shell_operation.state = ShellOperationState::Applying;
 		const auto& result	= std::get<core::OperationResult>(completion.value);
-		backup				= {};
-		backup.reveal_start = true;
+		backup.close_review();
 		feedback.clear_backup();
 		feedback.backup_message = localization.text(
 			result.succeeded() ? Message::ValidatedStagedImportCleared

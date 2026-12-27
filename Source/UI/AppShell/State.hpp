@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Catalog/LocalCatalogCopies.hpp"
 #include "Catalog/PhotoExport.hpp"
 #include "Catalog/Search.hpp"
 #include "Core/Identifier.hpp"
@@ -202,12 +203,30 @@ struct BackupReportState final {
 	std::size_t page{};
 };
 
+struct LocalCatalogHistory final {
+	std::vector<catalog::LocalCatalogCopy> copies;
+	std::size_t page{};
+	std::optional<std::size_t> selection;
+};
+
 struct BackupState final {
 	std::optional<catalog::BackupImportStagingResult> pending_import_staging;
+	std::optional<LocalCatalogHistory> history;
 	bool pending_import_degraded_acknowledged{};
 	BackupReportState report;
 	bool reveal_start{};
 	std::optional<std::uint64_t> picker_generation;
+	[[nodiscard]] bool detail_open() const noexcept {
+		return pending_import_staging || history;
+	}
+	void close_review() {
+		pending_import_staging.reset();
+		pending_import_degraded_acknowledged = false;
+		report								 = {};
+		reveal_start						 = true;
+		if (history)
+			history->selection.reset();
+	}
 	[[nodiscard]] bool awaiting_acknowledgement() const noexcept {
 		return pending_import_staging
 			   && pending_import_staging->validation.explicit_warning_required()

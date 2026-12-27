@@ -103,6 +103,10 @@ using Message = localization::MessageId;
 		case Page::Backup:
 		case Page::Review:
 		case Page::ReviewRisk:
+		case Page::ReviewLocalRisk:
+		case Page::ReviewLocal:
+		case Page::History:
+		case Page::HistoryEmpty:
 		case Page::Damaged:
 		case Page::SafeMode:
 			return D::BackupRecovery;
@@ -162,7 +166,7 @@ public:
 				 juce_text(localization.result_count(1)),
 			 .session_fatal				   = session.fatal(),
 			 .catalog_filter_panel_visible = filters.panel_visible,
-			 .reviewing_backup = backup.pending_import_staging.has_value()});
+			 .reviewing_backup			   = backup.detail_open()});
 		viewport.setBounds(chrome.layout_shell(safe));
 		content.set_viewport_height_hint(viewport.getHeight());
 		content.setSize(viewport.getWidth(), 1);
@@ -253,17 +257,30 @@ private:
 		route.selected_item_id	  = jacket;
 		route.selected_storage_id = wardrobe;
 		filters.panel_visible	  = page == Page::Filters;
-		if (page == Page::Review || page == Page::ReviewRisk) {
+		const bool local_review =
+			page == Page::ReviewLocal || page == Page::ReviewLocalRisk;
+		if (page == Page::History || page == Page::HistoryEmpty
+			|| local_review) {
+			auto& history = backup.history.emplace();
+			if (page != Page::HistoryEmpty)
+				history.copies.push_back(
+					{.saved_at = core::EpochMilliseconds{1'735'732'800'000}});
+			if (local_review)
+				history.selection = 0;
+		}
+		if (page == Page::Review || page == Page::ReviewRisk || local_review) {
 			auto& stage		 = backup.pending_import_staging.emplace();
-			stage.source_name		 = "shuba-backup.zip";
-			stage.archive_byte_count = 3720000;
+			if (!local_review) {
+				stage.source_name		 = "shuba-backup.zip";
+				stage.archive_byte_count = 3720000;
+			}
 			stage.category	 = core::OperationResultCategory::Success;
 			stage.validation = {
 				.load_status	   = persistence::CatalogLoadStatus::Normal,
 				.items_accepted	   = 1,
 				.storages_accepted = 2,
 				.photos_accepted   = 2};
-			if (page == Page::ReviewRisk) {
+			if (page == Page::ReviewRisk || page == Page::ReviewLocalRisk) {
 				stage.validation.load_status =
 					persistence::CatalogLoadStatus::Degraded;
 				stage.validation.items_skipped = 1;

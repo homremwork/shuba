@@ -101,6 +101,21 @@ TEST_CASE(
 	screen.session.source = CatalogSessionStartupSource::StartupCrashSafeMode;
 	CHECK(context() == Page::SafeMode);
 	CHECK(guide_entry(context()).topic == Topic::Recovery);
+	screen.backup.history.emplace();
+	CHECK(context() == Page::HistoryEmpty);
+	CHECK(guide_entry(context()).topic == Topic::Earlier);
+	screen.backup.history->copies.emplace_back();
+	CHECK(context() == Page::History);
+	screen.backup.pending_import_staging.emplace().validation.load_status =
+		persistence::CatalogLoadStatus::Degraded;
+	CHECK(context() == Page::ReviewLocalRisk);
+	CHECK(guide_entry(context()).topic == Topic::Earlier);
+	screen.backup.pending_import_degraded_acknowledged = true;
+	CHECK(context() == Page::ReviewLocal);
+	CHECK(same_guide_screen(Page::ReviewLocalRisk, context()));
+	CHECK_FALSE(same_guide_screen(Page::Review, context()));
+	CHECK(same_guide_screen(Page::Backup, Page::SafeMode));
+	CHECK(same_guide_screen(Page::Backup, Page::Damaged));
 }
 
 TEST_CASE(

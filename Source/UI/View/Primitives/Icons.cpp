@@ -13,6 +13,7 @@ void trace_symbol(juce::Path& path, juce::Path& solid, Icon icon) {
 		solid.addEllipse(x - radius, y - radius, radius * 2, radius * 2);
 	};
 	switch (icon) {
+		case Icon::History:
 		case Icon::Retry:
 		case Icon::RotateLeft:
 		case Icon::RotateRight:
@@ -22,6 +23,10 @@ void trace_symbol(juce::Path& path, juce::Path& solid, Icon icon) {
 			path.cubicTo(5, 5, 10, 2, 15, 4);
 			path.cubicTo(22, 6, 23, 16, 17, 20);
 			path.cubicTo(12, 23, 6, 21, 4, 16);
+			if (icon == Icon::History) {
+				line(12, 8, 12, 13);
+				path.lineTo(15, 15);
+			}
 			if (icon == Icon::RotateRight)
 				path.applyTransform(
 					juce::AffineTransform::scale(-1, 1).translated(24, 0));

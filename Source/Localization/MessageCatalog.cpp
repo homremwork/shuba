@@ -1537,6 +1537,88 @@ constexpr std::array static_message_table{
 		MessageId::GuideTextBackupRisk, "guide.backup_risk.body",
 		"A backup can have missing files or unreadable records. Accepting this "
 		"warning only enables the final replacement. You can still go back."},
+	StaticMessage{MessageId::BackupLocalTitle, "backup.local.title",
+				  "Earlier catalogs"},
+	StaticMessage{MessageId::BackupLocalFind, "backup.local.find",
+				  "Find earlier catalogs"},
+	StaticMessage{MessageId::BackupLocalFindHint, "backup.local.find_hint",
+				  "Look for a copy saved on this device before a restore."},
+	StaticMessage{MessageId::BackupLocalOnDevice, "backup.local.on_device",
+				  "On this device"},
+	StaticMessage{MessageId::BackupLocalIntro, "backup.local.intro",
+				  "Choose a copy to compare it with your catalog. You can go "
+				  "back without making changes."},
+	StaticMessage{MessageId::BackupLocalSavedHint, "backup.local.saved",
+				  "Saved before a restore. Time shown is local."},
+	StaticMessage{MessageId::BackupLocalInterrupted, "backup.local.interrupted",
+				  "Interrupted restore"},
+	StaticMessage{
+		MessageId::BackupLocalInterruptedHint, "backup.local.interrupted_hint",
+		"The previous catalog may be incomplete. Review it carefully."},
+	StaticMessage{MessageId::BackupLocalRetention, "backup.local.retention",
+				  "A later restore can replace this copy. Save your current "
+				  "catalog as a ZIP outside Shuba for safekeeping."},
+	StaticMessage{MessageId::BackupLocalEmpty, "backup.local.empty",
+				  "No earlier catalogs found"},
+	StaticMessage{MessageId::BackupLocalEmptyHint, "backup.local.empty_hint",
+				  "Shuba saves the current catalog before a restore. You can "
+				  "also restore a ZIP saved outside Shuba."},
+	StaticMessage{MessageId::BackupLocalRefresh, "backup.local.refresh",
+				  "Check again"},
+	StaticMessage{MessageId::BackupLocalIncoming, "backup.local.incoming",
+				  "Copy"},
+	StaticMessage{MessageId::BackupLocalCancelled, "backup.local.cancelled",
+				  "Canceled. Your catalog hasn’t changed."},
+	StaticMessage{MessageId::BackupLocalPartial, "backup.local.partial",
+				  "Some folders couldn’t be read. The list may be incomplete."},
+	StaticMessage{MessageId::BackupLocalScanFailed, "backup.local.scan_failed",
+				  "Couldn’t open the folder for earlier catalogs. Check device "
+				  "storage and try again."},
+	StaticMessage{MessageId::BackupLocalReviewFailed,
+				  "backup.local.review_failed",
+				  "Couldn’t open this copy. Check again or choose another "
+				  "copy. Your catalog hasn’t changed."},
+	StaticMessage{MessageId::BackupLocalSpace, "backup.local.space",
+				  "Couldn’t prepare this copy for review. Check free space on "
+				  "the device and try again."},
+	StaticMessage{MessageId::GuideTopicLocal, "guide.topic.local",
+				  "Recover an earlier catalog"},
+	StaticMessage{MessageId::GuideTitleLocalOpen, "guide.local_open.title",
+				  "Undo a restore"},
+	StaticMessage{MessageId::GuideTextLocalOpen, "guide.local_open.body",
+				  "Open Backup and recovery in More. Shuba may still have the "
+				  "catalog you used before the restore."},
+	StaticMessage{MessageId::GuideTitleLocalFind, "guide.local_find.title",
+				  "Look on this device"},
+	StaticMessage{MessageId::GuideTextLocalFind, "guide.local_find.body",
+				  "Tap here to find copies Shuba kept before a restore. You "
+				  "can also use it if the catalog won’t open."},
+	StaticMessage{MessageId::GuideTitleLocalPick, "guide.local_pick.title",
+				  "Choose a copy to check"},
+	StaticMessage{
+		MessageId::GuideTextLocalPick, "guide.local_pick.body",
+		"Dated copies appear newest first. An interrupted restore may have no "
+		"date. Tap a copy to check it without changing your catalog."},
+	StaticMessage{MessageId::GuideTitleLocalReview, "guide.local_review.title",
+				  "Compare the two catalogs"},
+	StaticMessage{MessageId::GuideTextLocalReview, "guide.local_review.body",
+				  "Check the date, item and photo counts, and any warnings. A "
+				  "dash means the current catalog couldn’t be read."},
+	StaticMessage{MessageId::GuideTitleLocalCancel, "guide.local_cancel.title",
+				  "Go back to the copies"},
+	StaticMessage{MessageId::GuideTextLocalCancel, "guide.local_cancel.body",
+				  "Go back to compare another copy. To keep today’s changes as "
+				  "well, exit the list and save a separate ZIP first."},
+	StaticMessage{MessageId::GuideTitleLocalReplace,
+				  "guide.local_replace.title", "Restore the entire copy"},
+	StaticMessage{MessageId::GuideTextLocalReplace, "guide.local_replace.body",
+				  "Confirm only after checking the copy. It replaces the whole "
+				  "catalog. Changes from the two catalogs won’t be combined."},
+	StaticMessage{MessageId::GuideTitleLocalEmpty, "guide.local_empty.title",
+				  "If there’s no local copy"},
+	StaticMessage{MessageId::GuideTextLocalEmpty, "guide.local_empty.body",
+				  "Choose a ZIP saved earlier to review it first. Keep a ZIP "
+				  "outside Shuba before clearing app data or changing phones."},
 	StaticMessage{MessageId::ShellOperationBusy, "shell.operation.busy",
 				  "An operation is already in progress."},
 	StaticMessage{MessageId::ShellOperationHeading, "shell.operation.heading",

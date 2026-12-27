@@ -41,6 +41,7 @@ enum class Icon : std::uint8_t {
 	Delete,
 	Star,
 	Retry,
+	History,
 };
 
 // Coordinates are in a square 24-unit view box. Rectangular touch targets

@@ -2688,6 +2688,138 @@ msgctxt "guide.backup_risk.body"
 msgid "A backup can have missing files or unreadable records. Accepting this warning only enables the final replacement. You can still go back."
 msgstr "В копии могут отсутствовать файлы или не читаться записи. После предупреждения станет доступна замена каталога. Вы ещё сможете вернуться назад."
 
+msgctxt "backup.local.title"
+msgid "Earlier catalogs"
+msgstr "Прежние каталоги"
+
+msgctxt "backup.local.find"
+msgid "Find earlier catalogs"
+msgstr "Найти прежние каталоги"
+
+msgctxt "backup.local.find_hint"
+msgid "Look for a copy saved on this device before a restore."
+msgstr "Найти копию, сохранённую на устройстве до восстановления."
+
+msgctxt "backup.local.on_device"
+msgid "On this device"
+msgstr "На устройстве"
+
+msgctxt "backup.local.intro"
+msgid "Choose a copy to compare it with your catalog. You can go back without making changes."
+msgstr "Выберите копию для сравнения с текущим каталогом. Можно вернуться без изменений."
+
+msgctxt "backup.local.saved"
+msgid "Saved before a restore. Time shown is local."
+msgstr "Копия до восстановления. Время местное."
+
+msgctxt "backup.local.interrupted"
+msgid "Interrupted restore"
+msgstr "После сбоя"
+
+msgctxt "backup.local.interrupted_hint"
+msgid "The previous catalog may be incomplete. Review it carefully."
+msgstr "Прежний каталог может быть неполным. Внимательно проверьте его."
+
+msgctxt "backup.local.retention"
+msgid "A later restore can replace this copy. Save your current catalog as a ZIP outside Shuba for safekeeping."
+msgstr "При следующем восстановлении копия может быть заменена. Сохраняйте ZIP-архив текущего каталога вне Shuba."
+
+msgctxt "backup.local.empty"
+msgid "No earlier catalogs found"
+msgstr "Прежние каталоги не найдены"
+
+msgctxt "backup.local.empty_hint"
+msgid "Shuba saves the current catalog before a restore. You can also restore a ZIP saved outside Shuba."
+msgstr "Перед восстановлением Shuba сохраняет текущий каталог. Если у вас есть ZIP-архив, можно восстановить каталог из него."
+
+msgctxt "backup.local.refresh"
+msgid "Check again"
+msgstr "Проверить ещё раз"
+
+msgctxt "backup.local.incoming"
+msgid "Copy"
+msgstr "Копия"
+
+msgctxt "backup.local.cancelled"
+msgid "Canceled. Your catalog hasn’t changed."
+msgstr "Отменено. Каталог не изменился."
+
+msgctxt "backup.local.partial"
+msgid "Some folders couldn’t be read. The list may be incomplete."
+msgstr "Некоторые папки не удалось прочитать. В списке могут быть не все копии."
+
+msgctxt "backup.local.scan_failed"
+msgid "Couldn’t open the folder for earlier catalogs. Check device storage and try again."
+msgstr "Не удалось открыть папку прежних каталогов. Проверьте память устройства и повторите попытку."
+
+msgctxt "backup.local.review_failed"
+msgid "Couldn’t open this copy. Check again or choose another copy. Your catalog hasn’t changed."
+msgstr "Не удалось открыть копию. Обновите список или выберите другую копию. Каталог не изменился."
+
+msgctxt "backup.local.space"
+msgid "Couldn’t prepare this copy for review. Check free space on the device and try again."
+msgstr "Не удалось подготовить копию к проверке. Проверьте свободное место на устройстве и повторите попытку."
+
+msgctxt "guide.topic.local"
+msgid "Recover an earlier catalog"
+msgstr "Вернуть прежний каталог"
+
+msgctxt "guide.local_open.title"
+msgid "Undo a restore"
+msgstr "Как отменить восстановление"
+
+msgctxt "guide.local_open.body"
+msgid "Open Backup and recovery in More. Shuba may still have the catalog you used before the restore."
+msgstr "В меню «Ещё» выберите «Копии и восстановление». На устройстве мог сохраниться каталог, который был у вас до восстановления."
+
+msgctxt "guide.local_find.title"
+msgid "Look on this device"
+msgstr "Поиск на устройстве"
+
+msgctxt "guide.local_find.body"
+msgid "Tap here to find copies Shuba kept before a restore. You can also use it if the catalog won’t open."
+msgstr "Здесь можно найти копии, которые Shuba сохранила перед восстановлением. Поиск доступен, даже если каталог не открывается."
+
+msgctxt "guide.local_pick.title"
+msgid "Choose a copy to check"
+msgstr "Выберите копию для проверки"
+
+msgctxt "guide.local_pick.body"
+msgid "Dated copies appear newest first. An interrupted restore may have no date. Tap a copy to check it without changing your catalog."
+msgstr "Сначала идут самые свежие копии. У копии после сбоя может не быть даты. Нажмите на копию, чтобы проверить её без изменений."
+
+msgctxt "guide.local_review.title"
+msgid "Compare the two catalogs"
+msgstr "Сравните каталоги"
+
+msgctxt "guide.local_review.body"
+msgid "Check the date, item and photo counts, and any warnings. A dash means the current catalog couldn’t be read."
+msgstr "Проверьте дату, число вещей и фото, а также предупреждения. Прочерк означает, что текущий каталог не удалось прочитать."
+
+msgctxt "guide.local_cancel.title"
+msgid "Go back to the copies"
+msgstr "Вернитесь к списку копий"
+
+msgctxt "guide.local_cancel.body"
+msgid "Go back to compare another copy. To keep today’s changes as well, exit the list and save a separate ZIP first."
+msgstr "Вернитесь, чтобы проверить другую копию. Если хотите сохранить и текущие изменения, выйдите из списка и сначала сделайте отдельный ZIP-архив."
+
+msgctxt "guide.local_replace.title"
+msgid "Restore the entire copy"
+msgstr "Восстановите копию целиком"
+
+msgctxt "guide.local_replace.body"
+msgid "Confirm only after checking the copy. It replaces the whole catalog. Changes from the two catalogs won’t be combined."
+msgstr "Подтвердите замену только после проверки. Копия заменит каталог целиком. Изменения из двух каталогов не объединятся."
+
+msgctxt "guide.local_empty.title"
+msgid "If there’s no local copy"
+msgstr "Если копии на устройстве нет"
+
+msgctxt "guide.local_empty.body"
+msgid "Choose a ZIP saved earlier to review it first. Keep a ZIP outside Shuba before clearing app data or changing phones."
+msgstr "Выберите сохранённый ZIP-архив для проверки. Перед очисткой данных приложения или сменой телефона сохраните архив вне Shuba."
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr "Операция уже выполняется."

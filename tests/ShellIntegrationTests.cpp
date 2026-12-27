@@ -208,6 +208,16 @@ bool has_title(juce::Component& parent, const juce::String& text) {
 	return false;
 }
 
+void press_copy(ui::Component& shell) {
+	auto* button = dynamic_cast<juce::Button*>(
+		ui::find_guide_target(shell, Target::LocalCopy));
+	REQUIRE(button);
+	REQUIRE(button->isEnabled());
+	const auto action = button->onClick;
+	REQUIRE(action);
+	action();
+}
+
 fs::path backup_for(ShellFixture& fixture,
 					const ui::CatalogSessionState& session, bool incomplete) {
 	const auto destination = fixture.files.root() / "original.zip";
@@ -282,6 +292,64 @@ TEST_CASE(
 	CHECK_FALSE(has_title(shell, ui::juce_text(fixture.loc.text(
 									 Message::ValidatedStagedImportCleared))));
 	CHECK(ui::find_guide_target(shell, Target::Recovery));
+}
+
+TEST_CASE(
+	"A user can compare the catalog replaced by a ZIP, go back and restore it "
+	"from the device",
+	"[ui][shell][backup][local]") {
+	ShellFixture fixture;
+	ShellFixture second;
+	auto original = fixture.load();
+	auto source	  = second.load();
+	REQUIRE(source.catalog_id != original.catalog_id);
+	const auto archive = backup_for(second, source, false);
+	platform::LinuxFakeDocumentImportService imports;
+	imports.script_import_success(platform::make_local_file_source(archive));
+	fixture.services.document_import = &imports;
+	ui::Component shell(original, fixture.services);
+	shell.setSize(360, 640);
+	REQUIRE(shell.handle_system_back());
+	fixture.press(shell, Message::NavigationMore);
+	fixture.press(shell, Message::MoreOpenRecovery);
+	const auto before = fixture.snapshot();
+	fixture.press(shell, Message::BackupLocalFind);
+	wait_for_control(shell, Target::EmptyLocal);
+	CHECK_FALSE(ui::find_guide_target(shell, Target::Import));
+	fixture.press(shell, Message::GuideOpen);
+	REQUIRE(active_guide(shell));
+	CHECK_FALSE(active_guide(shell)->current_layout().example);
+	CHECK(active_guide(shell)->position().topic == ui::GuideTopic::Earlier);
+	REQUIRE(shell.handle_system_back());
+	REQUIRE(shell.handle_system_back());
+	CHECK(before == fixture.snapshot());
+	fixture.press(shell, Message::BackupLocalFind);
+	wait_for_control(shell, Target::EmptyLocal);
+	fixture.press(shell, Message::ImportBackupButton);
+	wait_for_control(shell, Target::Replace);
+	fixture.press(shell, Message::ConfirmValidatedBackupReplacement);
+	wait_for_control(shell, Target::FindLocal);
+	CHECK(fixture.load().catalog_id == source.catalog_id);
+	const auto after = fixture.snapshot();
+	fixture.press(shell, Message::BackupLocalFind);
+	wait_for_control(shell, Target::LocalCopy);
+	press_copy(shell);
+	wait_for_control(shell, Target::Replace);
+	fixture.press(shell, Message::GuideOpen);
+	REQUIRE(active_guide(shell));
+	CHECK_FALSE(active_guide(shell)->current_layout().example);
+	CHECK(active_guide(shell)->position().topic == ui::GuideTopic::Earlier);
+	REQUIRE(shell.handle_system_back());
+	REQUIRE(shell.handle_system_back());
+	wait_for_control(shell, Target::LocalCopy);
+	CHECK(after == fixture.snapshot());
+	press_copy(shell);
+	wait_for_control(shell, Target::Replace);
+	fixture.press(shell, Message::ConfirmValidatedBackupReplacement);
+	wait_for_control(shell, Target::FindLocal);
+	CHECK(fixture.load().catalog_id == original.catalog_id);
+	CHECK_FALSE(ui::find_guide_target(shell, Target::LocalCopy));
+	REQUIRE(fs::is_regular_file(archive));
 }
 
 TEST_CASE(

@@ -104,6 +104,10 @@ Metadata changes pass through [`commit_metadata_file()`](../Source/Persistence/C
 
 Replacement parks the active directory, moves the staged catalog into place, and validates the installed copy. If the process stops between those two moves, [startup recovery](../Source/Persistence/CatalogStorage.cpp) can move one unambiguous parked catalog back into an empty location. Existing metadata always takes precedence. Multiple candidates, links, or unexpected files block automatic restoration. Startup cleanup removes only empty replacement job directories and preserves the parked data. The [startup](../tests/B17CatalogSessionTests.cpp) and [replacement](../tests/B16CatalogReplacementTests.cpp) tests cover these boundaries.
 
+[Local catalog recovery](../Source/Catalog/LocalCatalogCopies.cpp) lists saved full catalogs and interrupted replacement candidates. It scans only recognized directories and checks each selected source again on the worker. Reviewing a copy never moves the original. The worker copies catalog data into a new import workspace, skips runtime files and validates the result with the ZIP review rules. Cancellation releases the private review. Back returns to the page of candidates, including when normal startup failed.
+
+The [review screen](../Source/UI/Screens/MaintenanceScreens.cpp) compares accepted record counts with the current catalog, shows skipped records and broken media, and pages technical details on demand. Acknowledging a warning preserves the scroll position and inserts a message where the warning button was. The final replacement button is separated from that location. The [shell tests](../tests/ShellIntegrationTests.cpp) exercise cancellation, changing catalogs, and returning to the earlier one.
+
 ## Photos and long operations
 
 ### Media contract

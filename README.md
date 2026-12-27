@@ -24,6 +24,12 @@ Shuba — локальное Android-приложение для учёта ли
 
 Во время показа выделенные кнопки не выполняют действий. Метка **Пример** означает, что на экране учебные данные. Нажмите **×** или системную кнопку «Назад», чтобы вернуться к работе. В отладочной сборке с демокаталогом запустите показ через **?**.
 
+### Как вернуться к прежнему каталогу
+
+Откройте **Ещё → Копии и восстановление → Найти прежние каталоги**. Выберите копию и сравните количество предметов, хранилищ и фотографий. Кнопка «Назад» вернёт вас к списку без замены каталога. При наличии предупреждений их нужно принять отдельно.
+
+Восстановление заменяет весь каталог. Чтобы сохранить текущие изменения, сначала сделайте отдельный ZIP-архив. Обычно Shuba хранит на устройстве одну предыдущую копию. При следующем восстановлении она может быть заменена, а при удалении приложения или очистке данных локальные копии пропадут.
+
 ### Карта документации
 
 | Документ | Когда читать |
@@ -77,6 +83,12 @@ The executable contract and the code take precedence over prose when they differ
 Shuba offers a walkthrough when it creates a new, empty catalog. Tap **?** at the top of a screen for help with the current task. Open **More → All guides** to explore items, storages, search, photos, sales, archiving, backups and recovery.
 
 The guide highlights controls without activating them. **Example** marks a screen that uses sample data. Tap **×** or use Android Back to return to your work. In a debug build with the demo catalog, start the walkthrough with **?**.
+
+### Going back to an earlier catalog
+
+Open **More → Backup and recovery → Find earlier catalogs**. Choose a copy to compare item, storage and photo counts. Back returns to the list without changing your catalog. If Shuba finds problems, you must acknowledge the warning separately before confirming replacement.
+
+Restoring replaces the entire catalog. Save a separate ZIP first to keep your current changes. Shuba normally keeps one previous catalog on this device. A later restore can replace that copy, and clearing app data or uninstalling Shuba removes local copies.
 
 ### Documentation map
 

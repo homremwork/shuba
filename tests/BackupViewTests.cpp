@@ -51,6 +51,7 @@ TEST_CASE(
 		REQUIRE(restore);
 		CHECK(restore->getBottom() <= 465);
 		REQUIRE(screen.find(Message::BackupExportButton));
+		REQUIRE(screen.find(Message::BackupLocalFind));
 		REQUIRE(screen.find(Message::DiagnosticExportButton));
 		CHECK_FALSE(all_text(screen).contains("test_issue"));
 		CHECK_FALSE(all_text(screen).contains("missing_photo_media"));
@@ -131,6 +132,7 @@ TEST_CASE(
 			+ " 13"));
 		CHECK_FALSE(screen.find(Message::ImportBackupButton));
 		CHECK_FALSE(screen.find(Message::BackupExportButton));
+		CHECK_FALSE(screen.find(Message::BackupLocalFind));
 		CHECK_FALSE(screen.find(Message::DiagnosticExportButton));
 		CHECK_FALSE(screen.find(Message::ConfirmValidatedBackupReplacement));
 		const auto* acknowledge =
@@ -170,6 +172,7 @@ TEST_CASE("Startup recovery recommends only actions available for this catalog",
 	draw(screen);
 	CHECK_FALSE(screen.find(Message::BackupExportButton));
 	REQUIRE(screen.find(Message::RetryNormalLaunchButton));
+	REQUIRE(screen.find(Message::BackupLocalFind));
 	REQUIRE(screen.find(Message::DiagnosticExportButton));
 	REQUIRE(screen.find(Message::ImportBackupButton));
 	screen.session.source = ui::CatalogSessionStartupSource::LoadFailed;
@@ -181,6 +184,7 @@ TEST_CASE("Startup recovery recommends only actions available for this catalog",
 		ui::juce_text(screen.loc.text(Message::RecoveryAmbiguous))));
 	screen.session.paths.reset();
 	draw(screen);
+	CHECK_FALSE(screen.find(Message::BackupLocalFind));
 	CHECK_FALSE(screen.find(Message::ImportBackupButton));
 	CHECK_FALSE(screen.find(Message::DiagnosticExportButton));
 	CHECK(all_text(screen).contains(
@@ -195,5 +199,73 @@ TEST_CASE("Startup recovery recommends only actions available for this catalog",
 	screen.route.destination = ui::RootDestination::Catalog;
 	screen.draw(&ui::ScreenRenderer::build_catalog_content);
 	CHECK(screen.find(Message::RecoveryInterruptedLink));
+}
+
+TEST_CASE(
+	"Earlier catalogs show a bounded page with distinct labels and the "
+	"selected copy on review",
+	"[ui][backup][local]") {
+	for (const auto language : {Language::English, Language::Russian}) {
+		ScreenHarness screen(language, 276);
+		auto& history = screen.backup.history.emplace();
+		std::vector<std::optional<std::size_t>> requests;
+		screen.actions.request_local_catalog = [&](auto index) {
+			requests.push_back(index);
+		};
+		draw(screen);
+		REQUIRE(ui::find_guide_target(screen.content, Target::EmptyLocal));
+		CHECK(screen.find(Message::ImportBackupButton));
+		screen.press(Message::BackupLocalRefresh);
+		REQUIRE(requests.size() == 1);
+		CHECK_FALSE(requests.back());
+		for (int i = 1; i <= 5; ++i)
+			history.copies.push_back(
+				{.group	   = "private-name",
+				 .saved_at = core::EpochMilliseconds{1'735'732'800'000}});
+		history.copies.push_back(
+			{.kind	= catalog::LocalCatalogKind::Interrupted,
+			 .group = "private-name"});
+		draw(screen);
+		CHECK_FALSE(ui::find_guide_target(screen.content, Target::EmptyLocal));
+		CHECK_FALSE(screen.find(Message::ImportBackupButton));
+		CHECK_FALSE(screen.find(Message::Previous));
+		CHECK_FALSE(all_text(screen).contains("private-name"));
+		CHECK(all_text(screen).contains("2025-"));
+		REQUIRE(screen.children<juce::Button>().size() == 7);
+		screen.press(Message::Next);
+		draw(screen);
+		CHECK(history.page == 1);
+		CHECK_FALSE(screen.find(Message::Next));
+		CHECK_FALSE(all_text(screen).contains("2025-"));
+		REQUIRE(screen.find(Message::Previous));
+		auto* entry = dynamic_cast<juce::Button*>(
+			ui::find_guide_target(screen.content, Target::LocalCopy));
+		REQUIRE(entry);
+		const auto title = entry->getTitle();
+		CHECK(title.contains(
+			ui::juce_text(screen.loc.text(Message::BackupLocalInterrupted))));
+		REQUIRE(entry->onClick);
+		entry->onClick();
+		REQUIRE(requests.size() == 2);
+		CHECK(requests.back() == 5);
+		history.selection = requests.back();
+		screen.backup.pending_import_staging.emplace().validation.load_status =
+			Status::Normal;
+		draw(screen);
+		CHECK(all_text(screen).contains(title));
+		CHECK_FALSE(screen.find(Message::BackupLocalRefresh));
+		CHECK(ui::find_guide_target(screen.content, Target::Replace));
+		screen.backup.close_review();
+		draw(screen);
+		CHECK(history.page == 1);
+		CHECK_FALSE(history.selection);
+		screen.press(Message::Previous);
+		draw(screen);
+		CHECK(history.page == 0);
+		screen.operation.state = ui::ShellOperationState::Running;
+		draw(screen);
+		for (auto* button : screen.children<juce::Button>())
+			CHECK_FALSE(button->isEnabled());
+	}
 }
 }	 // namespace

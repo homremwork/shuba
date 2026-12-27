@@ -73,6 +73,9 @@ enum class GuideTarget : std::uint8_t {
 	Report,
 	Diagnostics,
 	Retry,
+	FindLocal,
+	LocalCopy,
+	EmptyLocal,
 };
 
 inline void mark_guide_target(juce::Component& component, GuideTarget target) {

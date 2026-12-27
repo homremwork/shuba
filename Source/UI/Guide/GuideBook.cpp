@@ -227,6 +227,25 @@ constexpr std::array recovery_steps{
 			  Message::GuideTextRecover},
 };
 
+constexpr std::array earlier_steps{
+	GuideStep{Page::More, Target::Recovery, Message::GuideTitleLocalOpen,
+			  Message::GuideTextLocalOpen},
+	GuideStep{Page::Backup, Target::FindLocal, Message::GuideTitleLocalFind,
+			  Message::GuideTextLocalFind},
+	GuideStep{Page::History, Target::LocalCopy, Message::GuideTitleLocalPick,
+			  Message::GuideTextLocalPick},
+	GuideStep{Page::ReviewLocal, Target::Review, Message::GuideTitleLocalReview,
+			  Message::GuideTextLocalReview},
+	GuideStep{Page::ReviewLocal, Target::CancelImport,
+			  Message::GuideTitleLocalCancel, Message::GuideTextLocalCancel},
+	GuideStep{Page::ReviewLocalRisk, Target::AcknowledgeImport,
+			  Message::GuideTitleBackupRisk, Message::GuideTextBackupRisk},
+	GuideStep{Page::ReviewLocal, Target::Replace,
+			  Message::GuideTitleLocalReplace, Message::GuideTextLocalReplace},
+	GuideStep{Page::HistoryEmpty, Target::EmptyLocal,
+			  Message::GuideTitleLocalEmpty, Message::GuideTextLocalEmpty},
+};
+
 constexpr std::array chapters{
 	GuideChapter{Topic::Overview, Icon::Catalog, Message::GuideTopicOverview,
 				 overview_steps},
@@ -248,6 +267,8 @@ constexpr std::array chapters{
 				 backup_steps},
 	GuideChapter{Topic::Recovery, Icon::Warning, Message::GuideTopicRecovery,
 				 recovery_steps},
+	GuideChapter{Topic::Earlier, Icon::History, Message::GuideTopicLocal,
+				 earlier_steps},
 };
 static_assert(chapters.size() == static_cast<std::size_t>(Topic::Count));
 static_assert([] {
@@ -317,6 +338,11 @@ GuidePosition guide_entry(GuidePage page) {
 			case Page::SafeMode:
 			case Page::Damaged:
 				return Topic::Recovery;
+			case Page::History:
+			case Page::HistoryEmpty:
+			case Page::ReviewLocal:
+			case Page::ReviewLocalRisk:
+				return Topic::Earlier;
 			case Page::Catalog:
 			case Page::Other:
 				return Topic::Overview;
@@ -382,6 +408,14 @@ GuidePage guide_page(const CatalogSessionState& session,
 			return photo_display.pending_delete_photo_id ? Page::DeletePhoto
 														 : Page::Viewer;
 		case RootDestination::BackupRecovery:
+			if (backup.history) {
+				if (backup.awaiting_acknowledgement())
+					return Page::ReviewLocalRisk;
+				if (backup.pending_import_staging)
+					return Page::ReviewLocal;
+				return backup.history->copies.empty() ? Page::HistoryEmpty
+													  : Page::History;
+			}
 			if (backup.awaiting_acknowledgement())
 				return Page::ReviewRisk;
 			if (backup.pending_import_staging)
@@ -411,6 +445,11 @@ bool same_guide_screen(GuidePage step, GuidePage live) noexcept {
 				return Page::Catalog;
 			case Page::ReviewRisk:
 				return Page::Review;
+			case Page::ReviewLocalRisk:
+				return Page::ReviewLocal;
+			case Page::Damaged:
+			case Page::SafeMode:
+				return Page::Backup;
 			default:
 				return page;
 		}

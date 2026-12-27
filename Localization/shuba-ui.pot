@@ -2598,6 +2598,138 @@ msgctxt "guide.backup_risk.body"
 msgid "A backup can have missing files or unreadable records. Accepting this warning only enables the final replacement. You can still go back."
 msgstr ""
 
+msgctxt "backup.local.title"
+msgid "Earlier catalogs"
+msgstr ""
+
+msgctxt "backup.local.find"
+msgid "Find earlier catalogs"
+msgstr ""
+
+msgctxt "backup.local.find_hint"
+msgid "Look for a copy saved on this device before a restore."
+msgstr ""
+
+msgctxt "backup.local.on_device"
+msgid "On this device"
+msgstr ""
+
+msgctxt "backup.local.intro"
+msgid "Choose a copy to compare it with your catalog. You can go back without making changes."
+msgstr ""
+
+msgctxt "backup.local.saved"
+msgid "Saved before a restore. Time shown is local."
+msgstr ""
+
+msgctxt "backup.local.interrupted"
+msgid "Interrupted restore"
+msgstr ""
+
+msgctxt "backup.local.interrupted_hint"
+msgid "The previous catalog may be incomplete. Review it carefully."
+msgstr ""
+
+msgctxt "backup.local.retention"
+msgid "A later restore can replace this copy. Save your current catalog as a ZIP outside Shuba for safekeeping."
+msgstr ""
+
+msgctxt "backup.local.empty"
+msgid "No earlier catalogs found"
+msgstr ""
+
+msgctxt "backup.local.empty_hint"
+msgid "Shuba saves the current catalog before a restore. You can also restore a ZIP saved outside Shuba."
+msgstr ""
+
+msgctxt "backup.local.refresh"
+msgid "Check again"
+msgstr ""
+
+msgctxt "backup.local.incoming"
+msgid "Copy"
+msgstr ""
+
+msgctxt "backup.local.cancelled"
+msgid "Canceled. Your catalog hasn’t changed."
+msgstr ""
+
+msgctxt "backup.local.partial"
+msgid "Some folders couldn’t be read. The list may be incomplete."
+msgstr ""
+
+msgctxt "backup.local.scan_failed"
+msgid "Couldn’t open the folder for earlier catalogs. Check device storage and try again."
+msgstr ""
+
+msgctxt "backup.local.review_failed"
+msgid "Couldn’t open this copy. Check again or choose another copy. Your catalog hasn’t changed."
+msgstr ""
+
+msgctxt "backup.local.space"
+msgid "Couldn’t prepare this copy for review. Check free space on the device and try again."
+msgstr ""
+
+msgctxt "guide.topic.local"
+msgid "Recover an earlier catalog"
+msgstr ""
+
+msgctxt "guide.local_open.title"
+msgid "Undo a restore"
+msgstr ""
+
+msgctxt "guide.local_open.body"
+msgid "Open Backup and recovery in More. Shuba may still have the catalog you used before the restore."
+msgstr ""
+
+msgctxt "guide.local_find.title"
+msgid "Look on this device"
+msgstr ""
+
+msgctxt "guide.local_find.body"
+msgid "Tap here to find copies Shuba kept before a restore. You can also use it if the catalog won’t open."
+msgstr ""
+
+msgctxt "guide.local_pick.title"
+msgid "Choose a copy to check"
+msgstr ""
+
+msgctxt "guide.local_pick.body"
+msgid "Dated copies appear newest first. An interrupted restore may have no date. Tap a copy to check it without changing your catalog."
+msgstr ""
+
+msgctxt "guide.local_review.title"
+msgid "Compare the two catalogs"
+msgstr ""
+
+msgctxt "guide.local_review.body"
+msgid "Check the date, item and photo counts, and any warnings. A dash means the current catalog couldn’t be read."
+msgstr ""
+
+msgctxt "guide.local_cancel.title"
+msgid "Go back to the copies"
+msgstr ""
+
+msgctxt "guide.local_cancel.body"
+msgid "Go back to compare another copy. To keep today’s changes as well, exit the list and save a separate ZIP first."
+msgstr ""
+
+msgctxt "guide.local_replace.title"
+msgid "Restore the entire copy"
+msgstr ""
+
+msgctxt "guide.local_replace.body"
+msgid "Confirm only after checking the copy. It replaces the whole catalog. Changes from the two catalogs won’t be combined."
+msgstr ""
+
+msgctxt "guide.local_empty.title"
+msgid "If there’s no local copy"
+msgstr ""
+
+msgctxt "guide.local_empty.body"
+msgid "Choose a ZIP saved earlier to review it first. Keep a ZIP outside Shuba before clearing app data or changing phones."
+msgstr ""
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr ""

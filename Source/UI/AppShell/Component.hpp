@@ -133,6 +133,10 @@ private:
 		BackupImportStagingSessionResult result);
 	void confirm_staged_backup_import();
 	void discard_staged_backup_import();
+	void request_local_catalog(std::optional<std::size_t> index);
+	void apply_local_catalog_list(catalog::LocalCatalogList list);
+	void apply_local_catalog_review(std::size_t index,
+									catalog::BackupImportStagingResult result);
 	void apply_backup_import_replacement_result(
 		BackupImportReplacementSessionResult result);
 	void cleanup_item_pending_photos();

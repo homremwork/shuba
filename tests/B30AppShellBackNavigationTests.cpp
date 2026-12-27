@@ -197,6 +197,9 @@ TEST_CASE(
 			make_state(shuba::ui::RootDestination::BackupRecovery);
 		require_action(shuba::ui::decide_back_navigation(recovery),
 					   shuba::ui::BackAction::ReturnFromBackupRecovery);
+		recovery.viewing_local_copies = true;
+		require_action(shuba::ui::decide_back_navigation(recovery),
+					   shuba::ui::BackAction::CloseBackupHistory);
 		recovery.staged_import_confirmation_pending = true;
 		require_action(shuba::ui::decide_back_navigation(recovery),
 					   shuba::ui::BackAction::CancelBackupReview);
@@ -205,6 +208,11 @@ TEST_CASE(
 					   shuba::ui::BackAction::CancelBackupReview);
 		recovery.shell_operation_active = true;
 		REQUIRE_FALSE(shuba::ui::decide_back_navigation(recovery).consumed());
+		recovery.staged_import_confirmation_pending = false;
+		REQUIRE_FALSE(shuba::ui::decide_back_navigation(recovery).consumed());
+		recovery.shell_operation_active = false;
+		require_action(shuba::ui::decide_back_navigation(recovery),
+					   shuba::ui::BackAction::CloseBackupHistory);
 	}
 }
 

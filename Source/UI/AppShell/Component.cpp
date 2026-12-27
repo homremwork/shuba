@@ -380,6 +380,9 @@ Component::Component(CatalogSessionState session_state,
 					confirm_staged_backup_import();
 				},
 				.discard_staged_backup_import = [this] { discard_staged_backup_import(); },
+				.request_local_catalog = [this](std::optional<std::size_t> index) {
+					request_local_catalog(index);
+				},
 				.cleanup_item_pending_photos = [this] {
 					cleanup_item_pending_photos();
 				},
@@ -561,6 +564,7 @@ bool Component::handle_system_back() {
 		.selected_viewer_owner_is_storage	 = selected_viewer_owner_is_storage,
 		.staged_import_confirmation_pending =
 			backup.pending_import_staging.has_value(),
+		.viewing_local_copies = backup.history.has_value(),
 		.contextual_return_available =
 			!route.contextual_return_locations.empty(),
 		.form_has_changes =
@@ -573,6 +577,13 @@ bool Component::handle_system_back() {
 
 	if (decision.action == BackAction::CancelBackupReview) {
 		discard_staged_backup_import();
+		return true;
+	}
+	if (decision.action == BackAction::CloseBackupHistory) {
+		backup				= {};
+		backup.reveal_start = true;
+		feedback.clear_backup();
+		refresh_all();
 		return true;
 	}
 	if (decision.action == BackAction::CloseCatalogFilterPanel) {
@@ -1046,7 +1057,7 @@ void Component::refresh_controls() {
 			.reviewing_discard			  = route.reviewing_discard,
 			.save_warning				  = feedback.edit_warning,
 			.photo_confirmation			  = photo_confirmation_pending(),
-			.reviewing_backup = backup.pending_import_staging.has_value()});
+			.reviewing_backup			  = backup.detail_open()});
 	}
 }
 

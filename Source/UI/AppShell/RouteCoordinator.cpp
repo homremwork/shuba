@@ -82,6 +82,9 @@ BackDecision decide_back_navigation(
 	if (state.destination == RootDestination::BackupRecovery
 		&& state.staged_import_confirmation_pending)
 		return {.action = BackAction::CancelBackupReview};
+	if (state.destination == RootDestination::BackupRecovery
+		&& state.viewing_local_copies)
+		return {.action = BackAction::CloseBackupHistory};
 	if (state.session_fatal)
 		return {};
 
@@ -151,7 +154,7 @@ RouteCoordinator::RouteCoordinator(Dependencies dependencies)
 void RouteCoordinator::select_root(RootDestination destination_value) {
 	// A review owns files. Only its explicit discard or replacement may
 	// release them. A stale navigation event must not orphan the review.
-	if (backup.pending_import_staging
+	if (backup.detail_open()
 		&& destination_value != RootDestination::BackupRecovery)
 		return;
 	feedback.clear_edit();
@@ -278,6 +281,7 @@ bool RouteCoordinator::handle_system_back(
 		case BackAction::Unhandled:
 		case BackAction::CloseCatalogFilterPanel:
 		case BackAction::CancelBackupReview:
+		case BackAction::CloseBackupHistory:
 		case BackAction::CancelPhotoDeletion:
 			return false;
 	}
