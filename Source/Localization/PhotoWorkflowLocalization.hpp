@@ -6,11 +6,13 @@ namespace shuba::localization {
 struct PhotoImportCompletion final {
 	std::uint64_t imported_count{};
 	std::uint64_t failed_count{};
+	bool stopped_early{};
 };
 
 struct PendingPhotoStagingCompletion final {
 	std::uint64_t staged_count{};
 	std::uint64_t failed_count{};
+	bool stopped_early{};
 };
 
 enum class PendingSavePhotoOwner : std::uint8_t {
@@ -44,6 +46,7 @@ struct PendingSavePhotoOutcome final {
 		PendingSavePhotoImportState::NoReadySources};
 	std::uint64_t imported_count{};
 	std::uint64_t failed_count{};
+	bool stopped_early{};
 	PendingSaveCleanupState cleanup_state{
 		PendingSaveCleanupState::NotApplicable};
 	PendingSaveMainPhotoState main_photo_state{

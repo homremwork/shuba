@@ -478,6 +478,7 @@ void PhotoCoordinator::submit_photo_edit(
 
 void PhotoCoordinator::apply_pending_photo_staging_result(
 	PendingPhotoStagingResult result, PendingPhotoDraftTarget target) {
+	feedback.clear_photo();
 	feedback.photo_diagnostics = std::move(result.diagnostics);
 	std::vector<PendingPhotoSource>& pending_photos =
 		target == PendingPhotoDraftTarget::Item ? item_form.pending_photos
@@ -486,10 +487,14 @@ void PhotoCoordinator::apply_pending_photo_staging_result(
 		target == PendingPhotoDraftTarget::Item ? item_form.photo_deck
 												: storage_form.photo_deck;
 	const std::size_t first_new_index = pending_photos.size();
-	const bool should_select_staged	  = !result.sources.empty();
-	for (PendingPhotoSource& source : result.sources)
-		pending_photos.push_back(std::move(source));
-	if (should_select_staged) {
+	for (auto& source : result.sources) {
+		// A cancelled read without a file does not create an empty slide or
+		// make an otherwise untouched form dirty.
+		if (source.status != PendingPhotoStatus::Cancelled
+			|| source.staged_path)
+			pending_photos.push_back(std::move(source));
+	}
+	if (pending_photos.size() > first_new_index) {
 		photo_deck.confirming_clear = false;
 		photo_display.pending_delete_photo_id.reset();
 		photo_deck.staged_selected = true;
@@ -499,8 +504,9 @@ void PhotoCoordinator::apply_pending_photo_staging_result(
 	if (result.succeeded()) {
 		feedback.photo_message = localization.pending_photo_staging_completed(
 			localization::PendingPhotoStagingCompletion{
-				.staged_count = result.staged_count,
-				.failed_count = result.failure_count});
+				.staged_count  = result.staged_count,
+				.failed_count  = result.failure_count,
+				.stopped_early = result.cancelled_count > 0});
 	} else if (result.was_user_cancelled()) {
 		feedback.photo_message = localization.text(
 			localization::MessageId::PhotosPendingStagingCancelled);
@@ -536,7 +542,8 @@ void PhotoCoordinator::apply_photo_import_result(
 		feedback.photo_message = localization.photo_import_completed(
 			localization::PhotoImportCompletion{
 				.imported_count = result.summary.success_count,
-				.failed_count	= result.summary.failure_count});
+				.failed_count	= result.summary.failure_count,
+				.stopped_early	= result.summary.cancelled_count > 0});
 		if (!result.imported_photo_ids.empty()) {
 			// Imports always use new media identities. Existing previews are
 			// still valid, including the previous main photo.

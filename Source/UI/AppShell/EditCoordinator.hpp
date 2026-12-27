@@ -12,6 +12,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <cstddef>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <string_view>
@@ -43,7 +44,8 @@ public:
 		FormEditors& editors;
 		std::function<void()> cleanup_item_pending_photos;
 		std::function<void()> cleanup_storage_pending_photos;
-		std::function<void()> invalidate_all_previews;
+		std::function<void(const std::filesystem::path&)>
+			invalidate_staged_photo_preview;
 		std::function<void()> refresh_all;
 		std::function<void()> refresh_content;
 		std::function<void(ShellOperationJobType, std::uint64_t)>
@@ -102,7 +104,8 @@ private:
 	FormEditors& editors;
 	std::function<void()> cleanup_item_pending_photos_handler;
 	std::function<void()> cleanup_storage_pending_photos_handler;
-	std::function<void()> invalidate_all_previews_handler;
+	std::function<void(const std::filesystem::path&)>
+		invalidate_staged_photo_preview_handler;
 	std::function<void()> refresh_all_handler;
 	std::function<void()> refresh_content_handler;
 	std::function<void(ShellOperationJobType, std::uint64_t)>

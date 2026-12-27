@@ -226,9 +226,12 @@ public:
 				.editors						= editors,
 				.cleanup_item_pending_photos	= {},
 				.cleanup_storage_pending_photos = {},
-				.invalidate_all_previews		= {},
-				.refresh_all					= [this] { ++refresh_count; },
-				.refresh_content				= [this] { ++refresh_count; },
+				.invalidate_staged_photo_preview =
+					[this](const std::filesystem::path& path) {
+			invalidated.push_back(path);
+		},
+				.refresh_all	 = [this] { ++refresh_count; },
+				.refresh_content = [this] { ++refresh_count; },
 				.begin_shell_operation =
 					[this](shuba::ui::ShellOperationJobType job_type,
 						   std::uint64_t generation) {
@@ -312,6 +315,7 @@ public:
 	std::unique_ptr<shuba::ui::EditCoordinator> coordinator;
 	std::uint32_t refresh_count{};
 	std::uint32_t completion_count{};
+	std::vector<std::filesystem::path> invalidated;
 };
 }	 // namespace
 
@@ -769,4 +773,77 @@ TEST_CASE(
 	CHECK(harness.session.repository.storages.front().record.notes == "Moved");
 	CHECK(harness.session.repository.items.front().record.storage_id
 		  == storage);
+}
+
+TEST_CASE(
+	"Saving a mixed draft counts unreadable selections and evicts only "
+	"consumed previews",
+	"[edit-coordinator][photos]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	CoordinatorHarness harness{"shuba-post-r14-photo-outcomes"};
+	const auto storage = harness.create_storage();
+	harness.coordinator->open_new_item_form(storage);
+	harness.set_required_item_fields();
+	harness.attach_ready_pending_photo();
+	auto& sources = harness.item_form.pending_photos;
+	REQUIRE(sources.front().staged_path);
+	const auto original = *sources.front().staged_path;
+	sources.push_back({.source_index = 1,
+					   .display_name = "unreadable.jpg",
+					   .status		 = ui::PendingPhotoStatus::Failed,
+					   .diagnostics	 = {{.code	  = "test-read-error",
+										 .message = "source unavailable"}}});
+	harness.coordinator->save_item_form();
+	REQUIRE(harness.operation_state.active());
+	harness.blocking_point->wait_until_entered();
+	harness.blocking_point->release();
+	pump_messages_until([&] { return harness.completion_count == 1; });
+	CHECK(harness.route.destination == ui::RootDestination::ItemDetail);
+	CHECK(harness.session.repository.photos.size() == 1);
+	CHECK(harness.feedback.edit_message.empty());
+	CHECK(harness.feedback.photo_message
+		  == "Item saved. Added 1 photo. Couldn’t add 1 photo.");
+	REQUIRE_FALSE(harness.feedback.photo_diagnostics.empty());
+	CHECK(harness.feedback.photo_diagnostics.front().code == "test-read-error");
+	CHECK(harness.invalidated == std::vector<std::filesystem::path>{original});
+	CHECK_FALSE(std::filesystem::exists(original));
+	CHECK(sources.empty());
+
+	REQUIRE(harness.route.selected_item_id);
+	harness.coordinator->open_existing_item_form(
+		*harness.route.selected_item_id);
+	harness.editors.item_name_editor.setText("Camera body",
+											 juce::dontSendNotification);
+	harness.coordinator->save_item_form();
+	CHECK(harness.route.destination == ui::RootDestination::ItemDetail);
+	CHECK(harness.feedback.photo_message.empty());
+	CHECK(harness.invalidated.size() == 1);
+}
+
+TEST_CASE(
+	"An unassigned draft keeps failed selections through a warning and reports "
+	"them after saving",
+	"[edit-coordinator][photos]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	CoordinatorHarness harness{"shuba-post-r14-unreadable-draft"};
+	harness.coordinator->open_new_item_form(std::nullopt);
+	harness.set_required_item_fields();
+	harness.item_form.pending_photos.push_back(
+		{.display_name = "unreadable.png",
+		 .status	   = ui::PendingPhotoStatus::Failed});
+	harness.coordinator->save_item_form();
+	pump_messages_until([&] { return harness.completion_count == 1; });
+	REQUIRE(harness.feedback.edit_warning);
+	REQUIRE(harness.item_form.pending_photos.size() == 1);
+	REQUIRE(harness.route.destination == ui::RootDestination::ItemForm);
+	harness.coordinator->save_item_form();
+	pump_messages_until([&] { return harness.completion_count == 2; });
+	CHECK(harness.route.destination == ui::RootDestination::ItemDetail);
+	CHECK(harness.feedback.photo_message
+		  == "Item saved. Couldn’t add 1 photo.");
+	CHECK(harness.feedback.edit_message.empty());
+	CHECK(harness.item_form.pending_photos.empty());
+	CHECK(harness.invalidated.empty());
 }

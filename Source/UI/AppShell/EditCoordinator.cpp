@@ -82,8 +82,8 @@ EditCoordinator::EditCoordinator(Dependencies dependencies)
 		  std::move(dependencies.cleanup_item_pending_photos))
 	, cleanup_storage_pending_photos_handler(
 		  std::move(dependencies.cleanup_storage_pending_photos))
-	, invalidate_all_previews_handler(
-		  std::move(dependencies.invalidate_all_previews))
+	, invalidate_staged_photo_preview_handler(
+		  std::move(dependencies.invalidate_staged_photo_preview))
 	, refresh_all_handler(std::move(dependencies.refresh_all))
 	, refresh_content_handler(std::move(dependencies.refresh_content))
 	, begin_shell_operation_handler(
@@ -254,7 +254,7 @@ void EditCoordinator::save_item_form() {
 	refresh_save_warning();
 	if (item_form.mode == FormMode::Create)
 		item_form.draft.warning_acknowledged = feedback.edit_warning;
-	if (!item_form.draft.pending_photo_import_planned) {
+	if (item_form.pending_photos.empty()) {
 		EntityEditResult result =
 			save_item_draft(EntityEditRequest{.current_session = session,
 											  .identifiers	   = identifiers,
@@ -328,7 +328,7 @@ void EditCoordinator::save_storage_form() {
 		return;
 	storage_form.draft.archive_warning_acknowledged =
 		storage_form.archive_warning_acknowledged;
-	if (!has_ready_pending_photo(storage_form.pending_photos)) {
+	if (storage_form.pending_photos.empty()) {
 		EntityEditResult result =
 			save_storage_draft(EntityEditRequest{.current_session = session,
 												 .identifiers	  = identifiers,
@@ -391,8 +391,8 @@ void EditCoordinator::apply_entity_edit_result(
 	if (report_save_issue(result))
 		return;
 	session = std::move(result.session);
-	if (result.metadata_changed && invalidate_all_previews_handler)
-		invalidate_all_previews_handler();
+	// Metadata edits never change the bytes behind existing photo IDs.
+	feedback.clear_photo();
 	feedback.edit_message = localization.text(
 		result.metadata_changed ? Message::FormsMessageSaved
 								: Message::FormsMessageUnchanged);
@@ -545,69 +545,70 @@ void EditCoordinator::apply_pending_save(Form& form, SaveResult result) {
 	const auto owner	= route.destination == RootDestination::ItemForm
 							  ? localization::PendingSavePhotoOwner::Item
 							  : localization::PendingSavePhotoOwner::Storage;
-	form.pending_photos = std::move(result.pending_sources);
-	std::erase_if(form.pending_photos, [](const PendingPhotoSource& source) {
-		return !source.staged_path.has_value();
-	});
 	if (report_save_issue(result.save_result))
 		return;
-	std::optional<core::StableIdentifier> imported_photo_id;
 	feedback.clear_photo();
-	if (result.import_attempted) {
-		append_entity_diagnostics_to_core_feedback(
-			feedback.photo_diagnostics, result.import_result.diagnostics);
-		feedback.photo_diagnostics.insert(
-			feedback.photo_diagnostics.end(),
-			result.cleanup_result.diagnostics.begin(),
-			result.cleanup_result.diagnostics.end());
-		if (result.main_selection_attempted) {
-			append_entity_diagnostics_to_core_feedback(
-				feedback.photo_diagnostics,
-				result.main_selection_result.diagnostics);
+	// Pending sources keep their indices throughout the worker request.
+	// Unreadable selections never reached the importer. Include them once.
+	std::uint64_t skipped = 0;
+	for (std::size_t i = 0; i < form.pending_photos.size(); ++i) {
+		const auto& original = form.pending_photos[i];
+		if (original.status == PendingPhotoStatus::Failed) {
+			++skipped;
+			feedback.photo_diagnostics.insert(feedback.photo_diagnostics.end(),
+											  original.diagnostics.begin(),
+											  original.diagnostics.end());
 		}
-
-		const localization::PendingSavePhotoImportState import_state =
-			result.import_result.succeeded()
-				? localization::PendingSavePhotoImportState::Completed
-			: result.import_result.was_user_cancelled()
-				? localization::PendingSavePhotoImportState::Cancelled
-				: localization::PendingSavePhotoImportState::Failed;
-		const localization::PendingSaveCleanupState cleanup_state =
-			result.cleanup_attempted && result.cleanup_result.failed()
-				? localization::PendingSaveCleanupState::NeedsAttention
-				: localization::PendingSaveCleanupState::Clear;
-		const localization::PendingSaveMainPhotoState main_photo_state =
-			result.main_selection_attempted
-				? result.main_selected_photo_id.has_value()
-					  ? localization::PendingSaveMainPhotoState::Applied
-					  : localization::PendingSaveMainPhotoState::NotApplied
-				: localization::PendingSaveMainPhotoState::NotSelected;
-		feedback.photo_message = localization.pending_save_photo_outcome(
-			localization::PendingSavePhotoOutcome{
-				.owner			  = owner,
-				.import_state	  = import_state,
-				.imported_count	  = result.import_result.summary.success_count,
-				.failed_count	  = result.import_result.summary.failure_count,
-				.cleanup_state	  = cleanup_state,
-				.main_photo_state = main_photo_state});
-		if (result.main_selected_photo_id.has_value())
-			imported_photo_id = result.main_selected_photo_id;
-		else if (!result.import_result.imported_photo_ids.empty())
-			imported_photo_id = result.import_result.imported_photo_ids.front();
-	} else if (!form.pending_photos.empty()) {
-		feedback.photo_message = localization.pending_save_photo_outcome(
-			localization::PendingSavePhotoOutcome{.owner = owner});
+		if (original.staged_path && invalidate_staged_photo_preview_handler
+			&& i < result.pending_sources.size()
+			&& !result.pending_sources[i].staged_path)
+			invalidate_staged_photo_preview_handler(*original.staged_path);
 	}
+	form.pending_photos = std::move(result.pending_sources);
+	std::erase_if(form.pending_photos, [](const PendingPhotoSource& source) {
+		return !source.staged_path;
+	});
+	const auto& imported = result.import_result;
+	append_entity_diagnostics_to_core_feedback(feedback.photo_diagnostics,
+											   imported.diagnostics);
+	feedback.photo_diagnostics.insert(feedback.photo_diagnostics.end(),
+									  result.cleanup_result.diagnostics.begin(),
+									  result.cleanup_result.diagnostics.end());
+	if (result.main_selection_attempted)
+		append_entity_diagnostics_to_core_feedback(
+			feedback.photo_diagnostics,
+			result.main_selection_result.diagnostics);
 
-	session = std::move(result.session);
-	if (invalidate_all_previews_handler)
-		invalidate_all_previews_handler();
-	form.photo_deck.staged_main_index.reset();
-	if (!result.import_attempted)
-		feedback.edit_message =
-			localization.text(result.save_result.metadata_changed
-								  ? Message::FormsMessageSaved
-								  : Message::FormsMessageUnchanged);
+	using ImportState = localization::PendingSavePhotoImportState;
+	const auto import_state =
+		!result.import_attempted		? ImportState::NoReadySources
+		: imported.succeeded()			? ImportState::Completed
+		: imported.was_user_cancelled() ? ImportState::Cancelled
+										: ImportState::Failed;
+	const auto cleanup_state =
+		result.cleanup_attempted && result.cleanup_result.failed()
+			? localization::PendingSaveCleanupState::NeedsAttention
+			: localization::PendingSaveCleanupState::Clear;
+	const auto main_photo_state =
+		result.main_selection_attempted
+			? result.main_selected_photo_id
+				  ? localization::PendingSaveMainPhotoState::Applied
+				  : localization::PendingSaveMainPhotoState::NotApplied
+			: localization::PendingSaveMainPhotoState::NotSelected;
+	feedback.photo_message = localization.pending_save_photo_outcome(
+		{.owner			   = owner,
+		 .import_state	   = import_state,
+		 .imported_count   = imported.summary.success_count,
+		 .failed_count	   = skipped + imported.summary.failure_count,
+		 .stopped_early	   = imported.summary.cancelled_count > 0,
+		 .cleanup_state	   = cleanup_state,
+		 .main_photo_state = main_photo_state});
+	auto imported_photo_id = result.main_selected_photo_id;
+	if (!imported_photo_id && !imported.imported_photo_ids.empty())
+		imported_photo_id = imported.imported_photo_ids.front();
+
+	session			= std::move(result.session);
+	form.photo_deck = {};
 	route.finish_form_save(form.draft.existing_id, form.mode,
 						   imported_photo_id);
 	if (refresh_all_handler)

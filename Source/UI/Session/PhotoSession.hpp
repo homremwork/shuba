@@ -2,13 +2,15 @@
 
 #include "UI/Session/PhotoSessionTypes.hpp"
 
+#include <span>
+
 namespace shuba::ui {
 [[nodiscard]] PendingPhotoStagingResult stage_pending_photos_for_session(
 	const PendingPhotoStagingRequest& request,
 	platform::ProgressSink& progress_sink,
 	platform::CancellationToken& cancellation_token);
 [[nodiscard]] PendingPhotoCleanupResult cleanup_pending_photo_sources(
-	std::vector<PendingPhotoSource>& pending_sources);
+	std::span<PendingPhotoSource> pending_sources);
 [[nodiscard]] ItemSaveWithPendingPhotosResult
 save_item_draft_and_import_pending_photos(
 	const ItemSaveWithPendingPhotosRequest& request,

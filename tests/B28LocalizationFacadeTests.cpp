@@ -205,6 +205,10 @@ TEST_CASE("B28 localizes complete C3 photo workflow outcomes",
 		.main_photo_state =
 			shuba::localization::PendingSaveMainPhotoState::Applied,
 	};
+	CHECK(english.photo_import_completed(
+			  {.imported_count = 2, .stopped_early = true})
+		  == "Added 2 photos. Photo import cancelled.");
+	CHECK(english.pending_photo_staging_completed({.staged_count=1,.stopped_early=true})=="1 photo ready to save. Stopped adding photos. Check the selection before saving.");
 	REQUIRE(english.pending_save_photo_outcome(completed_item)
             =="Item saved. Added 21 photos. Couldn’t add 22 photos. Some temporary copies could not be removed. The selected photo is now the main photo.");
 	REQUIRE(russian.pending_save_photo_outcome(completed_item)

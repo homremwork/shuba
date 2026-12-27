@@ -1059,3 +1059,50 @@ TEST_CASE("B21 pending storage save can make selected staged photo main") {
 	CHECK(read_text(source_a) == "storage-main-a");
 	CHECK(read_text(source_b) == "storage-main-b");
 }
+
+TEST_CASE(
+	"Cancelling after the private photo copy discards that copy and keeps the "
+	"original",
+	"[b21][staging]") {
+	using namespace shuba;
+	struct StopAfterCopy final : platform::SourceByteFingerprintService {
+		std::filesystem::path staged;
+		platform::PlatformValueResult<platform::SourceByteFingerprint>
+		fingerprint_source_bytes(
+			const platform::SourceByteFingerprintRequest& request,
+			const platform::PlatformOperationContext&, platform::ProgressSink&,
+			platform::CancellationToken&) override {
+			staged = request.source_path;
+			REQUIRE(std::filesystem::is_regular_file(staged));
+			return platform::platform_value_user_cancelled<
+				platform::SourceByteFingerprint>();
+		}
+	} reader;
+	TemporaryDirectory temp{"shuba-b21-cancel-read"};
+	platform::LinuxFakePathProvider provider{temp.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	core::ManualClock clock{core::EpochMilliseconds{1000}};
+	auto session = load_session(provider, identifiers, clock);
+	REQUIRE(session.ready_for_browsing());
+	const auto original = temp.path() / "photo.jpg";
+	write_text(original, "original");
+	platform::LinuxFakeContentStagingService staging;
+	core::OperationGate gate;
+	platform::ProgressCollector progress;
+	platform::ManualCancellationToken cancellation;
+	auto result = ui::stage_pending_photos_for_session(
+		{.current_session	  = session,
+		 .identifiers		  = identifiers,
+		 .operation_gate	  = gate,
+		 .staging_service	  = staging,
+		 .fingerprint_service = reader,
+		 .sources = {platform::make_local_file_source(original, "photo.jpg")}},
+		progress, cancellation);
+	REQUIRE(result.was_user_cancelled());
+	REQUIRE(result.sources.size() == 1);
+	CHECK(result.sources.front().status == ui::PendingPhotoStatus::Cancelled);
+	CHECK_FALSE(result.sources.front().staged_path);
+	CHECK_FALSE(reader.staged.empty());
+	CHECK_FALSE(std::filesystem::exists(reader.staged));
+	CHECK(read_text(original) == "original");
+}

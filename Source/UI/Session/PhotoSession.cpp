@@ -868,14 +868,80 @@ PhotoImportSessionResult import_photos_into_session(
 	return result;
 }
 
+namespace {
+// Item and storage saves have the same photo lifecycle. Retain every draft
+// source on validation warnings and failed commits. Once the owner is saved,
+// consume only ready sources and release temporary copies on the worker.
+template<typename SaveResult, typename SaveRequest>
+void finish_photo_save(SaveResult& result, const SaveRequest& request,
+					   domain::PhotoOwnerType owner_type,
+					   platform::ProgressSink& progress_sink,
+					   platform::CancellationToken& cancellation_token) {
+	if (!result.save_result.succeeded()
+		|| !result.save_result.saved_record_id) {
+		result.session				 = result.save_result.session;
+		result.import_result.session = result.session;
+		return;
+	}
+	auto pending_import_sources =
+		ready_pending_photo_import_sources(result.pending_sources);
+	if (pending_import_sources.sources.empty()) {
+		result.session				 = result.save_result.session;
+		result.import_result.session = result.session;
+		if (std::ranges::any_of(result.pending_sources, [](const auto& source) {
+			return source.staged_path.has_value();
+		})) {
+			result.cleanup_attempted = true;
+			result.cleanup_result =
+				cleanup_pending_photo_sources(result.pending_sources);
+		}
+		return;
+	}
+	result.import_attempted = true;
+	result.import_result	= import_photos_into_session(
+		   PhotoImportSessionRequest{
+			   .current_session		= result.save_result.session,
+			   .identifiers			= request.identifiers,
+			   .clock				= request.clock,
+			   .operation_gate		= request.operation_gate,
+			   .staging_service		= request.staging_service,
+			   .fingerprint_service = request.fingerprint_service,
+			   .decode_service		= request.decode_service,
+			   .photo_codec			= request.photo_codec,
+			   .owner =
+				   domain::PhotoOwner{.type = owner_type,
+									  .id	= *result.save_result.saved_record_id},
+			   .sources = std::move(pending_import_sources.sources),
+			   .active_catalog_root_override =
+				   request.active_catalog_root_override,
+			   .create_previous_copy = request.create_previous_copy},
+		   progress_sink, cancellation_token);
+	result.session = result.import_result.session;
+	apply_pending_main_photo_selection(
+		result,
+		EntityEditRequest{.current_session = result.session,
+						  .identifiers	   = request.identifiers,
+						  .clock		   = request.clock,
+						  .active_catalog_root_override =
+							  request.active_catalog_root_override,
+						  .create_previous_copy = request.create_previous_copy},
+		pending_import_sources.pending_source_indexes,
+		request.main_pending_source_index);
+
+	mark_pending_photo_sources_consumed(
+		result.pending_sources, pending_import_sources.pending_source_indexes);
+	result.cleanup_attempted = true;
+	result.cleanup_result =
+		cleanup_pending_photo_sources(result.pending_sources);
+}
+}	 // namespace
+
 ItemSaveWithPendingPhotosResult save_item_draft_and_import_pending_photos(
 	const ItemSaveWithPendingPhotosRequest& request,
 	platform::ProgressSink& progress_sink,
 	platform::CancellationToken& cancellation_token) {
-	ItemSaveWithPendingPhotosResult result{
-		.session		 = request.current_session,
-		.pending_sources = request.pending_sources};
-	result.import_result.session = request.current_session;
+	ItemSaveWithPendingPhotosResult result{.pending_sources =
+											   request.pending_sources};
 
 	ItemDraft draft = request.draft;
 	draft.pending_photo_import_planned =
@@ -888,55 +954,8 @@ ItemSaveWithPendingPhotosResult save_item_draft_and_import_pending_photos(
 							  request.active_catalog_root_override,
 						  .create_previous_copy = request.create_previous_copy},
 		draft);
-	result.session				 = result.save_result.session;
-	result.import_result.session = result.session;
-	if (result.save_result.warning_acknowledgement_required
-		|| result.save_result.failed()
-		|| !result.save_result.saved_record_id.has_value()) {
-		return result;
-	}
-
-	ReadyPendingPhotoImportSources pending_import_sources =
-		ready_pending_photo_import_sources(result.pending_sources);
-	if (pending_import_sources.sources.empty())
-		return result;
-
-	result.import_attempted = true;
-	result.import_result	= import_photos_into_session(
-		PhotoImportSessionRequest{
-			.current_session	 = result.save_result.session,
-			.identifiers		 = request.identifiers,
-			.clock				 = request.clock,
-			.operation_gate		 = request.operation_gate,
-			.staging_service	 = request.staging_service,
-			.fingerprint_service = request.fingerprint_service,
-			.decode_service		 = request.decode_service,
-			.photo_codec		 = request.photo_codec,
-			.owner =
-				domain::PhotoOwner{.type = domain::PhotoOwnerType::Item,
-								   .id	 = *result.save_result.saved_record_id},
-			.sources = std::move(pending_import_sources.sources),
-			.active_catalog_root_override =
-				request.active_catalog_root_override,
-			.create_previous_copy = request.create_previous_copy},
-		progress_sink, cancellation_token);
-	result.session = result.import_result.session;
-	apply_pending_main_photo_selection(
-		result,
-		EntityEditRequest{.current_session = result.session,
-						  .identifiers	   = request.identifiers,
-						  .clock		   = request.clock,
-						  .active_catalog_root_override =
-							  request.active_catalog_root_override,
-						  .create_previous_copy = request.create_previous_copy},
-		pending_import_sources.pending_source_indexes,
-		request.main_pending_source_index);
-
-	mark_pending_photo_sources_consumed(
-		result.pending_sources, pending_import_sources.pending_source_indexes);
-	result.cleanup_attempted = true;
-	result.cleanup_result =
-		cleanup_pending_photo_sources(result.pending_sources);
+	finish_photo_save(result, request, domain::PhotoOwnerType::Item,
+					  progress_sink, cancellation_token);
 	return result;
 }
 
@@ -944,10 +963,8 @@ StorageSaveWithPendingPhotosResult save_storage_draft_and_import_pending_photos(
 	const StorageSaveWithPendingPhotosRequest& request,
 	platform::ProgressSink& progress_sink,
 	platform::CancellationToken& cancellation_token) {
-	StorageSaveWithPendingPhotosResult result{
-		.session		 = request.current_session,
-		.pending_sources = request.pending_sources};
-	result.import_result.session = request.current_session;
+	StorageSaveWithPendingPhotosResult result{.pending_sources =
+												  request.pending_sources};
 
 	result.save_result = save_storage_draft(
 		EntityEditRequest{.current_session = request.current_session,
@@ -957,55 +974,8 @@ StorageSaveWithPendingPhotosResult save_storage_draft_and_import_pending_photos(
 							  request.active_catalog_root_override,
 						  .create_previous_copy = request.create_previous_copy},
 		request.draft);
-	result.session				 = result.save_result.session;
-	result.import_result.session = result.session;
-	if (result.save_result.warning_acknowledgement_required
-		|| result.save_result.failed()
-		|| !result.save_result.saved_record_id.has_value()) {
-		return result;
-	}
-
-	ReadyPendingPhotoImportSources pending_import_sources =
-		ready_pending_photo_import_sources(result.pending_sources);
-	if (pending_import_sources.sources.empty())
-		return result;
-
-	result.import_attempted = true;
-	result.import_result	= import_photos_into_session(
-		PhotoImportSessionRequest{
-			.current_session	 = result.save_result.session,
-			.identifiers		 = request.identifiers,
-			.clock				 = request.clock,
-			.operation_gate		 = request.operation_gate,
-			.staging_service	 = request.staging_service,
-			.fingerprint_service = request.fingerprint_service,
-			.decode_service		 = request.decode_service,
-			.photo_codec		 = request.photo_codec,
-			.owner =
-				domain::PhotoOwner{.type = domain::PhotoOwnerType::Storage,
-								   .id	 = *result.save_result.saved_record_id},
-			.sources = std::move(pending_import_sources.sources),
-			.active_catalog_root_override =
-				request.active_catalog_root_override,
-			.create_previous_copy = request.create_previous_copy},
-		progress_sink, cancellation_token);
-	result.session = result.import_result.session;
-	apply_pending_main_photo_selection(
-		result,
-		EntityEditRequest{.current_session = result.session,
-						  .identifiers	   = request.identifiers,
-						  .clock		   = request.clock,
-						  .active_catalog_root_override =
-							  request.active_catalog_root_override,
-						  .create_previous_copy = request.create_previous_copy},
-		pending_import_sources.pending_source_indexes,
-		request.main_pending_source_index);
-
-	mark_pending_photo_sources_consumed(
-		result.pending_sources, pending_import_sources.pending_source_indexes);
-	result.cleanup_attempted = true;
-	result.cleanup_result =
-		cleanup_pending_photo_sources(result.pending_sources);
+	finish_photo_save(result, request, domain::PhotoOwnerType::Storage,
+					  progress_sink, cancellation_token);
 	return result;
 }
 
@@ -1113,6 +1083,10 @@ PendingPhotoStagingResult stage_pending_photos_for_session(
 					.source_path = staged.value->staged_path},
 				operation.context(), progress_sink, cancellation_token);
 		if (fingerprint.was_user_cancelled()) {
+			auto cleanup = cleanup_pending_photo_sources({&pending_source, 1});
+			result.diagnostics.insert(result.diagnostics.end(),
+									  cleanup.diagnostics.begin(),
+									  cleanup.diagnostics.end());
 			pending_source.status = PendingPhotoStatus::Cancelled;
 			result.sources.push_back(std::move(pending_source));
 			break;
@@ -1156,7 +1130,7 @@ PendingPhotoStagingResult stage_pending_photos_for_session(
 }
 
 PendingPhotoCleanupResult cleanup_pending_photo_sources(
-	std::vector<PendingPhotoSource>& pending_sources) {
+	std::span<PendingPhotoSource> pending_sources) {
 	PendingPhotoCleanupResult result;
 	for (PendingPhotoSource& pending_source : pending_sources) {
 		if (!pending_source.staged_path.has_value())

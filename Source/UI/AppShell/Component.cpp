@@ -272,9 +272,12 @@ Component::Component(CatalogSessionState session_state,
 				[this] { cleanup_item_pending_photos(); },
 			.cleanup_storage_pending_photos =
 				[this] { cleanup_storage_pending_photos(); },
-			.invalidate_all_previews = [this] { invalidate_all_previews(); },
-			.refresh_all			 = [this] { refresh_all(); },
-			.refresh_content		 = [this] { refresh_content(); },
+			.invalidate_staged_photo_preview =
+				[this](const std::filesystem::path& path) {
+		invalidate_staged_photo_preview(path);
+	},
+			.refresh_all	 = [this] { refresh_all(); },
+			.refresh_content = [this] { refresh_content(); },
 			.begin_shell_operation =
 				[this](ShellOperationJobType job_type,
 					   std::uint64_t generation) {

@@ -26,6 +26,8 @@ std::string Localization::photo_import_completed(
 		append_sentence(
 			result, format_plural(detail::plural_message(Plural::FailedPhotos),
 								  completion.failed_count));
+	if (completion.stopped_early)
+		append_sentence(result, text(MessageId::PhotosImportCancelled));
 	return result.empty() ? text(MessageId::PhotosNoneAdded) : result;
 }
 
@@ -39,6 +41,8 @@ std::string Localization::pending_photo_staging_completed(
 		append_sentence(
 			result, format_plural(detail::plural_message(Plural::FailedPhotos),
 								  completion.failed_count));
+	if (completion.stopped_early)
+		append_sentence(result, text(MessageId::PhotosPendingStagingCancelled));
 	return result.empty() ? text(MessageId::PhotosNoneAdded) : result;
 }
 
@@ -55,13 +59,12 @@ std::string Localization::pending_save_photo_outcome(
 								  : MessageId::PhotosStorageSaved);
 	switch (outcome.import_state) {
 		case PendingSavePhotoImportState::NoReadySources:
-			append_sentence(result, text(MessageId::PhotosNoneAdded));
-			break;
 		case PendingSavePhotoImportState::Completed:
 			append_sentence(result,
 							photo_import_completed(
 								{.imported_count = outcome.imported_count,
-								 .failed_count	 = outcome.failed_count}));
+								 .failed_count	 = outcome.failed_count,
+								 .stopped_early	 = outcome.stopped_early}));
 			break;
 		case PendingSavePhotoImportState::Failed:
 			append_sentence(result, text(MessageId::PhotosImportFailed));
