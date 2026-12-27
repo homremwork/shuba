@@ -75,7 +75,7 @@ CatalogSettingsResult save_catalog_settings(
 		|| *current.value != request.expected)
 		return {.issue = Issue::Changed};
 	if (*current.value == next)
-		return {.saved = std::move(*current.value)};
+		return {.saved = std::move(current.value)};
 
 	auto text = persistence::serialize_settings_json(next);
 	if (!text)
