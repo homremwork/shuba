@@ -114,6 +114,8 @@ BackDecision decide_back_navigation(
 		case RootDestination::StorageForm:
 			if (state.reviewing_discard)
 				return {.action = BackAction::KeepEditing};
+			if (state.tag_clear_confirmation_pending)
+				return {.action = BackAction::CancelTagClear};
 			if (state.form_has_changes)
 				return {.action = BackAction::ReviewFormDiscard};
 			return BackDecision{
@@ -283,6 +285,7 @@ bool RouteCoordinator::handle_system_back(
 		case BackAction::CancelBackupReview:
 		case BackAction::CloseBackupHistory:
 		case BackAction::CancelPhotoDeletion:
+		case BackAction::CancelTagClear:
 			return false;
 	}
 

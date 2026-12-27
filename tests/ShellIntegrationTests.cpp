@@ -183,8 +183,57 @@ TEST_CASE(
 	REQUIRE(shell.handle_system_back());
 	CHECK_FALSE(active_guide(shell));
 	REQUIRE(shell.handle_system_back());
+	shell.setSize(360, 680);
+	fixture.press(shell, Message::GuideOpen);
+	auto* review = active_guide(shell);
+	REQUIRE(review);
+	CHECK(review->position() == ui::guide_entry(ui::GuidePage::Discard));
+	CHECK_FALSE(review->current_layout().example);
+	fixture.press(*review, Message::GuideNext);
+	CHECK_FALSE(review->current_layout().example);
+	REQUIRE(shell.handle_system_back());
+	CHECK_FALSE(active_guide(shell));
 	fixture.press(shell, Message::FormsContinue);
 	CHECK(name->getText() == "My unsaved jacket");
+}
+
+TEST_CASE("Back closes tag help, then keeps the rows without leaving the form",
+		  "[ui][shell][guide][tags]") {
+	for (const auto kind : {Message::TitleAddItem, Message::TitleAddStorage}) {
+		ShellFixture fixture;
+		ui::Component shell(fixture.load(), fixture.services);
+		shell.setSize(360, 680);
+		REQUIRE(shell.handle_system_back());
+		const auto before = fixture.snapshot();
+		fixture.press(shell, Message::NavigationAdd);
+		fixture.press(shell, kind);
+		fixture.press(shell, Message::FormsTagsAddRow);
+		fixture.press(shell, Message::FormsTagsAddRow);
+		fixture.press(shell, Message::FormsTagsClearAll);
+		const auto can_save = [&] {
+			auto* save = ui::find_guide_target(shell, ui::GuideTarget::Save);
+			REQUIRE(save);
+			return save->isEnabled();
+		};
+		CHECK_FALSE(can_save());
+		fixture.press(shell, Message::GuideOpen);
+		auto* guide = active_guide(shell);
+		REQUIRE(guide);
+		CHECK(guide->position() == ui::guide_entry(ui::GuidePage::ClearTags));
+		CHECK_FALSE(guide->current_layout().example);
+		REQUIRE(shell.handle_system_back());
+		CHECK_FALSE(active_guide(shell));
+		CHECK_FALSE(can_save());
+		REQUIRE(ui::find_guide_target(shell, ui::GuideTarget::KeepTags));
+		REQUIRE(shell.handle_system_back());
+		CHECK(can_save());
+		CHECK_FALSE(ui::find_guide_target(shell, ui::GuideTarget::KeepTags));
+		fixture.press(shell, Message::FormsTagsClearAll);
+		fixture.press(shell, Message::FormsTagKeep);
+		CHECK(can_save());
+		CHECK(ui::find_guide_target(shell, ui::GuideTarget::ClearTags));
+		CHECK(fixture.snapshot() == before);
+	}
 }
 
 using Target = ui::GuideTarget;
@@ -207,6 +256,120 @@ bool has_title(juce::Component& parent, const juce::String& text) {
 			&& (child->getTitle() == text || has_title(*child, text)))
 			return true;
 	return false;
+}
+
+juce::TextEditor& guided_input(ui::Component& shell, Target target,
+							   int index = 0) {
+	CAPTURE(static_cast<int>(target), index);
+	auto* field = ui::find_guide_target(shell, target);
+	REQUIRE(field);
+	for (auto* child : field->getChildren()) {
+		auto* editor = dynamic_cast<juce::TextEditor*>(child);
+		if (editor && index-- == 0)
+			return *editor;
+	}
+	FAIL("Missing editor in the highlighted row");
+}
+
+void check_form_help(ShellFixture& fixture, ui::Component& shell,
+					 ui::GuidePage page) {
+	REQUIRE_FALSE(active_guide(shell));
+	fixture.press(shell, Message::GuideOpen);
+	auto* guide = active_guide(shell);
+	REQUIRE(guide);
+	const auto expected = ui::guide_entry(page);
+	CHECK(guide->position() == expected);
+	CHECK_FALSE(guide->current_layout().example);
+	const auto target =
+		ui::guide_chapter(expected.topic).steps[expected.step].target;
+	auto* actual = ui::find_guide_target(shell, target);
+	REQUIRE(actual);
+	const auto area = guide->getLocalArea(actual, actual->getLocalBounds());
+	CHECK(guide->current_layout().highlight.intersects(area));
+	REQUIRE(shell.handle_system_back());
+	REQUIRE_FALSE(active_guide(shell));
+}
+
+TEST_CASE(
+	"Help follows required fields, prices and warnings until a new item saves",
+	"[ui][shell][guide][validation]") {
+	using Page = ui::GuidePage;
+	ShellFixture fixture;
+	ui::Component shell(fixture.load(), fixture.services);
+	shell.setSize(360, 680);
+	REQUIRE(shell.handle_system_back());
+	const auto before = fixture.snapshot();
+	fixture.press(shell, Message::NavigationAdd);
+	fixture.press(shell, Message::TitleAddItem);
+	const auto save = [&] { fixture.press(shell, Message::SaveItem); };
+	save();
+	check_form_help(fixture, shell, Page::MissingName);
+	guided_input(shell, Target::Name).setText("New coat", false);
+	save();
+	check_form_help(fixture, shell, Page::MissingClass);
+	guided_input(shell, Target::Classification).setText("Outerwear", false);
+	fixture.press(shell, Message::FormsListingExpand);
+	guided_input(shell, Target::ListedDate).setText("2026-02-30", false);
+	save();
+	check_form_help(fixture, shell, Page::InvalidDate);
+	auto& date = guided_input(shell, Target::FinanceError);
+	CHECK(date.getText() == "2026-02-30");
+	date.setText("2026-02-28", false);
+	guided_input(shell, Target::AskingPrice).setText("85", false);
+	save();
+	check_form_help(fixture, shell, Page::CurrencyError);
+	guided_input(shell, Target::FinanceError, 1).setText("USD", false);
+	guided_input(shell, Target::FinanceError).setText("85,2.0", false);
+	save();
+	check_form_help(fixture, shell, Page::AmountError);
+	guided_input(shell, Target::FinanceError).setText("85,21", false);
+	save();
+	check_form_help(fixture, shell, Page::OptionalWarning);
+	CHECK(fixture.snapshot() == before);
+	fixture.press(shell, Message::FormsSaveAnyway);
+	const auto loaded = fixture.load();
+	REQUIRE(loaded.repository.items.size() == 1);
+	const auto& record = loaded.repository.items.front().record;
+	CHECK(record.display_name == "New coat");
+	CHECK(record.category == "Outerwear");
+	CHECK(record.listing.listed_on == domain::BusinessDate{"2026-02-28"});
+	REQUIRE(record.listing.price);
+	CHECK(record.listing.price->currency == "USD");
+	CHECK(record.listing.price->units == 8521);
+	CHECK(record.listing.price->scale == 2);
+}
+
+TEST_CASE(
+	"Storage help uses the live type and missing tag controls and keeps edits",
+	"[ui][shell][guide][validation]") {
+	using Page = ui::GuidePage;
+	ShellFixture fixture;
+	ui::Component shell(fixture.load(), fixture.services);
+	shell.setSize(320, 568);
+	REQUIRE(shell.handle_system_back());
+	const auto before = fixture.snapshot();
+	fixture.press(shell, Message::NavigationAdd);
+	fixture.press(shell, Message::TitleAddStorage);
+	fixture.press(shell, Message::SaveStorage);
+	check_form_help(fixture, shell, Page::MissingName);
+	guided_input(shell, Target::Name).setText("Hall", false);
+	fixture.press(shell, Message::SaveStorage);
+	check_form_help(fixture, shell, Page::MissingClass);
+	guided_input(shell, Target::Classification).setText("Room", false);
+	fixture.press(shell, Message::FormsTagsAddRow);
+	fixture.press(shell, Message::SaveStorage);
+	check_form_help(fixture, shell, Page::MissingTag);
+	auto& editor = guided_input(shell, Target::TagError);
+	editor.setText("Floor", false);
+	editor.onTextChange();
+	CHECK(fixture.snapshot() == before);
+	fixture.press(shell, Message::SaveStorage);
+	const auto loaded = fixture.load();
+	REQUIRE(loaded.repository.storages.size() == 1);
+	const auto& record = loaded.repository.storages.front().record;
+	CHECK(record.display_name == "Hall");
+	REQUIRE(record.tags.size() == 1);
+	CHECK(record.tags.front().key == "Floor");
 }
 
 TEST_CASE("Only the picker opened by the current draft can update it",

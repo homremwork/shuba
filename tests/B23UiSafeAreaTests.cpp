@@ -249,7 +249,7 @@ TEST_CASE(
 	CHECK(back_count == 5);
 }
 
-TEST_CASE("A discard review exposes only Back and the save warning is explicit",
+TEST_CASE("A discard review keeps Back and Help without form actions",
 		  "[b23][forms][discard]") {
 	using namespace shuba;
 	using Destination = ui::RootDestination;
@@ -279,6 +279,7 @@ TEST_CASE("A discard review exposes only Back and the save warning is explicit",
 			const auto review = chrome.layout_shell(safe);
 			CHECK(review.getBottom() == safe.getBottom());
 			CHECK(visible(Message::Back));
+			CHECK(visible(Message::GuideOpen));
 			CHECK_FALSE(visible(Message::Cancel));
 			CHECK_FALSE(visible(Message::FormsSaveAnyway));
 			require_visible_chrome_inside(chrome, safe, review);

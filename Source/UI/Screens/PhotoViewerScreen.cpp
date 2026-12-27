@@ -177,8 +177,9 @@ void ScreenRenderer::build_photo_viewer_content() {
 						   warning_panel_colour(), true);
 		button(Message::ViewerKeep, Icon::Back,
 			   [this] { cancel_delete_photo(); }, GuideTarget::KeepPhoto);
-		button(Message::ConfirmDelete, Icon::Delete,
-			   [this, id] { confirm_delete_photo(id); });
+		button(Message::ConfirmDelete, Icon::Delete, [this, id] {
+			confirm_delete_photo(id);
+		}, GuideTarget::ConfirmDelete);
 		return;
 	}
 	add_photo_feedback();
@@ -187,7 +188,7 @@ void ScreenRenderer::build_photo_viewer_content() {
 			feedback.clear_photo();
 			photo_display.reset();
 			refresh_content();
-		});
+		}, GuideTarget::RetryPhoto);
 	if (ready) {
 		if (!photo->record.is_main)
 			button(Message::SetMain, Icon::Star, [this, id] {

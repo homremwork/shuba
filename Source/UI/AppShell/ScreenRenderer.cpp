@@ -106,6 +106,8 @@ ScreenRenderer::ScreenRenderer(Dependencies dependencies)
 	, storage_query_provider(std::move(dependencies.queries.storage_query))
 	, select_root_handler(std::move(dependencies.actions.select_root))
 	, show_guides_handler(std::move(dependencies.actions.show_guides))
+	, continue_editing_handler(std::move(dependencies.actions.continue_editing))
+	, discard_changes_handler(std::move(dependencies.actions.discard_changes))
 	, open_item_detail_handler(std::move(dependencies.actions.open_item_detail))
 	, open_storage_detail_handler(
 		  std::move(dependencies.actions.open_storage_detail))
@@ -252,6 +254,15 @@ void ScreenRenderer::add_photo_feedback() {
 }
 
 void ScreenRenderer::build_screen() {
+	if (route.reviewing_discard && session.ready_for_browsing())
+		return build_discard_review();
+	if (session.ready_for_browsing() && !feedback.edit_message.empty()) {
+		const bool review =
+			feedback.edit_warning || !feedback.edit_diagnostics.empty();
+		content->add_label(juce_text(feedback.edit_message), review ? 84 : 46,
+						   review ? warning_panel_colour() : selected_colour(),
+						   true);
+	}
 	using D = RootDestination;
 	if (route.destination == D::ItemDetail
 		|| route.destination == D::StorageDetail)

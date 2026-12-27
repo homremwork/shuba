@@ -30,6 +30,7 @@ enum class GuideTopic : std::uint8_t {
 	Backup,
 	Recovery,
 	Earlier,
+	Fix,
 	Count,
 };
 
@@ -60,6 +61,18 @@ enum class GuidePage : std::uint8_t {
 	HistoryEmpty,
 	ReviewLocal,
 	ReviewLocalRisk,
+	Discard,
+	ClearTags,
+	ClearDraft,
+	PhotoUnavailable,
+	MissingName,
+	MissingClass,
+	MissingTag,
+	InvalidDate,
+	CurrencyError,
+	AmountError,
+	OptionalWarning,
+	ArchiveWarning,
 	Other,
 };
 
@@ -97,6 +110,7 @@ struct GuidePosition final {
 								   const ItemFormState& item_form,
 								   const StorageFormState& storage_form,
 								   const PhotoDisplayState& photo_display,
-								   const BackupState& backup) noexcept;
+								   const BackupState& backup,
+								   bool save_warning = false) noexcept;
 [[nodiscard]] bool same_guide_screen(GuidePage step, GuidePage live) noexcept;
 }	 // namespace shuba::ui

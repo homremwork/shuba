@@ -214,6 +214,7 @@ void ScreenRenderer::add_tag_fields(domain::PhotoOwnerType owner) {
 							  : storage_form.tag_candidates_expanded;
 	auto& confirming =
 		item ? item_form.confirm_clear_tags : storage_form.confirm_clear_tags;
+	const bool editable = enabled && !confirming;
 	auto& errors	= item ? item_form.errors : storage_form.errors;
 	const auto text = [this](Message id) {
 		return juce_text(localization.text(id));
@@ -223,12 +224,13 @@ void ScreenRenderer::add_tag_fields(domain::PhotoOwnerType owner) {
 		 .count	  = juce::String(static_cast<juce::int64>(tags.size())),
 		 .action  = text(Message::FormsTagsAddRow),
 		 .icon	  = Icon::Add,
-		 .handler = enabled ? std::function<void()>{[this, &tags, &confirming] {
+		 .handler = editable
+						? std::function<void()>{[this, &tags, &confirming] {
 		confirming = false;
 		tags.emplace_back();
 		refresh_all();
 	}}
-							: std::function<void()>{}});
+						: std::function<void()>{}});
 	content->mark_last_row(GuideTarget::Tags);
 	editors.invalid_tag_key = nullptr;
 	for (std::size_t index = 0; index < tags.size(); ++index) {
@@ -255,9 +257,10 @@ void ScreenRenderer::add_tag_fields(domain::PhotoOwnerType owner) {
 		 },
 			 TagRowEditorComponent::height
 				 + (invalid ? TagRowEditorComponent::error_height : 0),
-			 enabled);
+			 editable);
 		if (invalid) {
 			row.show_key_error();
+			mark_guide_target(row, GuideTarget::TagError);
 			editors.invalid_tag_key = &row.key_input();
 		}
 	}
@@ -265,7 +268,7 @@ void ScreenRenderer::add_tag_fields(domain::PhotoOwnerType owner) {
 	if (!groups.item_keys.empty() || !groups.storage_keys.empty()) {
 		auto& button = content->add_button(text(Message::FormsTagSuggestions),
 										   50, expanded ? Icon::Up : Icon::Tag);
-		button.setEnabled(enabled);
+		button.setEnabled(editable);
 		button.onClick = [this, &expanded] {
 			expanded = !expanded;
 			refresh_all();
@@ -280,7 +283,7 @@ void ScreenRenderer::add_tag_fields(domain::PhotoOwnerType owner) {
 					if (!seen.insert(key).second)
 						continue;
 					choices.push_back({.label	= juce_text(key),
-									   .enabled = enabled,
+									   .enabled = editable,
 									   .handler = [this, &tags, &expanded,
 												   &errors, &confirming, key] {
 						apply_tag_key_candidate(tags, key);
@@ -305,6 +308,7 @@ void ScreenRenderer::add_tag_fields(domain::PhotoOwnerType owner) {
 			auto& keep = content->add_button(text(Message::FormsTagKeep), 50,
 											 Icon::Check);
 			keep.setEnabled(enabled);
+			mark_guide_target(keep, GuideTarget::KeepTags);
 			keep.onClick = [this, &confirming] {
 				confirming = false;
 				refresh_all();
@@ -314,6 +318,7 @@ void ScreenRenderer::add_tag_fields(domain::PhotoOwnerType owner) {
 			content->add_button(text(Message::FormsTagsClearAll), 50,
 								confirming ? Icon::Warning : Icon::Close);
 		clear.setEnabled(enabled);
+		mark_guide_target(clear, GuideTarget::ClearTags);
 		clear.onClick = [this, &confirming, &tags, &errors] {
 			if (confirming) {
 				tags.clear();
@@ -323,6 +328,22 @@ void ScreenRenderer::add_tag_fields(domain::PhotoOwnerType owner) {
 			refresh_all();
 		};
 	}
+}
+
+void ScreenRenderer::build_discard_review() {
+	const auto text = [this](Message id) {
+		return juce_text(localization.text(id));
+	};
+	content->add_empty_state(Icon::Warning, text(Message::FormsDiscardTitle),
+							 text(Message::FormsDiscardHint));
+	auto& keep =
+		content->add_button(text(Message::FormsContinue), 54, Icon::Edit);
+	mark_guide_target(keep, GuideTarget::ContinueDraft);
+	keep.onClick = continue_editing_handler;
+	auto& discard =
+		content->add_button(text(Message::FormsDiscard), 54, Icon::Warning);
+	mark_guide_target(discard, GuideTarget::DiscardDraft);
+	discard.onClick = discard_changes_handler;
 }
 
 void ScreenRenderer::build_item_form_content() {
@@ -399,6 +420,7 @@ void ScreenRenderer::build_storage_form_content() {
 						.label	   = text(Message::FormsNotes),
 						.multiline = true,
 						.enabled   = enabled});
+	content->mark_last_row(GuideTarget::Notes);
 	if (storage_form.mode == FormMode::Edit) {
 		using State	  = domain::StorageLifecycleStatus;
 		auto& archive = content->add_toggle(

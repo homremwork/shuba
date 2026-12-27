@@ -89,15 +89,27 @@ using Message = localization::MessageId;
 		case Page::Item:
 			return D::ItemDetail;
 		case Page::ItemForm:
+		case Page::MissingName:
+		case Page::MissingClass:
+		case Page::MissingTag:
+		case Page::InvalidDate:
+		case Page::AmountError:
+		case Page::CurrencyError:
+		case Page::OptionalWarning:
+		case Page::Discard:
+		case Page::ClearTags:
+		case Page::ClearDraft:
 		case Page::EditItem:
 		case Page::Pending:
 		case Page::Listing:
 		case Page::Finance:
 			return D::ItemForm;
 		case Page::EditStorage:
+		case Page::ArchiveWarning:
 		case Page::StorageForm:
 			return D::StorageForm;
 		case Page::Viewer:
+		case Page::PhotoUnavailable:
 		case Page::DeletePhoto:
 			return D::PhotoViewer;
 		case Page::Backup:
@@ -166,7 +178,12 @@ public:
 				 juce_text(localization.result_count(1)),
 			 .session_fatal				   = session.fatal(),
 			 .catalog_filter_panel_visible = filters.panel_visible,
-			 .reviewing_backup			   = backup.detail_open()});
+			 .reviewing_discard			   = route.reviewing_discard,
+			 .save_warning				   = feedback.edit_warning,
+			 .form_confirmation =
+				 item.confirm_clear_tags || item.photo_deck.confirming_clear
+				 || display.pending_delete_photo_id.has_value(),
+			 .reviewing_backup = backup.detail_open()});
 		viewport.setBounds(chrome.layout_shell(safe));
 		content.set_viewport_height_hint(viewport.getHeight());
 		content.setSize(viewport.getWidth(), 1);
@@ -203,10 +220,14 @@ private:
 			.notes		  = text(Message::GuideSampleNote),
 			.status		  = domain::ItemStatus::Listed,
 			.listing = {.marketplace = text(Message::GuideSampleMarketplace),
+						.url		 = "https://example.org/items/jacket",
 						.listed_on	 = domain::BusinessDate{"2026-03-15"},
 						.price		 = domain::MoneyAmount{85, 0, "USD"}},
-			.acquisition = {.cost = domain::MoneyAmount{30, 0, "USD"}},
-			.finance = {.real_sale_price = domain::MoneyAmount{75, 0, "USD"},
+			.acquisition = {.source		 = text(Message::GuideSampleShop),
+							.acquired_on = domain::BusinessDate{"2025-11-03"},
+							.cost		 = domain::MoneyAmount{30, 0, "USD"}},
+			.finance = {.original_price	 = domain::MoneyAmount{120, 0, "USD"},
+						.real_sale_price = domain::MoneyAmount{75, 0, "USD"},
 						.expenses_total	 = domain::MoneyAmount{5, 0, "USD"}}};
 		storage.draft = {.display_name		= text(Message::GuideSampleStorage),
 						 .storage_type		= text(Message::GuideSampleType),
@@ -254,6 +275,7 @@ private:
 	void configure_page(const GuideStep& step) {
 		const auto page			  = step.page;
 		route.destination		  = destination(page);
+		route.reviewing_discard	  = page == Page::Discard;
 		route.selected_item_id	  = jacket;
 		route.selected_storage_id = wardrobe;
 		filters.panel_visible	  = page == Page::Filters;
@@ -296,7 +318,12 @@ private:
 					  pixels);
 		}
 		if (route.destination == RootDestination::ItemForm) {
-			if (page != Page::ItemForm && page != Page::Pending) {
+			const bool pending =
+				page == Page::Pending || page == Page::ClearDraft;
+			const bool new_item =
+				page == Page::ItemForm || page == Page::MissingName
+				|| page == Page::MissingClass || page == Page::OptionalWarning;
+			if (!new_item && !pending) {
 				item.draft.existing_id = jacket;
 				item.mode			   = FormMode::Edit;
 				cache.put(make_internal_photo_preview_identity(
@@ -306,8 +333,18 @@ private:
 				item.draft.status = domain::ItemStatus::Draft;
 				item.draft.tags.clear();
 				item.draft.notes.clear();
+				item.draft.listing	   = {};
+				item.draft.acquisition = {};
+				item.draft.finance	   = {};
 			}
-			if (page == Page::Pending) {
+			if (page == Page::ClearTags
+				|| step.target == GuideTarget::ClearTags) {
+				item.draft.tags.push_back(
+					{localization.text(Message::GuideSampleSize), "M"});
+				item.confirm_clear_tags = page == Page::ClearTags;
+			}
+			if (pending) {
+				item.photo_deck.confirming_clear = page == Page::ClearDraft;
 				item.pending_photos.push_back(
 					{.display_name	= "jacket.jpg",
 					 .byte_count	= 172400,
@@ -331,14 +368,53 @@ private:
 			}
 			if (page == Page::Finance)
 				item.draft.status = domain::ItemStatus::Sold;
-			item.listing_expanded = page == Page::Listing;
+			if (page == Page::MissingName) {
+				item.draft.display_name.clear();
+				item.errors.name = true;
+			} else if (page == Page::MissingClass) {
+				item.draft.category.clear();
+				item.errors.classification = true;
+			} else if (page == Page::MissingTag) {
+				item.draft.tags = {
+					{"", localization.text(Message::GuideSampleBlue)}};
+				item.errors.tag = 0;
+			} else if (page == Page::OptionalWarning) {
+				item.draft.storage_id.reset();
+				feedback.edit_warning = true;
+				feedback.edit_message =
+					localization.text(Message::FormsMissingStorageAndPhoto);
+			}
+			item.listing_expanded =
+				page == Page::Listing || page == Page::InvalidDate
+				|| page == Page::AmountError || page == Page::CurrencyError;
 			item.finance_expanded = page == Page::Finance;
 			editors.load_item(item.draft);
+			if (page == Page::InvalidDate || page == Page::AmountError
+				|| page == Page::CurrencyError) {
+				if (page == Page::InvalidDate)
+					editors.listed_on.setText("2026-02-30",
+											  juce::dontSendNotification);
+				if (page == Page::AmountError)
+					editors.listing_price.amount.setText(
+						"85.0.5", juce::dontSendNotification);
+				if (page == Page::CurrencyError)
+					editors.listing_price.currency.setText(
+						{}, juce::dontSendNotification);
+				item.finance_error = apply_item_finance_fields(
+					editors.finance_fields(), item.draft);
+			}
 		}
 		if (route.destination == RootDestination::StorageForm) {
-			if (page == Page::EditStorage) {
+			if (page == Page::EditStorage || page == Page::ArchiveWarning) {
 				storage.draft.existing_id = wardrobe;
 				storage.mode			  = FormMode::Edit;
+			}
+			if (page == Page::ArchiveWarning) {
+				storage.draft.lifecycle_status =
+					domain::StorageLifecycleStatus::Archived;
+				feedback.edit_warning = true;
+				feedback.edit_message =
+					localization.text(Message::FormsArchiveWithContents);
 			}
 			editors.load_storage(storage.draft);
 		}
@@ -352,6 +428,8 @@ private:
 							.pixels	  = jacket_pixels()};
 			if (page == Page::DeletePhoto)
 				display.pending_delete_photo_id = detail;
+			if (page == Page::PhotoUnavailable)
+				display.result = {};
 		}
 	}
 

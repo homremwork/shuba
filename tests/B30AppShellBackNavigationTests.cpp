@@ -161,6 +161,24 @@ TEST_CASE(
 		}
 	}
 
+	SECTION("keep tags with Back before leaving a dirty item or storage") {
+		using namespace shuba::ui;
+		for (auto destination :
+			 {RootDestination::ItemForm, RootDestination::StorageForm}) {
+			auto state							 = make_state(destination);
+			state.tag_clear_confirmation_pending = true;
+			state.form_has_changes				 = true;
+			require_action(decide_back_navigation(state),
+						   BackAction::CancelTagClear);
+			state.shell_operation_active = true;
+			CHECK_FALSE(decide_back_navigation(state).consumed());
+			state.shell_operation_active		 = false;
+			state.tag_clear_confirmation_pending = false;
+			require_action(decide_back_navigation(state),
+						   BackAction::ReviewFormDiscard);
+		}
+	}
+
 	SECTION("photo deletion confirmation cancels before viewer return") {
 		shuba::ui::BackNavigationState state =
 			make_state(shuba::ui::RootDestination::PhotoViewer);

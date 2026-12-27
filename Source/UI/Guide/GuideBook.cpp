@@ -122,10 +122,19 @@ constexpr std::array edit_steps{
 			  Message::GuideTextEditItem},
 	GuideStep{Page::EditItem, Target::Tags, Message::GuideTitleEditTags,
 			  Message::GuideTextEditTags},
+	GuideStep{Page::EditItem, Target::ClearTags, Message::GuideTitleClearTags,
+			  Message::GuideTextClearTags},
+	GuideStep{Page::ClearTags, Target::KeepTags, Message::GuideTitleKeepTags,
+			  Message::GuideTextKeepTags},
 	GuideStep{Page::EditItem, Target::Notes, Message::GuideTitleNotes,
 			  Message::GuideTextNotes},
 	GuideStep{Page::EditItem, Target::Cancel, Message::GuideTitleDiscard,
 			  Message::GuideTextDiscard},
+	GuideStep{Page::Discard, Target::ContinueDraft,
+			  Message::GuideTitleContinueDraft,
+			  Message::GuideTextContinueDraft},
+	GuideStep{Page::Discard, Target::DiscardDraft,
+			  Message::GuideTitleDiscardDraft, Message::GuideTextDiscardDraft},
 	GuideStep{Page::EditItem, Target::Save, Message::GuideTitleKeepEdits,
 			  Message::GuideTextKeepEdits},
 };
@@ -146,6 +155,8 @@ constexpr std::array photos_steps{
 			  Message::GuideTitleDraftRemove, Message::GuideTextDraftRemove},
 	GuideStep{Page::Pending, Target::DraftClear, Message::GuideTitleDraftClear,
 			  Message::GuideTextDraftClear},
+	GuideStep{Page::ClearDraft, Target::KeepPending,
+			  Message::GuideTitleKeepPending, Message::GuideTextKeepPending},
 	GuideStep{Page::Item, Target::AddPhotos, Message::GuideTitlePhotoStored,
 			  Message::GuideTextPhotoStored},
 	GuideStep{Page::Item, Target::Carousel, Message::GuideTitlePhotoOpen,
@@ -160,10 +171,14 @@ constexpr std::array photos_steps{
 			  Message::GuideTextPhotoExport},
 	GuideStep{Page::Viewer, Target::PhotoInfo, Message::GuideTitlePhotoInfo,
 			  Message::GuideTextPhotoInfo},
+	GuideStep{Page::PhotoUnavailable, Target::RetryPhoto,
+			  Message::GuideTitleRetryPhoto, Message::GuideTextRetryPhoto},
 	GuideStep{Page::Viewer, Target::PhotoDelete, Message::GuideTitlePhotoDelete,
 			  Message::GuideTextPhotoDelete},
 	GuideStep{Page::DeletePhoto, Target::KeepPhoto,
 			  Message::GuideTitlePhotoKeep, Message::GuideTextPhotoKeep},
+	GuideStep{Page::DeletePhoto, Target::ConfirmDelete,
+			  Message::GuideTitleDeleteNow, Message::GuideTextDeleteNow},
 };
 
 constexpr std::array sell_steps{
@@ -171,6 +186,8 @@ constexpr std::array sell_steps{
 			  Message::GuideTextSaleStart},
 	GuideStep{Page::EditItem, Target::Listing, Message::GuideTitleListing,
 			  Message::GuideTextListing},
+	GuideStep{Page::Listing, Target::ListingUrl, Message::GuideTitleListingUrl,
+			  Message::GuideTextListingUrl},
 	GuideStep{Page::Listing, Target::ListedDate, Message::GuideTitleListingDate,
 			  Message::GuideTextListingDate},
 	GuideStep{Page::Listing, Target::AskingPrice, Message::GuideTitleAsking,
@@ -179,8 +196,17 @@ constexpr std::array sell_steps{
 			  Message::GuideTextMarkSold},
 	GuideStep{Page::EditItem, Target::Finance, Message::GuideTitleFinance,
 			  Message::GuideTextFinance},
+	GuideStep{Page::Finance, Target::AcquiredOn, Message::GuideTitleAcquired,
+			  Message::GuideTextAcquired},
+	GuideStep{Page::Finance, Target::AcquisitionCost, Message::GuideTitleCost,
+			  Message::GuideTextCost},
+	GuideStep{Page::Finance, Target::OriginalPrice,
+			  Message::GuideTitleOriginalPrice,
+			  Message::GuideTextOriginalPrice},
 	GuideStep{Page::Finance, Target::SalePrice, Message::GuideTitleSalePrice,
 			  Message::GuideTextSalePrice},
+	GuideStep{Page::Finance, Target::Expenses, Message::GuideTitleExpenses,
+			  Message::GuideTextExpenses},
 	GuideStep{Page::Finance, Target::Profit, Message::GuideTitleProfit,
 			  Message::GuideTextProfit},
 	GuideStep{Page::Finance, Target::Save, Message::GuideTitleSaleSave,
@@ -252,6 +278,28 @@ constexpr std::array earlier_steps{
 			  Message::GuideTitleLocalEmpty, Message::GuideTextLocalEmpty},
 };
 
+constexpr std::array fix_steps{
+	GuideStep{Page::MissingName, Target::Name, Message::GuideTitleMissingName,
+			  Message::GuideTextMissingName},
+	GuideStep{Page::MissingClass, Target::Classification,
+			  Message::GuideTitleMissingClass, Message::GuideTextMissingClass},
+	GuideStep{Page::MissingTag, Target::TagError, Message::GuideTitleMissingTag,
+			  Message::GuideTextMissingTag},
+	GuideStep{Page::InvalidDate, Target::FinanceError,
+			  Message::GuideTitleDateError, Message::GuideTextDateError},
+	GuideStep{Page::CurrencyError, Target::FinanceError,
+			  Message::GuideTitleCurrencyError,
+			  Message::GuideTextCurrencyError},
+	GuideStep{Page::AmountError, Target::FinanceError,
+			  Message::GuideTitleAmountError, Message::GuideTextAmountError},
+	GuideStep{Page::OptionalWarning, Target::Save,
+			  Message::GuideTitleOptionalWarning,
+			  Message::GuideTextOptionalWarning},
+	GuideStep{Page::ArchiveWarning, Target::Save,
+			  Message::GuideTitleArchiveWarning,
+			  Message::GuideTextArchiveWarning},
+};
+
 constexpr std::array chapters{
 	GuideChapter{Topic::Overview, Icon::Catalog, Message::GuideTopicOverview,
 				 overview_steps},
@@ -275,6 +323,7 @@ constexpr std::array chapters{
 				 recovery_steps},
 	GuideChapter{Topic::Earlier, Icon::History, Message::GuideTopicLocal,
 				 earlier_steps},
+	GuideChapter{Topic::Fix, Icon::Warning, Message::GuideTopicFix, fix_steps},
 };
 static_assert(chapters.size() == static_cast<std::size_t>(Topic::Count));
 static_assert([] {
@@ -429,6 +478,8 @@ GuidePosition guide_entry(GuidePage page) {
 				return Topic::Organize;
 			case Page::Item:
 			case Page::EditItem:
+			case Page::ClearTags:
+			case Page::Discard:
 				return Topic::Edit;
 			case Page::Filters:
 				return Topic::Find;
@@ -436,6 +487,8 @@ GuidePosition guide_entry(GuidePage page) {
 			case Page::Finance:
 				return Topic::Sell;
 			case Page::Pending:
+			case Page::ClearDraft:
+			case Page::PhotoUnavailable:
 			case Page::Viewer:
 			case Page::DeletePhoto:
 				return Topic::Photos;
@@ -453,6 +506,15 @@ GuidePosition guide_entry(GuidePage page) {
 			case Page::ReviewLocal:
 			case Page::ReviewLocalRisk:
 				return Topic::Earlier;
+			case Page::MissingName:
+			case Page::MissingClass:
+			case Page::MissingTag:
+			case Page::InvalidDate:
+			case Page::CurrencyError:
+			case Page::AmountError:
+			case Page::OptionalWarning:
+			case Page::ArchiveWarning:
+				return Topic::Fix;
 			case Page::Catalog:
 			case Page::Other:
 				return Topic::Overview;
@@ -482,9 +544,43 @@ GuidePage guide_page(const CatalogSessionState& session,
 					 const ItemFormState& item_form,
 					 const StorageFormState& storage_form,
 					 const PhotoDisplayState& photo_display,
-					 const BackupState& backup) noexcept {
+					 const BackupState& backup, bool save_warning) noexcept {
 	if (route.reviewing_discard)
-		return Page::Other;
+		return Page::Discard;
+	if (route.destination == RootDestination::ItemForm
+		|| route.destination == RootDestination::StorageForm) {
+		if (photo_display.pending_delete_photo_id)
+			return Page::DeletePhoto;
+		const bool item = route.destination == RootDestination::ItemForm;
+		if (item ? item_form.photo_deck.confirming_clear
+				 : storage_form.photo_deck.confirming_clear)
+			return Page::ClearDraft;
+		if (item ? item_form.confirm_clear_tags
+				 : storage_form.confirm_clear_tags)
+			return Page::ClearTags;
+		const auto& errors = item ? item_form.errors : storage_form.errors;
+		if (errors.name)
+			return Page::MissingName;
+		if (errors.classification)
+			return Page::MissingClass;
+		if (errors.tag)
+			return Page::MissingTag;
+		if (item && item_form.finance_error) {
+			switch (item_form.finance_error->issue) {
+				case ItemFinanceIssue::InvalidDate:
+					return Page::InvalidDate;
+				case ItemFinanceIssue::MissingCurrency:
+				case ItemFinanceIssue::MissingAmount:
+					return Page::CurrencyError;
+				case ItemFinanceIssue::InvalidAmount:
+				case ItemFinanceIssue::AmountOverflow:
+				case ItemFinanceIssue::TooManyFractionDigits:
+					return Page::AmountError;
+			}
+		}
+		if (save_warning)
+			return item ? Page::OptionalWarning : Page::ArchiveWarning;
+	}
 	switch (route.destination) {
 		case RootDestination::Catalog:
 			return filters.panel_visible ? Page::Filters : Page::Catalog;
@@ -515,8 +611,14 @@ GuidePage guide_page(const CatalogSessionState& session,
 			return storage_form.mode == FormMode::Create ? Page::StorageForm
 														 : Page::EditStorage;
 		case RootDestination::PhotoViewer:
-			return photo_display.pending_delete_photo_id ? Page::DeletePhoto
-														 : Page::Viewer;
+			if (photo_display.pending_delete_photo_id)
+				return Page::DeletePhoto;
+			if (photo_display.displayed_photo_id
+				&& photo_display.displayed_photo_id == route.selected_photo_id
+				&& (!photo_display.result.succeeded()
+					|| !photo_display.result.pixels))
+				return Page::PhotoUnavailable;
+			return Page::Viewer;
 		case RootDestination::BackupRecovery:
 			if (backup.history) {
 				if (backup.awaiting_acknowledgement())

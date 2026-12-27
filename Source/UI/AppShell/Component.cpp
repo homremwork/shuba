@@ -153,7 +153,7 @@ Component::Component(CatalogSessionState session_state,
 			.form_save =
 				[this] {
 		if (edit_coordinator == nullptr || route.reviewing_discard
-			|| photo_confirmation_pending())
+			|| photo_confirmation_pending() || tag_clear_pending())
 			return;
 		if (route.destination == RootDestination::ItemForm)
 			edit_coordinator->save_item_form();
@@ -323,6 +323,15 @@ Component::Component(CatalogSessionState session_state,
 					select_root(destination_value);
 				},
 				.show_guides = [this] {show_guide(true);},
+				.continue_editing = [this] {
+					if (route.reviewing_discard)
+						(void)handle_system_back();
+				},
+				.discard_changes = [this] {
+					if (route.reviewing_discard && !shell_operation.active() && route_coordinator)
+						route_coordinator->return_from_form(
+							route.form_return_destination.value_or(RootDestination::Catalog));
+				},
                 .open_item_detail = [this](core::StableIdentifier item_id) {
 					open_item_detail(std::move(item_id));
 				},
@@ -473,8 +482,7 @@ Component::~Component() {
 }
 
 void Component::show_guide(bool directory) {
-	if (!chrome || shell_operation.active() || route.reviewing_discard
-		|| (guide && guide->isVisible()))
+	if (!chrome || shell_operation.active() || (guide && guide->isVisible()))
 		return;
 
 	if (!guide) {
@@ -498,9 +506,10 @@ void Component::show_guide(bool directory) {
 	viewport.setAccessible(false);
 	guide->layout(getLocalBounds(),
 				  fullscreen_safe_content_bounds(*this).reduced(10));
-	guide->open(guide_page(session, route, catalog_filter_state, item_form,
-						   storage_form, photo_display, backup),
-				directory);
+	guide->open(
+		guide_page(session, route, catalog_filter_state, item_form,
+				   storage_form, photo_display, backup, feedback.edit_warning),
+		directory);
 }
 
 void Component::paint(juce::Graphics& graphics) {
@@ -544,6 +553,13 @@ bool Component::photo_confirmation_pending() noexcept {
 		   || photo_display.pending_delete_photo_id.has_value();
 }
 
+bool Component::tag_clear_pending() const noexcept {
+	return (route.destination == RootDestination::ItemForm
+			&& item_form.confirm_clear_tags)
+		   || (route.destination == RootDestination::StorageForm
+			   && storage_form.confirm_clear_tags);
+}
+
 bool Component::handle_system_back() {
 	if (guide && guide->handle_back())
 		return true;
@@ -562,6 +578,7 @@ bool Component::handle_system_back() {
 		.session_fatal				  = session.fatal(),
 		.catalog_filter_panel_visible = catalog_filter_state.panel_visible,
 		.photo_deletion_confirmation_pending = photo_confirmation_pending(),
+		.tag_clear_confirmation_pending		 = tag_clear_pending(),
 		.selected_viewer_owner_is_item		 = selected_viewer_owner_is_item,
 		.selected_viewer_owner_is_storage	 = selected_viewer_owner_is_storage,
 		.staged_import_confirmation_pending =
@@ -590,6 +607,14 @@ bool Component::handle_system_back() {
 	}
 	if (decision.action == BackAction::CloseCatalogFilterPanel) {
 		close_catalog_filters();
+		return true;
+	}
+	if (decision.action == BackAction::CancelTagClear) {
+		if (route.destination == RootDestination::ItemForm)
+			item_form.confirm_clear_tags = false;
+		else
+			storage_form.confirm_clear_tags = false;
+		refresh_all();
 		return true;
 	}
 	if (decision.action == BackAction::CancelPhotoDeletion) {
@@ -1058,8 +1083,9 @@ void Component::refresh_controls() {
 			.catalog_filter_panel_visible = catalog_filter_state.panel_visible,
 			.reviewing_discard			  = route.reviewing_discard,
 			.save_warning				  = feedback.edit_warning,
-			.photo_confirmation			  = photo_confirmation_pending(),
-			.reviewing_backup			  = backup.detail_open()});
+			.form_confirmation =
+				photo_confirmation_pending() || tag_clear_pending(),
+			.reviewing_backup = backup.detail_open()});
 	}
 }
 
@@ -1070,44 +1096,12 @@ void Component::refresh_content() {
 		resized();
 	content->begin_rebuild();
 	content->clear_rows();
-	if (route.reviewing_discard && session.ready_for_browsing()) {
-		const auto text = [this](localization::MessageId id) {
-			return juce_text(localization.text(id));
-		};
-		content->add_empty_state(
-			Icon::Warning, text(localization::MessageId::FormsDiscardTitle),
-			text(localization::MessageId::FormsDiscardHint));
-		content
-			->add_button(text(localization::MessageId::FormsContinue), 54,
-						 Icon::Edit)
-			.onClick = [this] { (void)handle_system_back(); };
-		content
-			->add_button(text(localization::MessageId::FormsDiscard), 54,
-						 Icon::Warning)
-			.onClick = [this] {
-			if (route.reviewing_discard && !shell_operation.active()
-				&& route_coordinator)
-				route_coordinator->return_from_form(
-					route.form_return_destination.value_or(
-						RootDestination::Catalog));
-		};
-	} else if (!session.ready_for_browsing() && session.fatal()) {
-		if (screen_renderer)
-			screen_renderer->build_screen();
-	} else if (!session.ready_for_browsing()) {
+	if (!session.ready_for_browsing() && !session.fatal()) {
 		content->add_label(juce_text(localization.text(
 							   localization::MessageId::FeedbackNoCatalog)),
 						   86, warning_panel_colour(), true);
-	} else {
-		if (!feedback.edit_message.empty()) {
-			const bool review =
-				feedback.edit_warning || !feedback.edit_diagnostics.empty();
-			content->add_label(
-				juce_text(feedback.edit_message), review ? 84 : 46,
-				review ? warning_panel_colour() : selected_colour(), true);
-		}
-		if (screen_renderer)
-			screen_renderer->build_screen();
+	} else if (screen_renderer) {
+		screen_renderer->build_screen();
 	}
 	content->end_rebuild();
 	if ((route.destination == RootDestination::BackupRecovery

@@ -76,6 +76,20 @@ enum class GuideTarget : std::uint8_t {
 	FindLocal,
 	LocalCopy,
 	EmptyLocal,
+	ContinueDraft,
+	DiscardDraft,
+	ClearTags,
+	KeepTags,
+	KeepPending,
+	ConfirmDelete,
+	RetryPhoto,
+	TagError,
+	FinanceError,
+	ListingUrl,
+	AcquiredOn,
+	AcquisitionCost,
+	OriginalPrice,
+	Expenses,
 };
 
 inline void mark_guide_target(juce::Component& component, GuideTarget target) {

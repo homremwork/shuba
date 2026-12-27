@@ -86,6 +86,8 @@ The executable contract and the code take precedence over prose when they differ
 
 Shuba offers a walkthrough when it creates a new, empty catalog. Tap **?** at the top of a screen for help with the current task. Open **More → All guides** to explore items, storages, search, photos, sales, archiving, backups and recovery.
 
+If Save highlights an error, tap **?** to see how to correct that field. You can also open Help while deciding whether to clear tags, remove photos, discard a draft or continue past a warning. Closing Help leaves that decision to you.
+
 Search for a task such as **delete a photo** and select a step. During a walkthrough, tap the step number to see the whole sequence and jump to another action. If you close a guide, open **All guides → Continue reading** to pick up where you left off. Shuba remembers your place until you finish a walkthrough or close the app.
 
 The guide highlights controls without activating them. **Example** marks a screen that uses sample data. Tap **×** or use Android Back to return to your work. In a debug build with the demo catalog, start the walkthrough with **?**.

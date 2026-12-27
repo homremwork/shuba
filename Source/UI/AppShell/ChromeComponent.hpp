@@ -47,7 +47,7 @@ public:
 		bool catalog_filter_panel_visible{};
 		bool reviewing_discard{};
 		bool save_warning{};
-		bool photo_confirmation{};
+		bool form_confirmation{};
 		bool reviewing_backup{};
 	};
 

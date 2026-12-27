@@ -225,7 +225,7 @@ void ChromeComponent::update_model(const Model& model) {
 	for (auto* child : getChildren())
 		child->setEnabled(!model.shell_operation_active);
 	title_label.setEnabled(true);
-	if (model.photo_confirmation)
+	if (model.form_confirmation)
 		form_save_button.setEnabled(false);
 	catalog_nav_button.setToggleState(
 		destination == Destination::Catalog
@@ -269,11 +269,9 @@ juce::Rectangle<int> ChromeComponent::layout_shell(
 	demo_bounds		  = {};
 
 	auto header = bounds.removeFromTop(compact ? 44 : 52).reduced(5, 0);
-	guide_button.setVisible(!confirm);
-	if (!confirm) {
-		guide_button.setBounds(header.removeFromRight(44));
-		header.removeFromRight(3);
-	}
+	guide_button.setVisible(true);
+	guide_button.setBounds(header.removeFromRight(44));
+	header.removeFromRight(3);
 	back_button.setVisible(back);
 	if (back) {
 		back_button.setBounds(header.removeFromLeft(44));

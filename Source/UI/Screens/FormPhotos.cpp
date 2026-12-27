@@ -191,6 +191,7 @@ void ScreenRenderer::add_photo_management_deck(
 			deck.confirming_clear = false;
 			refresh_all();
 		});
+		content->mark_last_row(GuideTarget::KeepPending);
 		button(Message::DeckClearAll, Icon::Delete,
 			   [&deck, clear = std::move(clear)] {
 			deck.confirming_clear = false;
@@ -204,8 +205,10 @@ void ScreenRenderer::add_photo_management_deck(
 						   warning_panel_colour(), true);
 		button(Message::ViewerKeep, Icon::Back,
 			   [this] { cancel_delete_photo(); });
+		content->mark_last_row(GuideTarget::KeepPhoto);
 		button(Message::ConfirmDelete, Icon::Delete,
 			   [this, id = *saved_id] { confirm_delete_photo(id); });
+		content->mark_last_row(GuideTarget::ConfirmDelete);
 		return;
 	}
 	if (staged) {

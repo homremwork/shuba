@@ -1660,6 +1660,131 @@ constexpr std::array static_message_table{
 				  "No matching steps"},
 	StaticMessage{MessageId::GuideSearchHint, "guide.search.hint",
 				  "Try a shorter phrase, like “photo” or “backup”."},
+	StaticMessage{MessageId::GuideTitleContinueDraft,
+				  "guide.continue_draft.title", "Return to the draft"},
+	StaticMessage{MessageId::GuideTextContinueDraft,
+				  "guide.continue_draft.body",
+				  "Keep editing takes you back to your changes, including any "
+				  "photos waiting to be saved. Back does the same here."},
+	StaticMessage{MessageId::GuideTitleDiscardDraft,
+				  "guide.discard_draft.title", "Discard unsaved changes"},
+	StaticMessage{MessageId::GuideTextDiscardDraft, "guide.discard_draft.body",
+				  "Discard changes closes the form and removes unsaved edits "
+				  "and pending photos. It cannot undo changes already saved, "
+				  "including deleted photos."},
+	StaticMessage{MessageId::GuideTitleClearTags, "guide.clear_tags.title",
+				  "Clear several tags"},
+	StaticMessage{
+		MessageId::GuideTextClearTags, "guide.clear_tags.body",
+		"When a record has at least two tags, Clear all asks for confirmation. "
+		"Use the remove button on a single row to leave the others alone."},
+	StaticMessage{MessageId::GuideTitleKeepTags, "guide.keep_tags.title",
+				  "Keep the tags"},
+	StaticMessage{MessageId::GuideTextKeepTags, "guide.keep_tags.body",
+				  "Keep tags or Back cancels the request. Clearing changes "
+				  "only the draft until you save it."},
+	StaticMessage{MessageId::GuideTitleKeepPending, "guide.keep_pending.title",
+				  "Keep the selected photos"},
+	StaticMessage{
+		MessageId::GuideTextKeepPending, "guide.keep_pending.body",
+		"Keep added photos returns to the selection. Clearing removes only "
+		"unsaved photos from this draft. The originals stay on your device."},
+	StaticMessage{MessageId::GuideTitleDeleteNow, "guide.delete_now.title",
+				  "Check before deleting"},
+	StaticMessage{
+		MessageId::GuideTextDeleteNow, "guide.delete_now.body",
+		"Confirm only if you want to delete this saved photo from the catalog "
+		"now. Leaving the editor without saving will not bring it back."},
+	StaticMessage{MessageId::GuideTitleRetryPhoto, "guide.retry_photo.title",
+				  "Retry an unavailable photo"},
+	StaticMessage{
+		MessageId::GuideTextRetryPhoto, "guide.retry_photo.body",
+		"Try again reloads the file. If it is still missing, look for the "
+		"original or check a backup before removing the photo record."},
+	StaticMessage{MessageId::GuideSampleSize, "guide.sample.size", "Size"},
+	StaticMessage{MessageId::GuideTopicFix, "guide.topic.fix",
+				  "Fix a form that won’t save"},
+	StaticMessage{MessageId::GuideTitleMissingName, "guide.missing_name.title",
+				  "Fill in a required name"},
+	StaticMessage{
+		MessageId::GuideTextMissingName, "guide.missing_name.body",
+		"Give the item or storage a name. Spaces alone do not count. Check the "
+		"fields marked with an asterisk before saving again."},
+	StaticMessage{MessageId::GuideTitleMissingClass,
+				  "guide.missing_class.title", "Enter the category or type"},
+	StaticMessage{MessageId::GuideTextMissingClass, "guide.missing_class.body",
+				  "An item needs a category. A storage needs a type. Type your "
+				  "own label or choose a suggestion if you see one."},
+	StaticMessage{MessageId::GuideTitleMissingTag, "guide.missing_tag.title",
+				  "Give the tag a key"},
+	StaticMessage{MessageId::GuideTextMissingTag, "guide.missing_tag.body",
+				  "A value needs a key. For “Blue”, enter “Color” in the first "
+				  "box. Remove the row if you don’t need it."},
+	StaticMessage{MessageId::GuideTitleDateError, "guide.bad_date.title",
+				  "Correct an invalid date"},
+	StaticMessage{
+		MessageId::GuideTextDateError, "guide.bad_date.body",
+		"Use a real calendar date like 2026-02-28. Put the year first and "
+		"include both hyphens. If the date is unknown, clear it."},
+	StaticMessage{MessageId::GuideTitleCurrencyError, "guide.money_pair.title",
+				  "Pair the amount and currency"},
+	StaticMessage{
+		MessageId::GuideTextCurrencyError, "guide.money_pair.body",
+		"Enter a number on the left and its currency on the right, such as 85 "
+		"and USD. Clear both boxes to leave a price unset."},
+	StaticMessage{MessageId::GuideTitleAmountError, "guide.bad_amount.title",
+				  "Check the number"},
+	StaticMessage{MessageId::GuideTextAmountError, "guide.bad_amount.body",
+				  "Use digits and one comma or point, like 12.50. Leave out "
+				  "spaces and currency symbols. Check the amount and use at "
+				  "most nine decimal places."},
+	StaticMessage{MessageId::GuideTitleOptionalWarning,
+				  "guide.optional_warning.title",
+				  "Save without photos or storage"},
+	StaticMessage{
+		MessageId::GuideTextOptionalWarning, "guide.optional_warning.body",
+		"A new item can be saved without a photo or a location. Add what’s "
+		"missing now or tap Save anyway and edit the item later."},
+	StaticMessage{MessageId::GuideTitleArchiveWarning,
+				  "guide.archive_warning.title",
+				  "Check a storage with contents"},
+	StaticMessage{MessageId::GuideTextArchiveWarning,
+				  "guide.archive_warning.body",
+				  "Archiving keeps the items and nested storages linked. Turn "
+				  "off Archived to leave this place active, or choose Save "
+				  "anyway to archive it."},
+	StaticMessage{MessageId::GuideTitleListingUrl, "guide.listing_url.title",
+				  "Keep a link to the listing"},
+	StaticMessage{
+		MessageId::GuideTextListingUrl, "guide.listing_url.body",
+		"Paste the listing address here. The link and marketplace are "
+		"optional. Use the listing notes for details about the offer."},
+	StaticMessage{MessageId::GuideTitleCost, "guide.cost.title",
+				  "Enter what you paid"},
+	StaticMessage{
+		MessageId::GuideTextCost, "guide.cost.body",
+		"Enter the acquisition cost and its currency. If the item was free, "
+		"enter zero. A blank amount means you do not know the cost."},
+	StaticMessage{MessageId::GuideTitleOriginalPrice,
+				  "guide.original_price.title", "Keep the original price"},
+	StaticMessage{
+		MessageId::GuideTextOriginalPrice, "guide.original_price.body",
+		"The original price is a reference, for example the price on a label "
+		"before a discount. Profit uses your actual cost and expenses."},
+	StaticMessage{MessageId::GuideTitleExpenses, "guide.expenses.title",
+				  "Add up your expenses"},
+	StaticMessage{MessageId::GuideTextExpenses, "guide.expenses.body",
+				  "Enter one total for expenses such as shipping and fees. Use "
+				  "the sale currency and exclude the acquisition cost. Enter "
+				  "zero if there were no expenses."},
+	StaticMessage{MessageId::GuideTitleAcquired, "guide.acquired.title",
+				  "Record where and when"},
+	StaticMessage{
+		MessageId::GuideTextAcquired, "guide.acquired.body",
+		"Use the source field for a shop, a gift or another origin. Enter the "
+		"date you got the item here. It can differ from the listing date."},
+	StaticMessage{MessageId::GuideSampleShop, "guide.sample.shop",
+				  "Local shop"},
 	StaticMessage{MessageId::ShellOperationBusy, "shell.operation.busy",
 				  "An operation is already in progress."},
 	StaticMessage{MessageId::ShellOperationHeading, "shell.operation.heading",

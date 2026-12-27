@@ -70,16 +70,24 @@ void ScreenRenderer::add_listing_and_finance_fields() {
 		return juce::String{};
 	};
 	const auto dismiss = [this] { item_form.finance_error.reset(); };
-	const auto date	   = [&](juce::TextEditor& editor, Field field,
-							 Message label) {
-		   content->add_field({.editor		  = editor,
-							   .label		  = text(label),
-							   .placeholder	  = text(Message::FormsDateHint),
-							   .enabled		  = enabled,
-							   .error		  = error_for(field),
-							   .dismiss_error = dismiss});
+	const auto mark_field = [this](Field field, GuideTarget target) {
+		const auto& problem = item_form.finance_error;
+		content->mark_last_row(problem && problem->field == field
+								   ? GuideTarget::FinanceError
+								   : target);
 	};
-	const auto money = [&](MoneyEditors& pair, Field field, Message label) {
+	const auto date = [&](juce::TextEditor& editor, Field field, Message label,
+						  GuideTarget target) {
+		content->add_field({.editor		   = editor,
+							.label		   = text(label),
+							.placeholder   = text(Message::FormsDateHint),
+							.enabled	   = enabled,
+							.error		   = error_for(field),
+							.dismiss_error = dismiss});
+		mark_field(field, target);
+	};
+	const auto money = [&](MoneyEditors& pair, Field field, Message label,
+						   GuideTarget target) {
 		content->add_field({.editor			= pair.amount,
 							.label			= text(label),
 							.placeholder	= text(Message::FormsAmount),
@@ -88,6 +96,7 @@ void ScreenRenderer::add_listing_and_finance_fields() {
 							.enabled		= enabled,
 							.error			= error_for(field),
 							.dismiss_error	= dismiss});
+		mark_field(field, target);
 	};
 	const auto add_text = [&](juce::TextEditor& editor, Message label,
 							  bool multiline = false) {
@@ -113,11 +122,11 @@ void ScreenRenderer::add_listing_and_finance_fields() {
 		editors.item_listing_url_editor.setKeyboardType(
 			juce::TextInputTarget::urlKeyboard);
 		add_text(editors.item_listing_url_editor, Message::FormsListingUrl);
-		date(editors.listed_on, Field::ListedOn, Message::FormsListedOn);
-		content->mark_last_row(GuideTarget::ListedDate);
+		content->mark_last_row(GuideTarget::ListingUrl);
+		date(editors.listed_on, Field::ListedOn, Message::FormsListedOn,
+			 GuideTarget::ListedDate);
 		money(editors.listing_price, Field::ListingPrice,
-			  Message::FormsListingPrice);
-		content->mark_last_row(GuideTarget::AskingPrice);
+			  Message::FormsListingPrice, GuideTarget::AskingPrice);
 		add_text(editors.item_listing_note_editor, Message::FormsListingNote,
 				 true);
 	}
@@ -137,14 +146,16 @@ void ScreenRenderer::add_listing_and_finance_fields() {
 
 	add_text(editors.item_acquisition_source_editor,
 			 Message::FormsFinanceAcquisitionSource);
-	date(editors.acquired_on, Field::AcquiredOn, Message::FormsAcquiredOn);
+	date(editors.acquired_on, Field::AcquiredOn, Message::FormsAcquiredOn,
+		 GuideTarget::AcquiredOn);
 	money(editors.acquisition_cost, Field::AcquisitionCost,
-		  Message::FormsAcquisitionCost);
+		  Message::FormsAcquisitionCost, GuideTarget::AcquisitionCost);
 	money(editors.original_price, Field::OriginalPrice,
-		  Message::FormsOriginalPrice);
-	money(editors.sale_price, Field::SalePrice, Message::FormsSalePrice);
-	content->mark_last_row(GuideTarget::SalePrice);
-	money(editors.expenses, Field::Expenses, Message::FormsExpenses);
+		  Message::FormsOriginalPrice, GuideTarget::OriginalPrice);
+	money(editors.sale_price, Field::SalePrice, Message::FormsSalePrice,
+		  GuideTarget::SalePrice);
+	money(editors.expenses, Field::Expenses, Message::FormsExpenses,
+		  GuideTarget::Expenses);
 
 	auto& profit = content->add_label({}, 52);
 	mark_guide_target(profit, GuideTarget::Profit);

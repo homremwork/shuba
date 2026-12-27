@@ -65,6 +65,8 @@ public:
 	struct Actions final {
 		std::function<void(RootDestination)> select_root;
 		std::function<void()> show_guides;
+		std::function<void()> continue_editing;
+		std::function<void()> discard_changes;
 		std::function<void(core::StableIdentifier)> open_item_detail;
 		std::function<void(core::StableIdentifier)> open_storage_detail;
 		std::function<void(const domain::PhotoOwner&,
@@ -214,6 +216,7 @@ private:
 	void add_tag_fields(domain::PhotoOwnerType owner);
 	void add_listing_and_finance_fields();
 	void add_photo_feedback();
+	void build_discard_review();
 	void add_photo_management_deck(
 		std::optional<domain::PhotoOwner> owner,
 		std::span<const PendingPhotoSource> pending_sources,
@@ -281,6 +284,8 @@ private:
 	std::function<std::string()> storage_query_provider;
 	std::function<void(RootDestination)> select_root_handler;
 	std::function<void()> show_guides_handler;
+	std::function<void()> continue_editing_handler;
+	std::function<void()> discard_changes_handler;
 	std::function<void(core::StableIdentifier)> open_item_detail_handler;
 	std::function<void(core::StableIdentifier)> open_storage_detail_handler;
 	std::function<void(const domain::PhotoOwner&,

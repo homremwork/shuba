@@ -95,6 +95,21 @@ TEST_CASE(
 	screen.storage.photo_deck.staged_selected = true;
 	CHECK(context() == Page::Pending);
 	CHECK(guide_entry(context()).topic == Topic::Photos);
+	screen.storage.photo_deck.confirming_clear = true;
+	CHECK(context() == Page::ClearDraft);
+	screen.storage.photo_deck.confirming_clear = false;
+	screen.storage.confirm_clear_tags		   = true;
+	CHECK(context() == Page::ClearTags);
+	screen.route.reviewing_discard = true;
+	CHECK(context() == Page::Discard);
+	screen.route.reviewing_discard = false;
+	screen.route.destination	   = D::PhotoViewer;
+	screen.route.selected_photo_id =
+		core::StableIdentifier::try_create_file_safe("test").value();
+	screen.display.displayed_photo_id = screen.route.selected_photo_id;
+	CHECK(context() == Page::PhotoUnavailable);
+	screen.display.pending_delete_photo_id = screen.route.selected_photo_id;
+	CHECK(context() == Page::DeletePhoto);
 	screen.route.destination = D::BackupRecovery;
 	screen.backup.pending_import_staging.emplace();
 	CHECK(context() == Page::Review);
