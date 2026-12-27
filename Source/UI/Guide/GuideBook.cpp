@@ -103,6 +103,8 @@ constexpr std::array organize_steps{
 			  Message::GuideTextMovePlace},
 	GuideStep{Page::ItemForm, Target::AssignStorage,
 			  Message::GuideTitleMoveItem, Message::GuideTextMoveItem},
+	GuideStep{Page::Add, Target::AddLocation, Message::GuideTitleAddLocation,
+			  Message::GuideTextAddLocation},
 };
 
 constexpr std::array edit_steps{
@@ -123,6 +125,9 @@ constexpr std::array edit_steps{
 };
 
 constexpr std::array photos_steps{
+	GuideStep{Page::Add, Target::StartWithPhotos,
+			  Message::GuideTitleStartWithPhotos,
+			  Message::GuideTextStartWithPhotos},
 	GuideStep{Page::ItemForm, Target::AddPhotos, Message::GuideTitlePhotoPick,
 			  Message::GuideTextPhotoPick},
 	GuideStep{Page::Pending, Target::Pending, Message::GuideTitlePhotoDraft,

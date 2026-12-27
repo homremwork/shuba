@@ -75,12 +75,13 @@ void ContentComponent::add_empty_state(Icon icon, juce::String title,
 }
 
 juce::Button& ContentComponent::add_button(const juce::String& text, int height,
-										   Icon icon) {
+										   Icon icon,
+										   const juce::String& hint) {
 	std::unique_ptr<RowButtonComponent> button =
 		std::make_unique<RowButtonComponent>(
 			text,
 			icon == Icon::Warning ? warning_panel_colour() : surface_colour(),
-			icon);
+			icon, false, hint);
 	RowButtonComponent& reference = *button;
 	add_measured_row(std::move(button), std::max(48, height));
 	return reference;

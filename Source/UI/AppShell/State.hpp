@@ -73,6 +73,12 @@ struct RouteLocation final {
 						   const RouteLocation&) = default;
 };
 
+struct AddLocationState final {
+	std::optional<core::StableIdentifier> selected;
+	bool expanded{};
+	ChoiceState choices;
+};
+
 struct RouteState final {
 	static constexpr std::size_t maximum_contextual_return_locations{64U};
 
@@ -85,6 +91,7 @@ struct RouteState final {
 	std::vector<RouteLocation> contextual_return_locations;
 	StorageDetailState storage_detail;
 	RootDestination recovery_origin{RootDestination::More};
+	AddLocationState add_location;
 	bool reviewing_discard{};
 
 	void remember_location(const RouteLocation& location);

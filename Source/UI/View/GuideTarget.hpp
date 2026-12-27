@@ -14,6 +14,8 @@ enum class GuideTarget : std::uint8_t {
 	Search,
 	More,
 	NewItem,
+	StartWithPhotos,
+	AddLocation,
 	Name,
 	Classification,
 	AddPhotos,

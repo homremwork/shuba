@@ -612,9 +612,14 @@ void ScreenRenderer::open_photo_viewer(
 }
 
 void ScreenRenderer::open_new_item_form(
-	std::optional<core::StableIdentifier> storage_id) {
-	if (open_new_item_form_handler)
-		open_new_item_form_handler(std::move(storage_id));
+	std::optional<core::StableIdentifier> storage_id, bool start_with_photos) {
+	if (!open_new_item_form_handler)
+		return;
+	// Opening the form rebuilds the list and destroys the calling button.
+	open_new_item_form_handler(std::move(storage_id));
+	if (start_with_photos && route.destination == RootDestination::ItemForm
+		&& item_form.mode == FormMode::Create)
+		request_add_pending_item_photos();
 }
 
 void ScreenRenderer::open_existing_item_form(

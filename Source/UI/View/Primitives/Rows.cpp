@@ -75,20 +75,41 @@ void TextRowComponent::paint(juce::Graphics& graphics) {
 
 RowButtonComponent::RowButtonComponent(const juce::String& text_value,
 									   juce::Colour background_value,
-									   Icon icon_value, bool link_value)
+									   Icon icon_value, bool link_value,
+									   const juce::String& hint)
 	: juce::Button(text_value)
 	, background(background_value)
 	, icon(icon_value)
 	, link(link_value)
-	, label(text_value, juce::FontOptions(16.0f, juce::Font::bold),
+	, label(text_value,
+			juce::FontOptions(hint.isEmpty() ? 16.0f : 17.5f, juce::Font::bold),
 			icon == Icon::Delete	? error_colour()
 			: icon == Icon::Warning ? warning_colour()
 									: text_colour()) {
 	setOpaque(true);
+	if (hint.isNotEmpty()) {
+		supporting.emplace(hint, juce::FontOptions(14.5f), muted_text_colour());
+		setDescription(hint);
+	}
 	setTitle(text_value);
 }
 
+namespace {
+constexpr int row_inset		   = 12;
+constexpr int action_icon_size = 40;
+constexpr int action_icon_gap  = 12;
+constexpr int trailing_arrow   = 18;
+constexpr int action_text_gap  = 4;
+}	 // namespace
+
 int RowButtonComponent::preferred_height(int width) {
+	if (supporting) {
+		const auto text_width = width - 2 * row_inset - action_icon_size
+								- action_icon_gap - trailing_arrow;
+		const auto text_height = label.height(text_width) + action_text_gap
+								 + supporting->height(text_width);
+		return std::max(action_icon_size, text_height) + 2 * row_inset;
+	}
 	const bool leading_icon =
 		icon != Icon::None && icon != Icon::Down && icon != Icon::Up;
 	return label.height(width - 24 - 18 - (leading_icon ? 32 : 0)) + 12;
@@ -111,7 +132,16 @@ void RowButtonComponent::paintButton(juce::Graphics& graphics, bool highlighted,
 		isEnabled() ? highlight : muted_text_colour().withAlpha(0.58f);
 	auto text_bounds		= getLocalBounds().reduced(link ? 4 : 12, 4);
 	const bool disclosure	= !link && (icon == Icon::Down || icon == Icon::Up);
-	if (icon != Icon::None && !disclosure) {
+	if (supporting) {
+		const auto plate =
+			text_bounds.removeFromLeft(action_icon_size)
+				.toFloat()
+				.withSizeKeepingCentre(action_icon_size, action_icon_size);
+		graphics.setColour(colour.withAlpha(0.13f));
+		graphics.fillRoundedRectangle(plate, 13.0f);
+		draw_icon(graphics, icon, plate.reduced(8), colour);
+		text_bounds.removeFromLeft(action_icon_gap);
+	} else if (icon != Icon::None && !disclosure) {
 		draw_icon(graphics, icon,
 				  text_bounds.removeFromLeft(link ? 18 : 22).toFloat(), colour);
 		text_bounds.removeFromLeft(link ? 5 : 10);
@@ -129,7 +159,15 @@ void RowButtonComponent::paintButton(juce::Graphics& graphics, bool highlighted,
 				  disclosure ? highlight : muted_text_colour());
 
 	const auto height = label.height(text_bounds.getWidth());
-	label.draw(graphics, text_bounds.getX(), (getHeight() - height) / 2);
+	if (supporting) {
+		const auto total = height + action_text_gap
+						   + supporting->height(text_bounds.getWidth());
+		const auto y = (getHeight() - total) / 2;
+		label.draw(graphics, text_bounds.getX(), y);
+		supporting->draw(graphics, text_bounds.getX(),
+						 y + height + action_text_gap);
+	} else
+		label.draw(graphics, text_bounds.getX(), (getHeight() - height) / 2);
 	if (!isEnabled()) {
 		graphics.setColour(background.withAlpha(0.52f));
 		graphics.fillRect(text_bounds);

@@ -7,9 +7,12 @@
 #include "UI/Session/CatalogStartupSession.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace shuba::ui {
 namespace {
@@ -20,20 +23,88 @@ namespace {
 }	 // namespace
 
 void ScreenRenderer::build_add_content() {
-	const bool mutation_allowed = !shell_operation_state.active();
-	content->add_label(
-		juce_text(localization.text(localization::MessageId::AddDescription)),
-		70, panel_colour(), true);
-	juce::Button& item = content->add_button(
-		localization.text(localization::MessageId::TitleAddItem), 52);
-	mark_guide_target(item, GuideTarget::NewItem);
-	item.onClick = [this] { open_new_item_form(std::nullopt); };
-	item.setEnabled(mutation_allowed);
-	juce::Button& storage = content->add_button(
-		localization.text(localization::MessageId::TitleAddStorage), 52);
-	mark_guide_target(storage, GuideTarget::NewStorage);
-	storage.onClick = [this] { open_new_storage_form(std::nullopt); };
-	storage.setEnabled(mutation_allowed);
+	using Message	= localization::MessageId;
+	const auto text = [this](Message id) {
+		return juce_text(localization.text(id));
+	};
+	const bool enabled =
+		session.ready_for_browsing() && !shell_operation_state.active();
+	const auto& repository = session.repository;
+	auto& place			   = route.add_location;
+	const auto available   = [&](const auto& id) {
+		  const auto projection = repository.storage_projections.find(id.value());
+		  return projection != repository.storage_projections.end()
+				 && projection->second.visible_by_default
+				 && !projection->second.has_parent_cycle;
+	};
+	if (place.selected && !available(*place.selected))
+		place = {};
+
+	const auto add = [&](Message title, Icon icon, Message hint,
+						 GuideTarget target, std::function<void()> handler) {
+		auto& control = content->add_button(text(title), 84, icon, text(hint));
+		control.setEnabled(enabled);
+		mark_guide_target(control, target);
+		control.onClick = std::move(handler);
+	};
+	content->add_heading({.title = text(Message::AddDescription)});
+	add(Message::TitleAddItem, Icon::Item, Message::AddItemHint,
+		GuideTarget::NewItem,
+		[this] { open_new_item_form(route.add_location.selected); });
+	add(Message::AddWithPhotos, Icon::Camera, Message::AddWithPhotosHint,
+		GuideTarget::StartWithPhotos,
+		[this] { open_new_item_form(route.add_location.selected, true); });
+	add(Message::TitleAddStorage, Icon::Storage, Message::AddStorageHint,
+		GuideTarget::NewStorage,
+		[this] { open_new_storage_form(route.add_location.selected); });
+	if (std::ranges::none_of(repository.storages, [&](const auto& storage) {
+		return available(storage.record.id);
+	}))
+		return;
+	content->add_heading({.title = text(Message::AddDestination)});
+	auto& selector = content->add_button(
+		place.selected ? storage_path(repository, *place.selected, localization)
+					   : text(Message::AddUnassigned),
+		52, place.expanded ? Icon::Up : Icon::Location);
+	selector.setEnabled(enabled);
+	mark_guide_target(selector, GuideTarget::AddLocation);
+	selector.onClick = [this, &place] {
+		place.expanded = !place.expanded;
+		place.choices  = {};
+		refresh_content();
+	};
+	if (!place.expanded) {
+		content->add_label(text(Message::AddLocationHint), 48, panel_colour());
+		return;
+	}
+	const auto choose = [this,
+						 &place](std::optional<core::StableIdentifier> id) {
+		place.selected = std::move(id);
+		place.expanded = false;
+		place.choices  = {};
+		refresh_content();
+	};
+	std::vector<ChipGridComponent::Action> choices;
+	for (const auto& storage : repository.storages) {
+		const auto& id = storage.record.id;
+		if (!available(id))
+			continue;
+		choices.push_back({.label = storage_path(repository, id, localization),
+						   .selected = place.selected == id,
+						   .enabled	 = enabled,
+						   .handler	 = [choose, id] { choose(id); }});
+	}
+	std::ranges::sort(choices, [](const auto& left, const auto& right) {
+		return left.label.compareNatural(right.label) < 0;
+	});
+	if (place.selected) {
+		auto& clear = content->add_button(text(Message::AddLocationClear), 48,
+										  Icon::Close);
+		clear.setEnabled(enabled);
+		clear.onClick = [choose] { choose(std::nullopt); };
+	}
+	content->add_choices(place.choices, localization, {}, std::move(choices),
+						 1);
 }
 
 void ScreenRenderer::build_backup_recovery_content() {
@@ -161,29 +232,37 @@ void ScreenRenderer::build_backup_recovery_content() {
 }
 
 void ScreenRenderer::build_more_content() {
-	const bool mutation_allowed = !shell_operation_state.active();
-	content->add_label(
-		juce_text(localization.text(localization::MessageId::MoreDescription)),
-		82, panel_colour(), true);
-	auto& guides = content->add_button(
-		juce_text(localization.text(localization::MessageId::GuideIndex)), 52,
-		Icon::Help);
-	guides.setEnabled(mutation_allowed);
-	guides.onClick			  = show_guides_handler;
-	juce::Button& maintenance = content->add_button(
-		localization.text(localization::MessageId::MoreOpenRecovery), 52);
+	using Message	= localization::MessageId;
+	const auto text = [this](Message id) {
+		return juce_text(localization.text(id));
+	};
+	const bool enabled = !shell_operation_state.active();
+	content->add_heading({.title = text(Message::MoreDescription)});
+	const auto count = [](std::size_t n) {
+		return juce::String(static_cast<juce::int64>(n));
+	};
+	content->add_properties({{text(Message::CatalogHeadingItems),
+							  count(session.repository.items.size())},
+							 {text(Message::CatalogHeadingStorages),
+							  count(session.repository.storages.size())},
+							 {text(Message::DeckHeading),
+							  count(session.repository.photos.size())}});
+	const bool attention = session.degraded();
+	auto& maintenance =
+		content->add_button(text(Message::MoreOpenRecovery), 84,
+							attention ? Icon::Warning : Icon::Backup,
+							text(attention ? Message::MoreDegradedGuidance
+										   : Message::MoreBackupHint));
 	mark_guide_target(maintenance, GuideTarget::Recovery);
 	maintenance.onClick = [this] {
 		select_root(RootDestination::BackupRecovery);
 	};
-	maintenance.setEnabled(mutation_allowed);
-	if (session.degraded()) {
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::MoreDegradedGuidance)),
-						   78, warning_panel_colour(), true);
-	}
-	content->add_label(
-		juce_text(localization.text(localization::MessageId::MoreScopeNote)),
-		82);
+	maintenance.setEnabled(enabled);
+	auto& guides =
+		content->add_button(text(Message::GuideIndex), 84, Icon::Help,
+							text(Message::MoreGuideHint));
+	guides.setEnabled(enabled);
+	guides.onClick = show_guides_handler;
+	content->add_label(text(Message::MoreScopeNote), 54, panel_colour());
 }
 }	 // namespace shuba::ui

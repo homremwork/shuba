@@ -107,22 +107,19 @@ constexpr std::array static_message_table{
 		"Staged import: {load_status} · items={accepted_items} · "
 		"storages={accepted_storages} · photos={accepted_photos} · broken "
 		"refs={broken_references} · orphan media={orphan_media}"},
-	StaticMessage{
-		MessageId::AddDescription, "shell.add.description",
-		"Create metadata first. Photo import and previews are available from "
-		"item or storage details. Backup/import is in More."},
+	StaticMessage{MessageId::AddDescription, "shell.add.description",
+				  "What are you adding?"},
 	StaticMessage{MessageId::MoreDescription, "shell.more.description",
-				  "Maintenance hub for manual unencrypted ZIP backup, staged "
-				  "import, diagnostics, and recovery."},
+				  "Your catalog"},
 	StaticMessage{MessageId::MoreOpenRecovery, "shell.more.open_recovery",
-				  "Open backup/import/recovery"},
-	StaticMessage{
-		MessageId::MoreDegradedGuidance, "shell.more.degraded_guidance",
-		"Degraded load: valid records remain usable. Open recovery to review "
-		"counts, export backup, or export diagnostic archive."},
+				  "Backup and recovery"},
+	StaticMessage{MessageId::MoreDegradedGuidance,
+				  "shell.more.degraded_guidance",
+				  "Some records need attention. Check what’s missing and save "
+				  "a copy of the files you have."},
 	StaticMessage{MessageId::MoreScopeNote, "shell.more.scope_note",
-				  "No cloud, accounts, marketplace automation, SQL, broad "
-				  "media permissions, or Java/Kotlin business logic is added."},
+				  "Your catalog stays on this device. Save a backup somewhere "
+				  "safe before switching phones or uninstalling Shuba."},
 	StaticMessage{MessageId::BackupExportButton, "backup.action.export_normal",
 				  "Export normal backup ZIP"},
 	StaticMessage{MessageId::DiagnosticExportButton,
@@ -1322,6 +1319,42 @@ constexpr std::array static_message_table{
 	StaticMessage{MessageId::GuideTextDraftClear, "guide.text.draft_clear",
 				  "Clear added photos asks you to confirm. It leaves saved "
 				  "photos untouched. Use Back to keep the selection."},
+	StaticMessage{MessageId::AddItemHint, "shell.add.item_hint",
+				  "Start with a name and a category. Add photos or sale "
+				  "details when you’re ready."},
+	StaticMessage{MessageId::AddWithPhotos, "shell.add.with_photos",
+				  "Start with photos"},
+	StaticMessage{MessageId::AddWithPhotosHint, "shell.add.with_photos_hint",
+				  "Pick photos for a new item, then fill in its details."},
+	StaticMessage{
+		MessageId::AddStorageHint, "shell.add.storage_hint",
+		"Create a place to keep things, such as a room, a shelf or a box."},
+	StaticMessage{MessageId::AddDestination, "shell.add.destination",
+				  "Starting location"},
+	StaticMessage{MessageId::AddUnassigned, "shell.add.unassigned",
+				  "Choose later in the form"},
+	StaticMessage{MessageId::AddLocationHint, "shell.add.location_hint",
+				  "Use the same place for several new records. Leaving Add "
+				  "clears this choice."},
+	StaticMessage{MessageId::AddLocationClear, "shell.add.clear",
+				  "Clear location"},
+	StaticMessage{MessageId::MoreBackupHint, "shell.more.backup_hint",
+				  "Save a ZIP copy, review a backup or restore your catalog."},
+	StaticMessage{MessageId::MoreGuideHint, "shell.more.guide_hint",
+				  "Follow highlights on the screen. Examples leave your "
+				  "records unchanged."},
+	StaticMessage{MessageId::GuideTitleStartWithPhotos,
+				  "guide.title.start_with_photos", "Start an item with photos"},
+	StaticMessage{
+		MessageId::GuideTextStartWithPhotos, "guide.text.start_with_photos",
+		"If you already have pictures of one item, choose them first. Shuba "
+		"opens a new item form so you can finish the record."},
+	StaticMessage{MessageId::GuideTitleAddLocation, "guide.title.add_location",
+				  "Set a starting location"},
+	StaticMessage{MessageId::GuideTextAddLocation, "guide.text.add_location",
+				  "Adding several things in the same place? Choose it here "
+				  "once. New items and storages start there until you leave "
+				  "Add. You can change the location in each form."},
 	StaticMessage{MessageId::ShellOperationBusy, "shell.operation.busy",
 				  "An operation is already in progress."},
 	StaticMessage{MessageId::ShellOperationHeading, "shell.operation.heading",

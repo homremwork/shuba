@@ -6,6 +6,7 @@
 #include "UI/View/Primitives/TouchGuards.hpp"
 
 #include <functional>
+#include <optional>
 
 namespace shuba::ui {
 class EmptyStateComponent final : public juce::Component {
@@ -41,7 +42,8 @@ class RowButtonComponent final : public juce::Button {
 public:
 	RowButtonComponent(const juce::String& text_value,
 					   juce::Colour background_value,
-					   Icon icon_value = Icon::None, bool link_value = false);
+					   Icon icon_value = Icon::None, bool link_value = false,
+					   const juce::String& hint = {});
 
 	[[nodiscard]] int preferred_height(int width);
 	void paintButton(juce::Graphics& graphics, bool highlighted,
@@ -56,6 +58,7 @@ private:
 	Icon icon;
 	bool link;
 	WrappedText label;
+	std::optional<WrappedText> supporting;
 	TouchScrollActivationGuard touch_activation_guard;
 };
 

@@ -155,23 +155,23 @@ msgid "Staged import: {load_status} · items={accepted_items} · storages={accep
 msgstr ""
 
 msgctxt "shell.add.description"
-msgid "Create metadata first. Photo import and previews are available from item or storage details. Backup/import is in More."
+msgid "What are you adding?"
 msgstr ""
 
 msgctxt "shell.more.description"
-msgid "Maintenance hub for manual unencrypted ZIP backup, staged import, diagnostics, and recovery."
+msgid "Your catalog"
 msgstr ""
 
 msgctxt "shell.more.open_recovery"
-msgid "Open backup/import/recovery"
+msgid "Backup and recovery"
 msgstr ""
 
 msgctxt "shell.more.degraded_guidance"
-msgid "Degraded load: valid records remain usable. Open recovery to review counts, export backup, or export diagnostic archive."
+msgid "Some records need attention. Check what’s missing and save a copy of the files you have."
 msgstr ""
 
 msgctxt "shell.more.scope_note"
-msgid "No cloud, accounts, marketplace automation, SQL, broad media permissions, or Java/Kotlin business logic is added."
+msgid "Your catalog stays on this device. Save a backup somewhere safe before switching phones or uninstalling Shuba."
 msgstr ""
 
 msgctxt "backup.action.export_normal"
@@ -2248,6 +2248,62 @@ msgstr ""
 
 msgctxt "guide.text.draft_clear"
 msgid "Clear added photos asks you to confirm. It leaves saved photos untouched. Use Back to keep the selection."
+msgstr ""
+
+msgctxt "shell.add.item_hint"
+msgid "Start with a name and a category. Add photos or sale details when you’re ready."
+msgstr ""
+
+msgctxt "shell.add.with_photos"
+msgid "Start with photos"
+msgstr ""
+
+msgctxt "shell.add.with_photos_hint"
+msgid "Pick photos for a new item, then fill in its details."
+msgstr ""
+
+msgctxt "shell.add.storage_hint"
+msgid "Create a place to keep things, such as a room, a shelf or a box."
+msgstr ""
+
+msgctxt "shell.add.destination"
+msgid "Starting location"
+msgstr ""
+
+msgctxt "shell.add.unassigned"
+msgid "Choose later in the form"
+msgstr ""
+
+msgctxt "shell.add.location_hint"
+msgid "Use the same place for several new records. Leaving Add clears this choice."
+msgstr ""
+
+msgctxt "shell.add.clear"
+msgid "Clear location"
+msgstr ""
+
+msgctxt "shell.more.backup_hint"
+msgid "Save a ZIP copy, review a backup or restore your catalog."
+msgstr ""
+
+msgctxt "shell.more.guide_hint"
+msgid "Follow highlights on the screen. Examples leave your records unchanged."
+msgstr ""
+
+msgctxt "guide.title.start_with_photos"
+msgid "Start an item with photos"
+msgstr ""
+
+msgctxt "guide.text.start_with_photos"
+msgid "If you already have pictures of one item, choose them first. Shuba opens a new item form so you can finish the record."
+msgstr ""
+
+msgctxt "guide.title.add_location"
+msgid "Set a starting location"
+msgstr ""
+
+msgctxt "guide.text.add_location"
+msgid "Adding several things in the same place? Choose it here once. New items and storages start there until you leave Add. You can change the location in each form."
 msgstr ""
 
 msgctxt "shell.operation.busy"

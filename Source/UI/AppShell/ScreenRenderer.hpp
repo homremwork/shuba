@@ -228,7 +228,8 @@ private:
 	void open_photo_viewer(
 		const domain::PhotoOwner& owner,
 		const std::optional<core::StableIdentifier>& requested_photo_id);
-	void open_new_item_form(std::optional<core::StableIdentifier> storage_id);
+	void open_new_item_form(std::optional<core::StableIdentifier> storage_id,
+							bool start_with_photos = false);
 	void open_existing_item_form(core::StableIdentifier item_id);
 	void open_new_storage_form(std::optional<core::StableIdentifier> parent_id);
 	void open_existing_storage_form(core::StableIdentifier storage_id);

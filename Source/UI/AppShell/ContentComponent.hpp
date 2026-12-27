@@ -39,7 +39,8 @@ public:
 	void add_properties(std::vector<Property> properties);
 	void add_empty_state(Icon icon, juce::String title, juce::String hint);
 	juce::Button& add_button(const juce::String& text, int height,
-							 Icon icon = Icon::None);
+							 Icon icon				  = Icon::None,
+							 const juce::String& hint = {});
 	PhotoCarouselComponent& add_photo_carousel(
 		PhotoCarouselSlide slide, localization::Localization& localization,
 		std::function<void(std::size_t)> select_handler,

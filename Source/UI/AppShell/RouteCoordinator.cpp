@@ -157,6 +157,8 @@ void RouteCoordinator::select_root(RootDestination destination_value) {
 					|| previous_destination == RootDestination::Storages
 				? previous_destination
 				: RootDestination::More;
+	if (destination_value != RootDestination::Add)
+		route.add_location = {};
 	leave_current_form_if_needed(destination_value);
 	route.contextual_return_locations.clear();
 	route.destination = destination_value;
