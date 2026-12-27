@@ -13,7 +13,6 @@
 #include <fstream>
 #include <optional>
 #include <span>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -228,27 +227,15 @@ struct StartupInspection final {
 	std::string_view relative_path, std::vector<JsonlDiagnostic>& diagnostics) {
 	const std::filesystem::path path =
 		active_catalog_root / std::filesystem::path{std::string{relative_path}};
-	std::ifstream input{path, std::ios::binary};
-	if (!input) {
+	auto text = persistence::read_catalog_text(active_catalog_root, path);
+	if (!text)
 		diagnostics.push_back(make_load_diagnostic(
 			LoadDiagnosticSeverity::Fatal, "canonical_file_unavailable",
 			std::string{relative_path},
-			"Canonical catalog metadata file could not be opened.",
+			"Canonical catalog metadata must be a readable regular file in the "
+			"catalog.",
 			path.string()));
-		return std::nullopt;
-	}
-
-	std::ostringstream buffer;
-	buffer << input.rdbuf();
-	if (input.bad()) {
-		diagnostics.push_back(make_load_diagnostic(
-			LoadDiagnosticSeverity::Fatal, "canonical_file_read_failed",
-			std::string{relative_path},
-			"Canonical catalog metadata file could not be read completely.",
-			path.string()));
-		return std::nullopt;
-	}
-	return buffer.str();
+	return text;
 }
 
 void parse_singleton_metadata(CatalogSessionState& state,
@@ -764,12 +751,12 @@ void load_canonical_catalog(CatalogSessionState& state,
 		root, persistence::manifest_file_path, singleton_diagnostics);
 	const std::optional<std::string> settings_json = read_text_file(
 		root, persistence::settings_file_path, singleton_diagnostics);
-	const std::optional<std::string> items_jsonl = read_text_file(
-		root, persistence::items_data_file_path, singleton_diagnostics);
-	const std::optional<std::string> storages_jsonl = read_text_file(
+	auto items_jsonl = read_text_file(root, persistence::items_data_file_path,
+									  singleton_diagnostics);
+	auto storages_jsonl = read_text_file(
 		root, persistence::storages_data_file_path, singleton_diagnostics);
-	const std::optional<std::string> photos_jsonl = read_text_file(
-		root, persistence::photos_data_file_path, singleton_diagnostics);
+	auto photos_jsonl = read_text_file(root, persistence::photos_data_file_path,
+									   singleton_diagnostics);
 
 	if (manifest_json && settings_json) {
 		parse_singleton_metadata(state, *manifest_json, *settings_json,
@@ -777,9 +764,9 @@ void load_canonical_catalog(CatalogSessionState& state,
 	}
 
 	CatalogJsonlDocuments documents{
-		.items_jsonl	= items_jsonl.value_or(""),
-		.storages_jsonl = storages_jsonl.value_or(""),
-		.photos_jsonl	= photos_jsonl.value_or("")};
+		.items_jsonl	= std::move(items_jsonl).value_or(""),
+		.storages_jsonl = std::move(storages_jsonl).value_or(""),
+		.photos_jsonl	= std::move(photos_jsonl).value_or("")};
 	state.load_result = persistence::load_catalog_jsonl(documents);
 	state.load_result.diagnostics.insert(state.load_result.diagnostics.end(),
 										 singleton_diagnostics.begin(),

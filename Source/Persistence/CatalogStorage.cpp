@@ -239,32 +239,6 @@ namespace fs = std::filesystem;
 	return std::nullopt;
 }
 
-[[nodiscard]] std::optional<std::string> read_text_file(
-	const std::filesystem::path& path, core::Diagnostic& diagnostic) {
-	auto input = std::ifstream{path, std::ios::binary};
-	if (!input.is_open()) {
-		diagnostic = make_diagnostic(
-			core::DiagnosticSeverity::WriteBlockingError,
-			"temp_validation_read_failed",
-			"Temporary metadata file could not be reopened for validation.",
-			path_text(path));
-		return std::nullopt;
-	}
-
-	auto buffer = std::ostringstream{};
-	buffer << input.rdbuf();
-	if (input.bad()) {
-		diagnostic = make_diagnostic(
-			core::DiagnosticSeverity::WriteBlockingError,
-			"temp_validation_read_failed",
-			"Temporary metadata file could not be read for validation.",
-			path_text(path));
-		return std::nullopt;
-	}
-
-	return buffer.str();
-}
-
 void remove_temp_if_owned(const std::filesystem::path& temp_path) noexcept {
 	auto ignored = std::error_code{};
 	std::filesystem::remove(temp_path, ignored);
@@ -344,13 +318,18 @@ void remove_temp_if_owned(const std::filesystem::path& temp_path) noexcept {
 	}
 
 	if (validator) {
-		auto read_diagnostic = core::Diagnostic{};
-		const auto temp_text = read_text_file(temp_path, read_diagnostic);
-		if (!temp_text) {
+		const auto temp_text =
+			read_catalog_text(active_catalog_root, temp_path);
+		if (!temp_text || *temp_text != content) {
 			remove_temp_if_owned(temp_path);
 			return make_failure(
 				core::OperationResultCategory::TemporaryStorageFailure,
-				std::move(read_diagnostic), temp_path);
+				make_diagnostic(
+					core::DiagnosticSeverity::WriteBlockingError,
+					"temp_validation_read_failed",
+					"Temporary metadata did not match the complete write.",
+					path_text(temp_path)),
+				temp_path);
 		}
 
 		if (auto validation_diagnostic = validator(*temp_text)) {
@@ -1054,6 +1033,51 @@ CatalogStorageResult commit_metadata_file(
 	}
 
 	return result;
+}
+
+bool is_real_directory(const fs::path& root, const fs::path& directory) {
+	if (path_kind(root) != fs::file_type::directory)
+		return false;
+	if (directory == root)
+		return true;
+	const auto relative = directory.lexically_relative(root);
+	if (relative.empty())
+		return false;
+	auto current = root;
+	for (const auto& part : relative) {
+		if (part.empty() || part == ".." || part == ".")
+			return false;
+		current /= part;
+		if (path_kind(current) != fs::file_type::directory)
+			return false;
+	}
+	return true;
+}
+
+std::optional<std::string> read_catalog_text(const fs::path& root,
+											 const fs::path& path) {
+	if (!is_real_directory(root, path.parent_path())
+		|| path_kind(path) != fs::file_type::regular)
+		return std::nullopt;
+
+	std::error_code error;
+	const auto bytes = fs::file_size(path, error);
+	std::string text;
+	if (error || bytes > text.max_size()
+		|| bytes > static_cast<std::uintmax_t>(
+			   std::numeric_limits<std::streamsize>::max()))
+		return std::nullopt;
+
+	std::ifstream input(path, std::ios::binary);
+	if (!input)
+		return std::nullopt;
+	text.resize(static_cast<std::size_t>(bytes));
+	// Streaming the file buffer into an ostringstream can silently retain a
+	// prefix on a read failure. Check both the full length and the final EOF.
+	if (!input.read(text.data(), static_cast<std::streamsize>(bytes))
+		|| input.peek() != std::char_traits<char>::eof() || input.bad())
+		return std::nullopt;
+	return text;
 }
 
 bool is_regular_catalog_tree(const fs::path& root) {

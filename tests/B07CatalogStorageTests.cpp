@@ -576,3 +576,35 @@ TEST_CASE(
 		  "p00000000000000000001-a/b", "p0000000000000a000001-task"})
 		CHECK_FALSE(previous_copy_time(name));
 }
+
+TEST_CASE(
+	"Catalog reads require a real path and preserve every byte including empty "
+	"tables",
+	"[b07][read]") {
+	using namespace shuba::persistence;
+	namespace fs = std::filesystem;
+	TemporaryDirectory temp{"shuba-b07-read"};
+	const auto root = temp.app_private_root();
+	const auto data = root / "data";
+	const auto path = data / "plain.jsonl";
+	const auto kept = temp.root() / "kept";
+	write_text(kept, "external");
+	write_text(path, "");
+	CHECK(read_catalog_text(root, path) == std::string{});
+	const std::string bytes = std::string(8193, 'a') + std::string{"\0\r\n", 3}
+							  + std::string(32771, 'z');
+	write_text(path, bytes);
+	CHECK(read_catalog_text(root, path) == bytes);
+	CHECK_FALSE(read_catalog_text(root, kept));
+	CHECK_FALSE(read_catalog_text(root, root / ".." / "kept"));
+	CHECK_FALSE(read_catalog_text(root, data));
+	CHECK_FALSE(read_catalog_text(root, data / "absent"));
+	fs::create_symlink(path, root / "shortcut");
+	CHECK_FALSE(read_catalog_text(root, root / "shortcut"));
+	fs::create_directory_symlink(data, root / "alias");
+	CHECK_FALSE(read_catalog_text(root, root / "alias/plain.jsonl"));
+	fs::create_directory_symlink(root, temp.root() / "mirror");
+	CHECK_FALSE(read_catalog_text(temp.root() / "mirror",
+								  temp.root() / "mirror/data/plain.jsonl"));
+	CHECK(read_text(kept) == "external");
+}

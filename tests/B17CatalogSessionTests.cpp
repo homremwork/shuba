@@ -272,3 +272,48 @@ TEST_CASE(
 		CHECK(std::filesystem::exists(parked / "manifest.json"));
 	}
 }
+
+TEST_CASE("Startup refuses non-files and indirect canonical catalog paths",
+		  "[b17][integrity]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	TemporaryDirectory temp{"shuba-b17-physical-metadata"};
+	platform::LinuxFakePathProvider provider{temp.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	core::ManualClock clock{core::EpochMilliseconds{10000}};
+	const auto before = load_session(provider, identifiers, clock, true);
+	REQUIRE(before.ready_for_browsing());
+	REQUIRE_FALSE(before.repository.items.empty());
+	const auto& root	= before.paths->active_catalog_root;
+	const auto items	= root / "data/items.jsonl";
+	const auto external = temp.path() / "kept-outside";
+	SECTION("a directory cannot stand in for an empty table") {
+		fs::rename(items, external);
+		fs::create_directories(items);
+	}
+	SECTION("an item table cannot be read from outside the active catalog") {
+		fs::rename(items, external);
+		fs::create_symlink(external, items);
+	}
+	SECTION("a real file cannot be loaded through a linked data directory") {
+		fs::rename(root / "data", external);
+		fs::create_directory_symlink(external, root / "data");
+	}
+	SECTION("a link to an otherwise valid manifest is rejected") {
+		fs::rename(root / "manifest.json", external);
+		fs::create_symlink(external, root / "manifest.json");
+	}
+	const auto check = [&](const ui::CatalogSessionState& current) {
+		CHECK(current.fatal());
+		CHECK_FALSE(current.ready_for_browsing());
+		CHECK_FALSE(current.initialized_empty_catalog);
+		CHECK_FALSE(current.demo_catalog_seeded);
+		CHECK(std::ranges::any_of(current.load_result.diagnostics,
+								  [](const auto& issue) {
+			return issue.code == "canonical_file_unavailable";
+		}));
+		CHECK(fs::exists(external));
+	};
+	check(load_session(provider, identifiers, clock, false));
+	check(ui::reload_catalog_session(before));
+}

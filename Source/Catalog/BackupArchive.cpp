@@ -11,7 +11,6 @@
 #include <fstream>
 #include <optional>
 #include <set>
-#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -166,52 +165,22 @@ void append_diagnostics(std::vector<core::Diagnostic>& target,
 		   && !error;
 }
 
-[[nodiscard]] bool in_real_directory(const std::filesystem::path& root,
-									 const std::filesystem::path& directory) {
-	if (directory == root)
-		return directory_exists(root);
-	if (!directory_exists(root))
-		return false;
-	auto current		= root;
-	const auto relative = directory.lexically_relative(root);
-	if (relative.empty())
-		return false;
-	for (const auto& part : relative) {
-		if (part.empty() || part == ".." || part == ".")
-			return false;
-		current /= part;
-		if (!directory_exists(current))
-			return false;
-	}
-	return true;
-}
-
 [[nodiscard]] bool file_is_readable(const std::filesystem::path& path) {
 	std::ifstream input{path, std::ios::binary};
 	return input.good();
 }
 
 [[nodiscard]] std::optional<std::string> read_text_file(
-	const std::filesystem::path& path,
+	const std::filesystem::path& root, const std::filesystem::path& path,
 	std::vector<core::Diagnostic>& diagnostics,
 	core::DiagnosticSeverity severity, std::string code, std::string message) {
-	std::ifstream input{path, std::ios::binary};
-	if (!input) {
+	auto text = persistence::read_catalog_text(root, path);
+	if (!text) {
 		append_diagnostic(diagnostics,
 						  make_diagnostic(severity, std::move(code),
 										  std::move(message), path.string()));
-		return std::nullopt;
 	}
-
-	std::ostringstream buffer;
-	buffer << input.rdbuf();
-	if (input.bad()) {
-		append_diagnostic(diagnostics,
-						  make_diagnostic(severity, std::move(code),
-										  std::move(message), path.string()));
-		return std::nullopt;
-	}
-	return buffer.str();
+	return text;
 }
 
 [[nodiscard]] std::string generic_relative_path(
@@ -246,7 +215,8 @@ void add_zip_entry(std::vector<platform::ZipArchiveEntrySource>& entries,
 	const std::filesystem::path source_path =
 		active_catalog_root / std::filesystem::path{std::string{relative_path}};
 	const std::string archive_path{relative_path};
-	if (!in_real_directory(active_catalog_root, source_path.parent_path())
+	if (!persistence::is_real_directory(active_catalog_root,
+										source_path.parent_path())
 		|| !file_is_regular(source_path) || !file_is_readable(source_path)) {
 		skipped_files.push_back(BackupArchiveFileIssue{
 			.archive_path = archive_path,
@@ -276,7 +246,8 @@ void add_optional_file(std::vector<platform::ZipArchiveEntrySource>& entries,
 	const std::filesystem::path source_path =
 		active_catalog_root / std::filesystem::path{std::string{relative_path}};
 	const std::string archive_path{relative_path};
-	if (!in_real_directory(active_catalog_root, source_path.parent_path())
+	if (!persistence::is_real_directory(active_catalog_root,
+										source_path.parent_path())
 		|| !file_is_regular(source_path) || !file_is_readable(source_path)) {
 		skipped_files.push_back(BackupArchiveFileIssue{
 			.archive_path = archive_path, .reason = std::move(missing_reason)});
@@ -327,10 +298,10 @@ void add_optional_file(std::vector<platform::ZipArchiveEntrySource>& entries,
 				diagnostics, request.paths.active_catalog_root, relative_path))
 			required_files_ok = false;
 
-	const bool media_available =
-		in_real_directory(request.paths.active_catalog_root,
-						  request.paths.active_catalog_root
-							  / persistence::photo_media_directory_path);
+	const bool media_available = persistence::is_real_directory(
+		request.paths.active_catalog_root,
+		request.paths.active_catalog_root
+			/ persistence::photo_media_directory_path);
 	for (const persistence::PhotoEnvelope& photo :
 		 request.current_state.photos) {
 		const std::string relative_path =
@@ -374,7 +345,7 @@ void collect_recursive_files(
 	std::vector<BackupArchiveFileIssue>& skipped_files,
 	const std::filesystem::path& active_catalog_root,
 	const std::filesystem::path& directory) {
-	if (!in_real_directory(active_catalog_root, directory))
+	if (!persistence::is_real_directory(active_catalog_root, directory))
 		return;
 
 	std::error_code error;
@@ -672,11 +643,12 @@ void validate_required_path_not_directory(
 		return {};
 	}
 
-	std::optional<std::string> text = read_text_file(
-		path, diagnostics, core::DiagnosticSeverity::FatalCatalogError,
-		"staged-entity-file-unreadable",
-		"Staged entity JSONL file could not be read.");
-	return text.value_or(std::string{});
+	std::optional<std::string> text =
+		read_text_file(staged_catalog_root, path, diagnostics,
+					   core::DiagnosticSeverity::FatalCatalogError,
+					   "staged-entity-file-unreadable",
+					   "Staged entity JSONL file could not be read.");
+	return std::move(text).value_or(std::string{});
 }
 
 void copy_zip_metrics(BackupExportResult& result,
@@ -933,7 +905,7 @@ StagedCatalogValidationResult validate_staged_catalog(
 	}
 
 	std::optional<std::string> manifest_text =
-		read_text_file(manifest_path, result.diagnostics,
+		read_text_file(staged_catalog_root, manifest_path, result.diagnostics,
 					   core::DiagnosticSeverity::FatalCatalogError,
 					   "staged-manifest-unreadable",
 					   "Staged catalog manifest could not be read.");
@@ -956,11 +928,11 @@ StagedCatalogValidationResult validate_staged_catalog(
 		staged_catalog_root
 		/ std::filesystem::path{std::string{persistence::settings_file_path}};
 	if (file_is_regular(settings_path)) {
-		std::optional<std::string> settings_text =
-			read_text_file(settings_path, result.diagnostics,
-						   core::DiagnosticSeverity::FatalCatalogError,
-						   "staged-settings-unreadable",
-						   "Staged settings file could not be read.");
+		std::optional<std::string> settings_text = read_text_file(
+			staged_catalog_root, settings_path, result.diagnostics,
+			core::DiagnosticSeverity::FatalCatalogError,
+			"staged-settings-unreadable",
+			"Staged settings file could not be read.");
 		if (settings_text.has_value()) {
 			persistence::SchemaReadResult<persistence::SettingsRecord>
 				settings = persistence::parse_settings_json(*settings_text);
@@ -1062,7 +1034,7 @@ core::OperationResult discard_import_staging(
 		gate.try_acquire(core::OperationKind::RecoveryCleanup, *id);
 	if (!lease)
 		return fail("backup-review-busy", "The import review is in use.");
-	if (!in_real_directory(paths.app_private_root, parent))
+	if (!persistence::is_real_directory(paths.app_private_root, parent))
 		return fail("backup-review-invalid", "Review folder is unavailable.");
 	std::error_code error;
 	const auto type = fs::symlink_status(staged_root, error).type();
