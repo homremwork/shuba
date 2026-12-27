@@ -26,6 +26,8 @@ function shuba_generated_test_fixture
     mkdir -p $shuba_fixture/Source $shuba_fixture/Localization $shuba_fixture/Builds $shuba_fixture/JuceLibraryCode; or return 1
     cp -a -- $shuba_project_root/Source/. $shuba_fixture/Source/; or return 1
     cp -a -- $shuba_project_root/Localization/. $shuba_fixture/Localization/; or return 1
+    mkdir -p $shuba_fixture/Assets; or return 1
+    cp -a -- $shuba_project_root/Assets/Demo $shuba_fixture/Assets/Demo; or return 1
     mkdir -p $shuba_fixture/Builds/Android
     cp -a -- $shuba_project_root/Builds/Android/app $shuba_fixture/Builds/Android/app; or return 1
     rm -rf -- $shuba_fixture/Builds/Android/app/.cxx $shuba_fixture/Builds/Android/app/build
@@ -132,6 +134,14 @@ function shuba_generated_test_main
     sed -E 's/(ru_poSize = )[0-9]+/\11/' $shuba_case_root/JuceLibraryCode/BinaryData.h >$shuba_case_root/JuceLibraryCode/BinaryData.h.mutated; or return 1
     mv $shuba_case_root/JuceLibraryCode/BinaryData.h.mutated $shuba_case_root/JuceLibraryCode/BinaryData.h; or return 1
     shuba_generated_test_require_verdict $shuba_case_root false stale-BinaryData; or return 1
+
+    set shuba_case_root (shuba_generated_test_fixture); or return 1
+    shuba_generated_test_replace $shuba_case_root/Shuba.jucer 'Assets/Demo/coat.jxl' 'Assets/Demo/dress.jxl'; or return 1
+    shuba_generated_test_require_verdict $shuba_case_root false duplicated-demo-resource; or return 1
+
+    set shuba_case_root (shuba_generated_test_fixture); or return 1
+    printf 'corrupted bytes' | dd of=$shuba_case_root/Assets/Demo/dress.jxl bs=1 seek=512 conv=notrunc status=none; or return 1
+    shuba_generated_test_require_verdict $shuba_case_root false changed-demo-content; or return 1
 
     set shuba_case_root (shuba_generated_test_fixture); or return 1
     printf 'not png\n' >$shuba_case_root/Builds/Android/app/src/main/res/drawable-ldpi/icon.png

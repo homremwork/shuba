@@ -65,6 +65,8 @@ Run focused test names while developing, but do not close changes to shared cont
 
 ### Verifying a guided workflow
 
+On a new debug installation the [demo catalog](../Assets/Demo/README.md) includes four working photos, two missing photos and a broken storage link. Exercise both working and unavailable previews. The release startup path initializes an empty catalog. Existing catalogs keep their own data when switching builds.
+
 The `[guide]` tests exercise the production renderer in English and Russian. Run them with `build/ci/ci-host/tests/shuba_headless_tests "[guide]"` after building the host preset. The shell integration tests use a fresh temporary catalog, traverse each chapter and compare the files before and after the walkthrough. They run in configurations with the real JPEG XL codec enabled.
 
 When a workflow changes, keep the target on the relevant control, check its instructions in both languages and adjust the example state in [`GuideExample.cpp`](../Source/UI/Guide/GuideExample.cpp) if necessary. Check a narrow portrait screen, a short landscape screen and Back from a form with unsaved edits. Demo builds open the walkthrough from **?** or **More → All guides**.

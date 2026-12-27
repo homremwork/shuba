@@ -7,6 +7,8 @@
 #include "Persistence/CatalogStorage.hpp"
 #include "Persistence/MetadataSchema.hpp"
 
+#include <BinaryData.h>
+
 #include <algorithm>
 #include <array>
 #include <exception>
@@ -435,21 +437,39 @@ void parse_singleton_metadata(CatalogSessionState& state,
 				.timestamps	  = timestamps(now)}}};
 }
 
+// Use the same on-disk format and decoder as imported photos. The other
+// two records intentionally exercise the missing-media recovery workflow.
+[[nodiscard]] std::string_view demo_media(std::string_view photo_id) {
+	using namespace ShubaBinaryData;
+	if (photo_id == "photo-red-dress-main")
+		return {dress_jxl, dress_jxlSize};
+	if (photo_id == "photo-sneakers-main")
+		return {sneakers_jxl, sneakers_jxlSize};
+	if (photo_id == "photo-sold-coat-usable")
+		return {coat_jxl, coat_jxlSize};
+	if (photo_id == "photo-wardrobe-main")
+		return {wardrobe_jxl, wardrobe_jxlSize};
+	return {};
+}
+
 [[nodiscard]] persistence::PhotoEnvelope demo_photo(
 	std::string id, PhotoOwnerType owner_type, std::string owner_id,
 	std::int64_t sort_order, bool is_main, EpochMilliseconds now) {
+	const auto media = demo_media(id);
 	return persistence::PhotoEnvelope{
-		.record =
-			domain::PhotoRecord{.id			   = stable_id(std::move(id)),
-								.owner_type	   = owner_type,
-								.owner_id	   = stable_id(std::move(owner_id)),
-								.sort_order	   = sort_order,
-								.is_main	   = is_main,
-								.width		   = 1200,
-								.height		   = 1600,
-								.encoded_bytes = std::uint64_t{32},
-								.source_mime_type = "image/jpeg",
-								.timestamps		  = timestamps(now)}};
+		.record = domain::PhotoRecord{
+			.id				  = stable_id(std::move(id)),
+			.owner_type		  = owner_type,
+			.owner_id		  = stable_id(std::move(owner_id)),
+			.sort_order		  = sort_order,
+			.is_main		  = is_main,
+			.width			  = 480,
+			.height			  = 640,
+			.encoded_bytes	  = media.empty()
+									? std::nullopt
+									: std::optional<std::uint64_t>{media.size()},
+			.source_mime_type = "image/png",
+			.timestamps		  = timestamps(now)}};
 }
 
 [[nodiscard]] std::vector<persistence::PhotoEnvelope> demo_photos(
@@ -468,13 +488,6 @@ void parse_singleton_metadata(CatalogSessionState& state,
 					   "storage-wardrobe", 1000, true, now)};
 }
 
-[[nodiscard]] bool photo_has_demo_media(std::string_view photo_id) {
-	return photo_id == "photo-red-dress-main"
-		   || photo_id == "photo-sneakers-main"
-		   || photo_id == "photo-sold-coat-usable"
-		   || photo_id == "photo-wardrobe-main";
-}
-
 [[nodiscard]] std::optional<Diagnostic> write_demo_media(
 	const std::filesystem::path& active_catalog_root,
 	std::span<const persistence::PhotoEnvelope> photos) {
@@ -491,26 +504,26 @@ void parse_singleton_metadata(CatalogSessionState& state,
 	}
 
 	for (const persistence::PhotoEnvelope& photo : photos) {
-		if (!photo_has_demo_media(photo.record.id.value()))
+		const auto bytes = demo_media(photo.record.id.value());
+		if (bytes.empty())
 			continue;
 
 		const std::filesystem::path path =
 			media_directory / expected_photo_media_file_name(photo.record.id);
 		std::ofstream output{path, std::ios::binary | std::ios::noreplace};
 		if (!output) {
-			return make_diagnostic(
-				DiagnosticSeverity::RecoverableWarning,
-				"debug_demo_media_unavailable",
-				"Debug demo photo media placeholder could not be created.",
-				path.string());
+			return make_diagnostic(DiagnosticSeverity::RecoverableWarning,
+								   "debug_demo_media_unavailable",
+								   "Demo photo could not be created.",
+								   path.string());
 		}
-		output << "debug-demo-jxl-placeholder\n";
+		output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+		output.close();
 		if (!output) {
-			return make_diagnostic(
-				DiagnosticSeverity::RecoverableWarning,
-				"debug_demo_media_unavailable",
-				"Debug demo photo media placeholder could not be written.",
-				path.string());
+			return make_diagnostic(DiagnosticSeverity::RecoverableWarning,
+								   "debug_demo_media_unavailable",
+								   "Demo photo could not be written.",
+								   path.string());
 		}
 	}
 	return std::nullopt;
@@ -519,7 +532,7 @@ void parse_singleton_metadata(CatalogSessionState& state,
 [[nodiscard]] std::optional<Diagnostic> write_demo_marker(
 	const std::filesystem::path& active_catalog_root) {
 	std::ofstream output{marker_path(active_catalog_root),
-						 std::ios::binary | std::ios::trunc};
+						 std::ios::binary | std::ios::noreplace};
 	if (!output) {
 		return make_diagnostic(DiagnosticSeverity::RecoverableWarning,
 							   "debug_demo_marker_unavailable",

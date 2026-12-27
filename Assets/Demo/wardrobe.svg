@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="480" height="640" viewBox="0 0 480 640">
+  <title>Open oak wardrobe with a clothes rail and folded sweaters</title>
+  <defs>
+    <linearGradient id="wall" x2="1" y2="1">
+      <stop stop-color="#f8efdb"/><stop offset="1" stop-color="#d0c6a9"/>
+    </linearGradient>
+    <linearGradient id="interior" x2="0" y2="1">
+      <stop stop-color="#633b29"/><stop offset=".18" stop-color="#aa7045"/>
+      <stop offset=".55" stop-color="#b67448"/><stop offset="1" stop-color="#93512e"/>
+    </linearGradient>
+    <linearGradient id="oak">
+      <stop stop-color="#e6ab67"/><stop offset=".66" stop-color="#cf8b4e"/><stop offset="1" stop-color="#ae6638"/>
+    </linearGradient>
+    <linearGradient id="door">
+      <stop stop-color="#d6985d"/><stop offset="1" stop-color="#f9d79a"/>
+    </linearGradient>
+    <filter id="shade" x="-.5" y="-.5" width="2" height="2"><feGaussianBlur stdDeviation="11"/></filter>
+    <g id="handle">
+      <ellipse cx="1" cy="3" rx="8" ry="7" fill="#723f25"/>
+      <circle r="7" fill="#3c3a36"/><circle cx="-2" cy="-2" r="2" fill="#e1ae6d"/>
+    </g>
+    <g id="cardigan">
+      <path d="M1 0C-7 -9 5 -10 8 -6Q11 -3 4 3L4 14" stroke="#ded3a9" stroke-width="2.6" fill="none"/>
+      <path d="M-19 38L4 14L32 39" stroke="#e0b782" stroke-width="6" fill="none"/>
+      <path d="M-17 42L-12 17L4 12L9 19L28 36Q43 48 43 90L41 207L-17 201L-30 184Z"/>
+      <path d="M-17 42L-12 17L4 12L8 16L-1 35Z" fill="#fff" opacity=".27"/>
+      <path d="M-7 196L-1 53L8 93L11 206Z" fill="#361826" opacity=".22"/>
+      <path d="M17 37Q29 60 17 102L14 183L40 183" stroke="#341422" stroke-width="2" fill="none" opacity=".3"/>
+      <path d="M30 43L35 138L29 168Z" fill="#fff" opacity=".27"/>
+    </g>
+    <g id="fold">
+      <rect x="0" width="80" height="24" rx="11"/>
+      <path d="M10 6Q21 3 65 6" stroke="#fff" opacity=".33" stroke-linecap="round" stroke-width="4" fill="none"/>
+      <path d="M4 13Q36 18 80 13Q76 23 71 24H9Z" fill="#3a2232" opacity=".2"/>
+    </g>
+    <g id="leftdoor">
+      <path d="M67 52L24 96L19 583L65 555Z" fill="#8f4b29"/>
+      <path d="M66 58L32 94L27 581L67 554Z" fill="url(#door)"/>
+      <path d="M53 109L42 116L39 538L52 530Z" fill="#b66837" opacity=".65"/>
+      <path d="M45 115L42 534" stroke="#d89453" stroke-width="5"/>
+      <use xlink:href="#handle" transform="translate(40 332) scale(.8 1.15)"/>
+    </g>
+  </defs>
+  <rect width="480" height="640" fill="url(#wall)"/>
+  <rect y="507" width="480" height="16" fill="#fff3db"/>
+  <rect y="523" width="480" height="117" fill="#e7bc8c"/>
+  <path d="M-23 303L423 -42H521L-23 447ZM-5 611L512 221V345L12 710Z" fill="#fffbe7" opacity=".58" filter="url(#shade)"/>
+  <rect x="68" y="77" width="375" height="477" fill="#543629" opacity=".4" filter="url(#shade)"/>
+  <ellipse cx="241" cy="565" rx="217" ry="30" fill="#915b3f" opacity=".42" filter="url(#shade)"/>
+  <path d="M72 547L76 581H98L111 546ZM367 547L379 581H402L407 548Z" fill="#8a512e"/>
+  <rect x="61" y="51" width="357" height="505" rx="3" fill="url(#oak)"/>
+  <rect x="79" y="70" width="322" height="458" fill="url(#interior)"/>
+  <path d="M79 70H401V85H92V528H79Z" fill="#362627" opacity=".4"/>
+  <rect x="83" y="103" width="191" height="8" rx="3" fill="#352f2d"/>
+  <path d="M84 105H271" stroke="#fdd490" stroke-width="2"/>
+  <use xlink:href="#cardigan" transform="translate(126 103) scale(.9 1.2)" fill="#335560"/>
+  <use xlink:href="#cardigan" transform="translate(152 103) scale(.91 1.27)" fill="#dbe5e4"/>
+  <use xlink:href="#cardigan" transform="translate(185 103) scale(.94 1.1)" fill="#64937f"/>
+  <use xlink:href="#cardigan" transform="translate(222 103) scale(.94 1.27)" fill="#e4533f"/>
+  <rect x="277" y="74" width="10" height="454" fill="#583224" opacity=".62"/>
+  <rect x="269" y="70" width="12" height="458" fill="#f3b475"/>
+  <use xlink:href="#fold" x="298" y="147" fill="#5b787d"/>
+  <use xlink:href="#fold" x="303" y="124" fill="#efb967"/>
+  <use xlink:href="#fold" x="294" y="101" fill="#e4e6d8"/>
+  <use xlink:href="#fold" x="299" y="263" fill="#e07454"/>
+  <use xlink:href="#fold" x="305" y="240" fill="#9ab4ab"/>
+  <use xlink:href="#fold" x="299" y="217" fill="#476474"/>
+  <rect x="292" y="337" width="97" height="73" rx="3" fill="#e8c89c"/>
+  <rect x="289" y="329" width="103" height="18" rx="3" fill="#ffe9c3"/>
+  <rect x="324" y="361" width="33" height="11" rx="5" fill="#875637"/>
+  <path d="M280 176H402M280 292H402M78 413H270M281 413H402" stroke="#593127" stroke-width="18" opacity=".6"/>
+  <path d="M280 175H402M280 290H402M78 411H270M281 411H402" stroke="#edb370" stroke-width="11"/>
+  <path d="M83 433H395V524H83Z" fill="url(#door)"/>
+  <path d="M83 433H395M83 480H395" stroke="#793b20" stroke-width="3"/>
+  <use xlink:href="#handle" x="235" y="456"/><use xlink:href="#handle" x="235" y="502"/>
+  <rect x="52" y="46" width="376" height="19" rx="4" fill="#f1bf7f"/>
+  <use xlink:href="#leftdoor"/><use xlink:href="#leftdoor" transform="translate(480 0) scale(-1 1)"/>
+  <path d="M70 550H410" stroke="#a86536" stroke-width="7"/>
+</svg>

@@ -1,5 +1,6 @@
 #include "B02TestSupport.hpp"
 #include "Localization/EmbeddedCatalog.hpp"
+#include "Platform/JpegXlPhotoCodec.hpp"
 #include "Platform/LinuxFakes.hpp"
 #include "UI/AppShell/Component.hpp"
 #include "UI/Guide/GuideOverlay.hpp"
@@ -82,6 +83,55 @@ struct ShellFixture final {
 		action();
 	}
 };
+
+TEST_CASE(
+	"Demo media decodes at the recorded size and a second launch preserves it",
+	"[ui][shell][demo][jpeg-xl]") {
+	ShellFixture fixture;
+	const auto load = [&] {
+		return ui::load_catalog_session(
+			{fixture.paths, fixture.identifiers, fixture.clock, true});
+	};
+	auto session = load();
+	REQUIRE(session.demo_catalog_seeded);
+	REQUIRE(session.paths);
+	const auto original = fixture.snapshot();
+	platform::JpegXlInternalPhotoCodec decoder;
+	platform::ProgressCollector events;
+	platform::NeverCancelledToken cancellation;
+	const platform::PlatformOperationContext context{
+		.operation_id	= fixture.identifiers.next_operation_identifier(),
+		.operation_type = platform::ProgressOperationType::PhotoImport};
+	std::size_t missing = 0;
+	std::size_t ready	= 0;
+	for (const auto& entry : session.repository.photos) {
+		const auto& photo = entry.record;
+		const auto& id	  = photo.id.value();
+		CAPTURE(id);
+		const auto path =
+			session.paths->active_catalog_root
+			/ catalog::expected_photo_media_relative_path(photo.id);
+		if (id == "photo-broken-cardigan" || id == "photo-sold-coat-missing") {
+			CHECK_FALSE(std::filesystem::exists(path));
+			++missing;
+			continue;
+		}
+		REQUIRE(std::filesystem::is_regular_file(path));
+		CHECK(photo.encoded_bytes == std::filesystem::file_size(path));
+		const auto decoded = decoder.decode_internal_photo(
+			{.input_path = path}, context, events, cancellation);
+		REQUIRE(decoded.succeeded());
+		CHECK(photo.width == decoded.value->width);
+		CHECK(photo.height == decoded.value->height);
+		++ready;
+	}
+	CHECK(ready == 4);
+	CHECK(missing == 2);
+	const auto reopened = load();
+	CHECK_FALSE(reopened.demo_catalog_seeded);
+	CHECK(reopened.demo_catalog_active);
+	CHECK(fixture.snapshot() == original);
+}
 
 ui::GuideOverlay* active_guide(ui::Component& shell) {
 	for (auto* child : shell.getChildren())

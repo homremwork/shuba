@@ -100,6 +100,14 @@
         <FILE id="embeddedcataloghpp" name="EmbeddedCatalog.hpp" compile="0"
               resource="0" file="Source/Localization/EmbeddedCatalog.hpp"/>
       </GROUP>
+      <GROUP id="demomedia01" name="Demo Media">
+        <FILE id="demodress" name="dress.jxl" compile="0" resource="1" file="Assets/Demo/dress.jxl"/>
+        <FILE id="democoat" name="coat.jxl" compile="0" resource="1" file="Assets/Demo/coat.jxl"/>
+        <FILE id="demosneakers" name="sneakers.jxl" compile="0" resource="1"
+              file="Assets/Demo/sneakers.jxl"/>
+        <FILE id="demowardrobe" name="wardrobe.jxl" compile="0" resource="1"
+              file="Assets/Demo/wardrobe.jxl"/>
+      </GROUP>
       <GROUP id="localizationresources01" name="Localization Resources">
         <FILE id="russianproductioncatalog" name="ru.po" compile="0" resource="1"
               file="Localization/ru.po"/>

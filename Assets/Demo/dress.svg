@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="480" height="640" viewBox="0 0 480 640">
+  <title>Red linen dress on a wooden hanger</title>
+  <defs>
+    <linearGradient id="wall" x2=".95" y2="1">
+      <stop stop-color="#fff5df"/><stop offset="1" stop-color="#d8b8a4"/>
+    </linearGradient>
+    <linearGradient id="linen" x1="0" y1=".1" x2=".95" y2=".6">
+      <stop stop-color="#fa6954"/><stop offset=".37" stop-color="#e84437"/>
+      <stop offset=".74" stop-color="#cc2c2e"/><stop offset="1" stop-color="#a42130"/>
+    </linearGradient>
+    <linearGradient id="folds">
+      <stop stop-color="#bb2531"/><stop offset=".1" stop-color="#fb6049"/>
+      <stop offset=".23" stop-color="#d63734"/><stop offset=".37" stop-color="#fd5744"/>
+      <stop offset=".55" stop-color="#de4033"/><stop offset=".73" stop-color="#ca2930"/>
+      <stop offset=".91" stop-color="#e54339"/><stop offset="1" stop-color="#9f2031"/>
+    </linearGradient>
+    <filter id="shade" x="-.4" y="-.4" width="1.8" height="1.8">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <path id="dress" d="M183 108L144 119Q128 128 111 164L81 218L137 243L158 215Q166 250 162 290Q148 326 130 370L65 531Q112 566 174 570Q315 593 412 532L345 362L316 290Q312 252 322 212L344 241L400 218L366 154Q349 126 337 119L296 108Q237 134 183 108Z"/>
+    <g id="button">
+      <circle cy="1.5" r="5.6" fill="#97182b"/>
+      <circle r="4.3" fill="#ffe5b6"/><path d="M-1 0H1" stroke="#ac673c" stroke-width="1.5"/>
+    </g>
+    <pattern id="weave" width="3" height="3" patternUnits="userSpaceOnUse">
+      <path d="M0 .5H3M1 0V3" stroke="#fff1d2" stroke-width=".5"/>
+    </pattern>
+  </defs>
+  <rect width="480" height="640" fill="url(#wall)"/>
+  <path d="M-30 20L131 -45H321L-70 171ZM0 393L490 175V266L0 480Z" fill="#ffffec" opacity=".39" filter="url(#shade)"/>
+  <path d="M0 241L480 22V47L0 263Z" fill="#b48664" opacity=".12" filter="url(#shade)"/>
+  <use xlink:href="#dress" transform="translate(9 15)" fill="#682d22" opacity=".28" filter="url(#shade)"/>
+  <circle cx="238" cy="50" r="8" fill="#a16b46"/>
+  <path d="M218 58A20 20 0 1 1 247 75Q239 80 239 91" stroke="#53453f" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <path d="M136 138Q148 120 222 91Q238 82 256 91Q325 119 344 138" stroke="#8e502c" stroke-width="16" stroke-linecap="round" fill="none"/>
+  <path d="M140 131Q165 113 228 89Q241 83 255 90L311 116" stroke="#d79c68" stroke-width="5" fill="none"/>
+  <use xlink:href="#dress" fill="url(#linen)"/>
+  <path d="M182 107Q238 132 297 107L286 139L239 200L192 140Z" fill="#93182c"/>
+  <path d="M221 126Q239 129 257 126L254 139H224Z" fill="#f3c7b1"/>
+  <path d="M151 125Q138 151 158 215L137 243L81 218L111 164Q129 130 151 125Z" fill="#f45b46"/>
+  <path d="M158 215L137 243L111 231L146 157Q149 194 171 218L162 282Z" fill="#a51b2c" opacity=".5"/>
+  <path d="M331 131Q347 149 356 197L382 225L344 241L322 212Z" fill="#af202f"/>
+  <path d="M159 284L126 371L65 531Q112 566 174 570Q315 593 412 532L345 362L316 284Z" fill="url(#folds)"/>
+  <path d="M193 286L135 517L150 384Z M293 285Q304 428 344 563Q307 571 299 572Z M261 296L244 574L265 541Z" fill="#901f32" opacity=".37"/>
+  <path d="M218 299L211 568L177 557Z M162 349L109 539L94 527Z M319 323L369 537L384 528Z" fill="#ff9564" opacity=".48"/>
+  <path d="M184 111Q198 150 239 198Q280 155 297 109" stroke="#852038" stroke-width="6" fill="none"/>
+  <path d="M184 109Q198 150 239 195Q280 155 297 108" stroke="#ff8368" stroke-width="3" fill="none"/>
+  <path d="M190 179Q205 213 193 270M289 179Q272 223 288 270M240 197V283M83 214L135 236M346 235L397 214M72 523C157 582 314 579 408 523" stroke="#901c2d" stroke-width="2.3" fill="none" opacity=".7"/>
+  <path d="M85 210L138 232M343 232L394 210M74 519C157 576 314 573 405 519" stroke="#ffb28a" stroke-width="1.6" stroke-dasharray="4 3" fill="none" opacity=".72"/>
+  <use xlink:href="#button" x="239" y="217"/><use xlink:href="#button" x="239" y="245"/>
+  <path d="M159 268Q236 285 318 268L321 298Q231 310 157 296Z" fill="#a11c2e"/>
+  <path d="M159 264Q236 279 317 264L319 288Q234 302 158 288Z" fill="url(#linen)"/>
+  <path d="M199 284Q186 270 148 274L167 302L199 287L217 304L232 277Q213 272 199 284Z" fill="#fd644b"/>
+  <path d="M199 284Q190 325 155 361L176 363L187 381L204 294Q205 335 224 356L233 332L209 285Z" fill="#bd2031"/>
+  <path d="M204 292Q206 323 230 333L239 316Q211 314 208 286Z" fill="#fc5841"/>
+  <rect x="192" y="275" width="17" height="21" rx="6" fill="#e13930"/>
+  <use xlink:href="#dress" fill="url(#weave)" opacity=".14"/>
+</svg>
