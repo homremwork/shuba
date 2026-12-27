@@ -54,6 +54,10 @@ struct TagKeyCandidateGroups final {
 	const domain::AcquisitionData& acquisition,
 	const domain::FinanceData& finance,
 	const localization::Localization& localization);
+[[nodiscard]] juce::String storage_path(
+	const catalog::CatalogRepositoryState& repository,
+	const core::StableIdentifier& id,
+	const localization::Localization& localization);
 [[nodiscard]] std::string storage_label(
 	const catalog::CatalogRepositoryState& repository,
 	const std::optional<core::StableIdentifier>& storage_id,

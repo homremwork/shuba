@@ -145,6 +145,31 @@ ButtonGridComponent& ContentComponent::add_button_grid(
 	return reference;
 }
 
+void ContentComponent::add_choices(
+	ChoiceState& position, localization::Localization& localization,
+	juce::String title, std::vector<ChipGridComponent::Action> options,
+	int columns) {
+	if (std::ranges::any_of(options, [](const auto& option) {
+		return option.label.length() > 16;
+	}))
+		columns = 1;
+	if (options.size() <= 8) {
+		const int height = ChipGridComponent::preferred_height(
+			static_cast<int>(options.size()), columns, title.isNotEmpty());
+		add_chip_grid(std::move(title), std::move(options), columns, height);
+		return;
+	}
+	auto choices = std::make_unique<ChoiceListComponent>(
+		position, localization, std::move(title), std::move(options), columns);
+	choices->height_changed = [this] {
+		if (!rebuilding)
+			resized();
+	};
+	const auto* view = choices.get();
+	add_row(std::move(choices), 0,
+			[view](int width) { return view->preferred_height(width); });
+}
+
 ChipGridComponent& ContentComponent::add_chip_grid(
 	juce::String title, std::vector<ChipGridComponent::Action> actions,
 	int column_count, int height) {
@@ -198,8 +223,11 @@ void ContentComponent::resized() {
 	int y						= bounds.getY();
 	const int width				= bounds.getWidth();
 	for (Row& row : rows) {
-		row.component->setBounds(bounds.getX(), y, width, row.height - 4);
-		y += row.height;
+		const auto height = row.measure
+								? std::max(row.height, row.measure(width) + 8)
+								: row.height;
+		row.component->setBounds(bounds.getX(), y, width, height - 4);
+		y += height;
 	}
 	setSize(std::max(1, getWidth()), std::max(1, y + 8));
 }
@@ -217,9 +245,11 @@ int ContentComponent::viewport_height_hint() const noexcept {
 }
 
 void ContentComponent::add_row(std::unique_ptr<juce::Component> component,
-							   int height) {
+							   int height, std::function<int(int)> measure) {
 	addAndMakeVisible(*component);
-	rows.push_back(Row{.component = std::move(component), .height = height});
+	rows.push_back(Row{.component = std::move(component),
+					   .height	  = height,
+					   .measure	  = std::move(measure)});
 	if (!rebuilding)
 		resized();
 }

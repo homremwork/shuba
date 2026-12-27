@@ -81,6 +81,24 @@ std::string finance_summary(const domain::AcquisitionData& acquisition,
 		profit ? money_summary(profit) : std::string{});
 }
 
+juce::String storage_path(const catalog::CatalogRepositoryState& repository,
+						  const core::StableIdentifier& id,
+						  const localization::Localization& localization) {
+	const auto* storage = catalog::find_storage_envelope(repository, id);
+	if (!storage)
+		return juce_text(localization.missing_storage_label(id.value()));
+	const auto projection = repository.storage_projections.find(id.value());
+	auto path = juce_text(projection != repository.storage_projections.end()
+								  && !projection->second.path_label.empty()
+							  ? projection->second.path_label
+							  : storage->record.display_name);
+	if (domain::is_archived(storage->record))
+		path += juce_text(" · ")
+				+ juce_text(localization.text(
+					localization::MessageId::CatalogShortcutArchived));
+	return path;
+}
+
 std::string storage_label(
 	const catalog::CatalogRepositoryState& repository,
 	const std::optional<core::StableIdentifier>& storage_id,

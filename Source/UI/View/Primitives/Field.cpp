@@ -17,7 +17,8 @@ FieldComponent::FieldComponent(FieldModel model) : field(std::move(model)) {
 	attach(field.editor, field.label, field.placeholder, field.multiline);
 	if (field.currency != nullptr) {
 		field.editor.setKeyboardType(juce::TextInputTarget::decimalKeyboard);
-		attach(*field.currency, field.label + " · " + field.currency_label,
+		attach(*field.currency,
+			   field.label + juce_text(" · ") + field.currency_label,
 			   field.currency_label, false);
 	}
 }

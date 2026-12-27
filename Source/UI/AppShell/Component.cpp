@@ -127,6 +127,7 @@ Component::Component(CatalogSessionState session_state,
 			.catalog_clear_filters =
 				[this] {
 		catalog_filter_state.draft = {};
+		catalog_filter_state.reset_choice_searches();
 		refresh_all();
 	},
 			.catalog_close_filters = [this] { close_catalog_filters(); },
@@ -707,6 +708,7 @@ void Component::show_catalog_storages() {
 void Component::toggle_catalog_filters() {
 	const bool opening_filters = !catalog_filter_state.panel_visible;
 	if (opening_filters) {
+		catalog_filter_state.reset_choice_searches();
 		schedule_catalog_search_focus_release();
 		catalog_filter_state.draft = catalog_filter_state.applied;
 	}

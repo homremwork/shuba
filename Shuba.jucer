@@ -219,6 +219,10 @@
                   file="Source/UI/View/Primitives/Previews.cpp"/>
             <FILE id="previewshpp" name="Previews.hpp" compile="0" resource="0"
                   file="Source/UI/View/Primitives/Previews.hpp"/>
+            <FILE id="choicelistcpp" name="ChoiceList.cpp" compile="1" resource="0"
+                  file="Source/UI/View/Primitives/ChoiceList.cpp"/>
+            <FILE id="choicelisthpp" name="ChoiceList.hpp" compile="0" resource="0"
+                  file="Source/UI/View/Primitives/ChoiceList.hpp"/>
             <FILE id="formscpp" name="Forms.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Forms.cpp"/>
             <FILE id="formshpp" name="Forms.hpp" compile="0" resource="0" file="Source/UI/View/Primitives/Forms.hpp"/>
             <FILE id="fieldcpp" name="Field.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Field.cpp"/>
@@ -228,6 +232,8 @@
             <FILE id="photomanagementhpp" name="PhotoManagement.hpp" compile="0"
                   resource="0" file="Source/UI/View/Primitives/PhotoManagement.hpp"/>
           </GROUP>
+          <FILE id="choicestatehpp" name="ChoiceState.hpp" compile="0" resource="0"
+                file="Source/UI/View/ChoiceState.hpp"/>
           <FILE id="screentextcpp" name="ScreenText.cpp" compile="1" resource="0"
                 file="Source/UI/View/ScreenText.cpp"/>
           <FILE id="screentexthpp" name="ScreenText.hpp" compile="0" resource="0"

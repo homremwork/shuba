@@ -55,8 +55,8 @@ void set_item_summary(PreviewCardContent& card, const domain::ItemRecord& item,
 			juce_text(localization.text(MessageId::CatalogMissingStorage));
 	else if (projection.storage_archived)
 		card.subtitle =
-			juce_text(localization.text(MessageId::CatalogInArchive)) + " · "
-			+ juce_text(projection.storage_display_name);
+			juce_text(localization.text(MessageId::CatalogInArchive))
+			+ juce_text(" · ") + juce_text(projection.storage_display_name);
 	else if (!item.storage_id)
 		card.subtitle =
 			juce_text(localization.text(MessageId::CatalogUnassigned));
@@ -97,7 +97,7 @@ void set_storage_summary(PreviewCardContent& card,
 	}
 	if (!card.location_warning && !storage.location.empty()) {
 		if (card.subtitle.isNotEmpty())
-			card.subtitle += " · ";
+			card.subtitle += juce_text(" · ");
 		card.subtitle += juce_text(storage.location);
 	}
 	if (storage.lifecycle_status == domain::StorageLifecycleStatus::Archived)

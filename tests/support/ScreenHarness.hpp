@@ -78,7 +78,7 @@ struct ScreenHarness final {
 	[[nodiscard]] juce::Button* find(localization::MessageId id) {
 		const auto text = ui::juce_text(loc.text(id));
 		for (auto* button : children<juce::Button>())
-			if (button->getButtonText() == text)
+			if (button->getButtonText() == text || button->getTitle() == text)
 				return button;
 		return nullptr;
 	}

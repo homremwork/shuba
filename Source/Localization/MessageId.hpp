@@ -320,6 +320,7 @@ enum class MessageId : std::uint16_t {
 	FormsIdentityConflict,
 	FormsSaveRetry,
 	FormsSaveFailedTitle,
+	ChoiceSearch,
 	ShellOperationBusy,
 	ShellOperationHeading,
 	ShellOperationCancel,

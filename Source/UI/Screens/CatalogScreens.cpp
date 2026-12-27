@@ -13,29 +13,12 @@
 namespace shuba::ui {
 namespace {
 constexpr int preview_result_row_height		   = 94;
-constexpr std::size_t compact_chip_label_limit = 18U;
-
 [[nodiscard]] ImagePreviewRequestPriority list_preview_priority(
 	std::size_t preview_candidate_index) noexcept {
 	return preview_candidate_index < 8U ? ImagePreviewRequestPriority::Normal
 										: ImagePreviewRequestPriority::Low;
 }
 
-[[nodiscard]] int category_chip_columns(
-	const std::vector<std::string>& labels) noexcept {
-	for (const std::string& label : labels)
-		if (label.size() > compact_chip_label_limit)
-			return 1;
-	return 2;
-}
-
-[[nodiscard]] int storage_chip_columns(
-	const std::vector<catalog::StorageSearchDocument>& storages) noexcept {
-	for (const catalog::StorageSearchDocument& storage : storages)
-		if (storage.projection.display_name.size() > compact_chip_label_limit)
-			return 1;
-	return 2;
-}
 }	 // namespace
 
 void ScreenRenderer::add_list_heading(juce::String title, std::size_t count,
@@ -176,6 +159,7 @@ void ScreenRenderer::build_catalog_content() {
 		filters.onClick = [this] {
 			catalog_filter_state.draft		   = catalog_filter_state.applied;
 			catalog_filter_state.panel_visible = true;
+			catalog_filter_state.reset_choice_searches();
 			refresh_all();
 		};
 	}
@@ -264,13 +248,11 @@ void ScreenRenderer::build_filter_panel() {
 				refresh_all();
 			}});
 		}
-		const int columns = category_chip_columns(categories);
-		content->add_chip_grid(
+		content->add_choices(
+			catalog_filter_state.category_choices, localization,
 			juce_text(
 				localization.text(localization::MessageId::CatalogCategories)),
-			std::move(category_actions), columns,
-			ChipGridComponent::preferred_height(
-				static_cast<int>(categories.size()), columns));
+			std::move(category_actions), 2);
 	}
 
 	std::vector<ChipGridComponent::Action> status_actions;
@@ -322,25 +304,21 @@ void ScreenRenderer::build_filter_panel() {
 		 session.search_index.storages) {
 		const core::StableIdentifier storage_id = storage.projection.id;
 		storage_actions.push_back(ChipGridComponent::Action{
-			.label	  = juce_text(storage.projection.display_name),
+			.label = storage_path(session.repository, storage_id, localization),
 			.selected = catalog_filter_state.draft.storage_id.has_value()
 						&& *catalog_filter_state.draft.storage_id == storage_id,
-			.enabled  = true,
-			.handler  = [this, storage_id] {
+			.enabled = true,
+			.handler = [this, storage_id] {
 			catalog_filter_state.draft.storage_id			   = storage_id;
 			catalog_filter_state.draft.storage_unassigned_only = false;
 			catalog_filter_state.draft.include_nested_storage  = true;
 			refresh_all();
 		}});
 	}
-	const int storage_columns =
-		storage_chip_columns(session.search_index.storages);
-	content->add_chip_grid(
+	content->add_choices(
+		catalog_filter_state.storage_choices, localization,
 		juce_text(localization.text(localization::MessageId::CatalogStorage)),
-		std::move(storage_actions), storage_columns,
-		ChipGridComponent::preferred_height(
-			static_cast<int>(session.search_index.storages.size() + 2U),
-			storage_columns));
+		std::move(storage_actions), 1);
 
 	if (catalog_filter_state.draft.storage_id) {
 		auto& nested = content->add_toggle(

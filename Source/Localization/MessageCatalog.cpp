@@ -736,6 +736,7 @@ constexpr std::array static_message_table{
 				  "Check free space and try saving again."},
 	StaticMessage{MessageId::FormsSaveFailedTitle,
 				  "forms.feedback.failed_title", "Couldn’t save changes"},
+	StaticMessage{MessageId::ChoiceSearch, "choice.search", "Search this list"},
 	StaticMessage{MessageId::ShellOperationBusy, "shell.operation.busy",
 				  "An operation is already in progress."},
 	StaticMessage{MessageId::ShellOperationHeading, "shell.operation.heading",

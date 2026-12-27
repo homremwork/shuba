@@ -275,6 +275,7 @@ add_library(shuba_juce_platform STATIC
 	Source/UI/View/Primitives/PhotoViewerPinchGesture.cpp
 	Source/UI/View/Primitives/Rows.cpp
 	Source/UI/View/Primitives/Previews.cpp
+	Source/UI/View/Primitives/ChoiceList.cpp
 	Source/UI/View/Primitives/Forms.cpp
 	Source/UI/View/Primitives/Field.cpp
 	Source/UI/View/Primitives/PhotoManagement.cpp

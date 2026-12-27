@@ -29,25 +29,6 @@ void add_choices(ContentComponent& content, juce::String label,
 						  height);
 }
 
-[[nodiscard]] juce::String storage_path(
-	const catalog::CatalogRepositoryState& repository,
-	const core::StableIdentifier& id,
-	const localization::Localization& localization) {
-	const auto* storage = catalog::find_storage_envelope(repository, id);
-	if (!storage)
-		return juce_text(localization.missing_storage_label(id.value()));
-	const auto projection = repository.storage_projections.find(id.value());
-	auto path = juce_text(projection != repository.storage_projections.end()
-								  && !projection->second.path_label.empty()
-							  ? projection->second.path_label
-							  : storage->record.display_name);
-	if (domain::is_archived(storage->record))
-		path +=
-			" · "
-			+ juce_text(localization.text(Message::CatalogShortcutArchived));
-	return path;
-}
-
 // Put recently used labels first and preserve the spelling the user saved.
 template<typename Envelopes, typename Classifier>
 [[nodiscard]] std::vector<std::string> recent_labels(const Envelopes& records,
@@ -120,8 +101,11 @@ void ScreenRenderer::add_identity_fields(domain::PhotoOwnerType owner) {
 		expanded = !expanded;
 		refresh_all();
 	};
-	if (!expanded)
+	if (!expanded) {
+		(item ? item_form.choices.classification
+			  : storage_form.choices.classification) = {};
 		return;
+	}
 	auto labels = item ? recent_labels(session.repository.items,
 									   [](const auto& record) -> const auto& {
 		return record.category;
@@ -144,7 +128,9 @@ void ScreenRenderer::add_identity_fields(domain::PhotoOwnerType owner) {
 		}});
 	}
 	if (!choices.empty())
-		add_choices(*content, {}, std::move(choices), 2);
+		content->add_choices(item ? item_form.choices.classification
+								  : storage_form.choices.classification,
+							 localization, {}, std::move(choices), 2);
 }
 
 void ScreenRenderer::add_storage_selector(domain::PhotoOwnerType owner) {
@@ -175,8 +161,10 @@ void ScreenRenderer::add_storage_selector(domain::PhotoOwnerType owner) {
 		expanded = !expanded;
 		refresh_all();
 	};
-	if (!expanded)
+	if (!expanded) {
+		(item ? item_form.choices.storage : storage_form.choices.storage) = {};
 		return;
+	}
 	const auto choose = [this, &selected,
 						 &expanded](std::optional<core::StableIdentifier> id) {
 		selected = std::move(id);
@@ -214,7 +202,9 @@ void ScreenRenderer::add_storage_selector(domain::PhotoOwnerType owner) {
 			  [](const auto& lhs, const auto& rhs) {
 		return lhs.label.compareNatural(rhs.label) < 0;
 	});
-	add_choices(*content, {}, std::move(choices), 1);
+	content->add_choices(
+		item ? item_form.choices.storage : storage_form.choices.storage,
+		localization, {}, std::move(choices), 1);
 }
 
 void ScreenRenderer::add_tag_fields(domain::PhotoOwnerType owner) {
@@ -280,6 +270,8 @@ void ScreenRenderer::add_tag_fields(domain::PhotoOwnerType owner) {
 			expanded = !expanded;
 			refresh_all();
 		};
+		if (!expanded)
+			(item ? item_form.choices.tags : storage_form.choices.tags) = {};
 		if (expanded) {
 			std::set<std::string> seen;
 			std::vector<Choice> choices;
@@ -301,7 +293,9 @@ void ScreenRenderer::add_tag_fields(domain::PhotoOwnerType owner) {
 			};
 			append(item ? groups.item_keys : groups.storage_keys);
 			append(item ? groups.storage_keys : groups.item_keys);
-			add_choices(*content, {}, std::move(choices), 2);
+			content->add_choices(
+				item ? item_form.choices.tags : storage_form.choices.tags,
+				localization, {}, std::move(choices), 2);
 		}
 	}
 	if (tags.size() > 1) {

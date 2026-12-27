@@ -1,4 +1,5 @@
 #include "ScreenHarness.hpp"
+#include "UI/View/ScreenText.hpp"
 
 #include <algorithm>
 #include <string>
@@ -219,4 +220,122 @@ TEST_CASE("A running operation freezes all form mutations", "[ui][forms]") {
 		CHECK_FALSE(button->isEnabled());
 	}
 }
+
+TEST_CASE(
+	"Large storage choices search both the parent and leaf without creating "
+	"the whole catalog of buttons",
+	"[ui][forms][choice-search]") {
+	using namespace shuba;
+	ScreenHarness screen{localization::Language::Russian, 284};
+	catalog::CatalogRepositoryInput input;
+	input.storages.push_back(
+		{.record = {.id = id("house"), .display_name = "Дом"}});
+	for (int i = 0; i < 103; ++i) {
+		const auto number = std::to_string(i);
+		input.storages.push_back(
+			{.record = {.id = id("store-" + number),
+						.display_name =
+							i == 102 ? "Зелёный ящик" : "Storage " + number,
+						.parent_storage_id = id("house")}});
+	}
+	screen.load(std::move(input));
+	screen.item.storage_candidates_expanded = true;
+	screen.route.destination				= ui::RootDestination::ItemForm;
+	const auto draw							= [&] {
+		screen.draw(&ui::ScreenRenderer::build_item_form_content);
+	};
+	draw();
+	const auto full_height = screen.content.getHeight();
+	const auto editors	   = screen.children<juce::TextEditor>();
+	const auto query	   = std::ranges::find_if(editors, [&](auto* editor) {
+		  return editor->getTitle()
+				 == ui::juce_text(screen.loc.text(Message::ChoiceSearch));
+	  });
+	REQUIRE(query != editors.end());
+	const auto input_text = [&](const juce::String& value) {
+		(*query)->setText(value, juce::dontSendNotification);
+		REQUIRE((*query)->onTextChange);
+		(*query)->onTextChange();
+	};
+	REQUIRE(screen.children<ui::ChoiceListComponent>().size() == 1);
+	CHECK(screen.children<juce::Button>().size() < 25);
+	REQUIRE(screen.find(Message::Previous));
+	CHECK_FALSE(screen.find(Message::Previous)->isEnabled());
+	screen.press(Message::Next);
+	CHECK(screen.item.choices.storage.page == 1);
+	screen.press(Message::Previous);
+	CHECK(screen.item.choices.storage.page == 0);
+	input_text("no such storage");
+	CHECK(screen.content.getHeight() < full_height);
+	CHECK_FALSE(screen.find(Message::Next));
+	screen.press(Message::Clear);
+	CHECK(screen.content.getHeight() == full_height);
+	CHECK((*query)->isEmpty());
+	screen.press(Message::Next);
+	input_text(ui::juce_text("ЯЩИК зеленый ДОМ"));
+	CHECK(screen.item.choices.storage.page == 0);
+	CHECK(screen.item.choices.storage.query == "ЯЩИК зеленый ДОМ");
+	CHECK(screen.content.getHeight() < full_height);
+	draw();
+	press_label(screen, ui::juce_text("Дом / Зелёный ящик"));
+	CHECK(screen.item.draft.storage_id == id("store-102"));
+	CHECK_FALSE(screen.item.storage_candidates_expanded);
+	draw();
+	CHECK(screen.item.choices.storage.query.empty());
+	CHECK(screen.children<ui::ChoiceListComponent>().empty());
+}
+
+TEST_CASE(
+	"Category search preserves the active filter page and isolates the catalog "
+	"search",
+	"[ui][forms][choice-search]") {
+	ScreenHarness screen;
+	catalog::CatalogRepositoryInput input;
+	for (int i = 0; i < 15; ++i) {
+		const auto number = std::to_string(i);
+		input.items.push_back({.record = {.id			= id("item-" + number),
+										  .display_name = "Thing",
+										  .category = "category-" + number}});
+	}
+	screen.load(std::move(input));
+	screen.query				 = "original";
+	screen.filters.panel_visible = true;
+	const auto draw				 = [&] {
+		 screen.draw(&ui::ScreenRenderer::build_filter_panel);
+	};
+	draw();
+	screen.press(Message::Next);
+	screen.press(Message::Next);
+	CHECK(screen.filters.category_choices.page == 2);
+	REQUIRE(screen.find(Message::Next));
+	CHECK_FALSE(screen.find(Message::Next)->isEnabled());
+	draw();
+	CHECK(screen.filters.category_choices.page == 2);
+	auto editors = screen.children<juce::TextEditor>();
+	REQUIRE(editors.size() == 1);
+	editors.front()->setText("category-1", juce::dontSendNotification);
+	editors.front()->onTextChange();
+	press_label(screen, "category-14");
+	CHECK(screen.filters.draft.categories
+		  == std::vector<std::string>{"category-14"});
+	CHECK(screen.filters.applied.categories.empty());
+	CHECK(screen.query == "original");
+	draw();
+	CHECK(screen.filters.category_choices.query == "category-1");
+	press_label(screen, "category-14");
+	CHECK(screen.filters.draft.categories.empty());
+}
 }	 // namespace
+
+TEST_CASE("Archived storage paths render Unicode separators exactly once",
+		  "[ui][forms][choice-search]") {
+	ScreenHarness screen;
+	screen.load(
+		{.storages = {
+			 {.record = {.id		   = id("box"),
+						 .display_name = "Коробка",
+						 .lifecycle_status =
+							 domain::StorageLifecycleStatus::Archived}}}});
+	CHECK(ui::storage_path(screen.session.repository, id("box"), screen.loc)
+		  == ui::juce_text("Коробка · Archived"));
+}

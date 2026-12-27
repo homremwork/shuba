@@ -8,6 +8,7 @@
 #include "UI/Session/EntityEditTypes.hpp"
 #include "UI/Session/ItemFinanceFields.hpp"
 #include "UI/Session/PhotoSessionTypes.hpp"
+#include "UI/View/ChoiceState.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -94,6 +95,19 @@ struct CatalogFilterState final {
 	catalog::StorageSearchFilters storage_filters;
 	ResultListState catalog_list;
 	ResultListState storage_list;
+	ChoiceState category_choices;
+	ChoiceState storage_choices;
+
+	void reset_choice_searches() {
+		category_choices = {};
+		storage_choices	 = {};
+	}
+};
+
+struct FormChoices final {
+	ChoiceState classification;
+	ChoiceState storage;
+	ChoiceState tags;
 };
 
 struct FormErrors final {
@@ -110,6 +124,7 @@ struct ItemFormState final {
 	ItemDraft draft;
 	ItemDraft initial;
 	FormErrors errors;
+	FormChoices choices;
 	FormMode mode{FormMode::Create};
 	std::vector<PendingPhotoSource> pending_photos;
 	ManagedPhotoDeckState photo_deck;
@@ -126,6 +141,7 @@ struct StorageFormState final {
 	StorageDraft draft;
 	StorageDraft initial;
 	FormErrors errors;
+	FormChoices choices;
 	FormMode mode{FormMode::Create};
 	std::vector<PendingPhotoSource> pending_photos;
 	ManagedPhotoDeckState photo_deck;

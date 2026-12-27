@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Domain/Domain.hpp"
+#include "UI/View/Primitives/ChoiceList.hpp"
 #include "UI/View/Primitives/Field.hpp"
 #include "UI/View/Primitives/Forms.hpp"
 #include "UI/View/Primitives/Palette.hpp"
@@ -55,6 +56,11 @@ public:
 	ButtonGridComponent& add_button_grid(
 		juce::String title, std::vector<ButtonGridComponent::Action> actions,
 		int column_count, int height);
+	void add_choices(ChoiceState& position,
+					 localization::Localization& localization,
+					 juce::String title,
+					 std::vector<ChipGridComponent::Action> options,
+					 int columns);
 	ChipGridComponent& add_chip_grid(
 		juce::String title, std::vector<ChipGridComponent::Action> actions,
 		int column_count, int height);
@@ -78,9 +84,11 @@ private:
 	struct Row final {
 		std::unique_ptr<juce::Component> component;
 		int height{};
+		std::function<int(int)> measure;
 	};
 
-	void add_row(std::unique_ptr<juce::Component> component, int height);
+	void add_row(std::unique_ptr<juce::Component> component, int height,
+				 std::function<int(int)> measure = {});
 
 	std::vector<Row> rows;
 	bool rebuilding{};
