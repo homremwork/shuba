@@ -156,6 +156,7 @@ add_library(shuba_core
 	Source/Persistence/CatalogStorage.cpp
 	Source/Persistence/JsonlCatalog.cpp
 	Source/Persistence/MetadataSchema.cpp
+	Source/UI/Session/CatalogSettingsSession.cpp
 	Source/UI/Session/CatalogStartupSession.cpp
 	Source/UI/Session/AndroidPreviousExitArtifacts.cpp
 	Source/UI/Session/StartupRecoverySession.cpp

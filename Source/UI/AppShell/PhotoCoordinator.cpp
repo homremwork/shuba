@@ -371,7 +371,8 @@ void PhotoCoordinator::request_export_photo(
 					.photo		  = {session.repository, photo_id},
 					.paths		  = *session.paths,
 					.destination  = std::move(*result.value),
-					.jpeg_quality = 90},
+					.jpeg_quality = static_cast<std::uint8_t>(
+						session.settings.jpeg_export.quality)},
 				[this, lifetime](OperationRunner::CompletionResult completion) {
 			const auto operation_lease =
 				CallbackLifetimeLease::try_acquire(lifetime);

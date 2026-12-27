@@ -311,6 +311,10 @@
                 compile="0" resource="0" file="Source/UI/Session/AndroidPreviousExitArtifacts.hpp"/>
           <FILE id="catalogsessionstatehpp" name="CatalogSessionState.hpp" compile="0"
                 resource="0" file="Source/UI/Session/CatalogSessionState.hpp"/>
+          <FILE id="catalogsettingssessioncpp" name="CatalogSettingsSession.cpp"
+                compile="1" resource="0" file="Source/UI/Session/CatalogSettingsSession.cpp"/>
+          <FILE id="catalogsettingssessionhpp" name="CatalogSettingsSession.hpp"
+                compile="0" resource="0" file="Source/UI/Session/CatalogSettingsSession.hpp"/>
           <FILE id="catalogstartupsessioncpp" name="CatalogStartupSession.cpp"
                 compile="1" resource="0" file="Source/UI/Session/CatalogStartupSession.cpp"/>
           <FILE id="catalogstartupsessionhpp" name="CatalogStartupSession.hpp"

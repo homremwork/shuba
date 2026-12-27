@@ -261,9 +261,10 @@ void parse_singleton_metadata(CatalogSessionState& state,
 			std::move(details)));
 	}
 
-	const persistence::SchemaReadResult<persistence::SettingsRecord> settings =
-		persistence::parse_settings_json(settings_json);
-	if (!settings.succeeded()) {
+	auto settings = persistence::parse_settings_json(settings_json);
+	if (settings.succeeded()) {
+		state.settings = std::move(*settings.value);
+	} else {
 		std::string details;
 		if (settings.diagnostic) {
 			details = settings.diagnostic->message + ": "

@@ -60,7 +60,10 @@ struct ShellFixture final {
 	}
 
 	void press(juce::Component& parent, Message message) {
-		const auto text	 = ui::juce_text(loc.text(message));
+		press(parent, ui::juce_text(loc.text(message)));
+	}
+
+	void press(juce::Component& parent, const juce::String& text) {
 		const auto visit = [&](auto&& self,
 							   juce::Component& component) -> juce::Button* {
 			for (auto* child : component.getChildren()) {
@@ -597,6 +600,69 @@ TEST_CASE("Only the picker opened by the current draft can update it",
 	}
 	picker.callbacks.back()(cancelled);
 	CHECK(fixture.snapshot() == before);
+}
+
+TEST_CASE("JPEG exports use the active catalog quality after reload",
+		  "[ui][shell][settings][jpeg-xl]") {
+	ShellFixture fixture;
+	platform::LinuxFakeDocumentExportService exports;
+	platform::JpegXlInternalPhotoCodec decoder;
+	auto session = ui::load_catalog_session(
+		{fixture.paths, fixture.identifiers, fixture.clock, true});
+	REQUIRE(session.demo_catalog_seeded);
+	const auto root = session.paths->active_catalog_root;
+	std::ofstream{root / "settings.json"} << R"({"jpegExport":{"quality":24}})";
+	session = ui::reload_catalog_session(std::move(session));
+	REQUIRE(session.ready_for_browsing());
+	const auto output	= fixture.files.root() / "export.jpg";
+	const auto expected = fixture.files.root() / "expected.jpg";
+	platform::ProgressCollector events;
+	platform::NeverCancelledToken cancellation;
+	const platform::PlatformOperationContext context{
+		.operation_id	= fixture.identifiers.next_operation_identifier(),
+		.operation_type = platform::ProgressOperationType::JpegExport};
+	const auto photo =
+		core::StableIdentifier::try_create_file_safe("photo-red-dress-main")
+			.value();
+	const auto decoded = decoder.decode_internal_photo(
+		{.input_path =
+			 root / catalog::expected_photo_media_relative_path(photo)},
+		context, events, cancellation);
+	REQUIRE(decoded.succeeded());
+	platform::JuceJpegExportService jpeg;
+	REQUIRE(jpeg.write_jpeg({.pixels	  = *decoded.value,
+							 .output_path = expected,
+							 .quality	  = 24},
+							context, events, cancellation)
+				.succeeded());
+	exports.script_export_destination_success(
+		platform::make_local_file_destination(output));
+	ui::Component shell(std::move(session),
+						{.internal_photo_codec			= decoder,
+						 .path_provider					= fixture.paths,
+						 .android_previous_exit_service = fixture.previous,
+						 .localization					= fixture.loc,
+						 .app_version					= "test",
+						 .platform_name					= "host",
+						 .document_export				= &exports});
+	shell.setSize(360, 680);
+	fixture.press(shell, ui::juce_text("Red linen dress / Красное платье"));
+	wait_for_control(shell, Target::Carousel);
+	auto* carousel = dynamic_cast<juce::Button*>(
+		ui::find_guide_target(shell, Target::Carousel));
+	REQUIRE(carousel);
+	const auto open = carousel->onClick;
+	REQUIRE(open);
+	open();
+	wait_for_control(shell, Target::PhotoExport);
+	fixture.press(shell, Message::DetailsExportPhoto);
+	wait_for_control(shell, Target::PhotoExport);
+	const auto snapshot = fixture.snapshot();
+	REQUIRE(snapshot.contains(output.string()));
+	REQUIRE(snapshot.contains(expected.string()));
+	CHECK(snapshot.at(output.string()).size()
+		  == snapshot.at(expected.string()).size());
+	CHECK((snapshot.at(output.string()) == snapshot.at(expected.string())));
 }
 
 void press_copy(ui::Component& shell) {

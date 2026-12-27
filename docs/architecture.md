@@ -84,6 +84,8 @@ The app-private container also separates the active catalog, full-catalog rollba
 
 [`ManifestRecord`](../Source/Persistence/MetadataSchema.hpp:124) and [`SettingsRecord`](../Source/Persistence/MetadataSchema.hpp:144) are singleton JSON documents. Item, storage, and photo records use one JSON object per JSONL line. This allows tolerant loading and localized quarantine rather than all-or-nothing parsing.
 
+The [settings session](../Source/UI/Session/CatalogSettingsSession.cpp) carries the validated catalog currency label and JPEG export quality into the app. A successful reload replaces both. The exporter uses this quality for new JPEGs. Editing checks the active catalog ID and original settings under the metadata gate, preserves raw extension fields on the settings object and within `jpegExport`, and compares the parsed temporary document with the requested values before replacement. Unchanged settings skip the write. [Settings tests](../tests/CatalogSettingsTests.cpp) cover stale edits and failed writes.
+
 [`EntityEnvelope`](../Source/Persistence/MetadataSchema.hpp:84) preserves top-level unknown fields for item, storage, and photo records through a map of raw JSON values. This is a forward-compatibility boundary, not permission to partially reinterpret malformed known nested values. Preserve opaque unknown values on read/write; add a schema migration only when the project can define and test the conversion.
 
 ### Writes, loading, and fatal states
