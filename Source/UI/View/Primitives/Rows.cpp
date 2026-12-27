@@ -96,15 +96,16 @@ void RowButtonComponent::paintButton(juce::Graphics& graphics, bool highlighted,
 		isEnabled() ? highlight : muted_text_colour().withAlpha(0.58f);
 	const float font_height = link ? 14.5f : 16.0f;
 	auto text_bounds		= getLocalBounds().reduced(link ? 4 : 12, 4);
-	if (icon != Icon::None) {
+	const bool disclosure	= !link && (icon == Icon::Down || icon == Icon::Up);
+	if (icon != Icon::None && !disclosure) {
 		draw_icon(graphics, icon,
 				  text_bounds.removeFromLeft(link ? 18 : 22).toFloat(), colour);
 		text_bounds.removeFromLeft(link ? 5 : 10);
 	}
 	if (!link && isEnabled())
-		draw_icon(graphics, Icon::Forward,
-				  text_bounds.removeFromRight(17).toFloat(),
-				  muted_text_colour());
+		draw_icon(graphics, disclosure ? icon : Icon::Forward,
+				  text_bounds.removeFromRight(18).toFloat(),
+				  disclosure ? highlight : muted_text_colour());
 
 	graphics.setColour(
 		link || !isEnabled() || icon == Icon::Warning ? colour : text_colour());
@@ -185,27 +186,4 @@ void RowButtonComponent::mouseUp(const juce::MouseEvent& event) {
 	juce::Button::mouseUp(event);
 }
 
-TouchSafeToggleButton::TouchSafeToggleButton(const juce::String& text_value)
-	: juce::ToggleButton(text_value) {
-	setBufferedToImage(true);
-}
-
-void TouchSafeToggleButton::mouseDown(const juce::MouseEvent& event) {
-	touch_activation_guard.begin(event);
-	juce::Button::mouseDown(event);
-}
-
-void TouchSafeToggleButton::mouseDrag(const juce::MouseEvent& event) {
-	touch_activation_guard.update(event);
-	juce::Button::mouseDrag(event);
-}
-
-void TouchSafeToggleButton::mouseUp(const juce::MouseEvent& event) {
-	if (touch_activation_guard.consume_suppressed_release(event)) {
-		setState(juce::Button::buttonNormal);
-		return;
-	}
-
-	juce::Button::mouseUp(event);
-}
 }	 // namespace shuba::ui

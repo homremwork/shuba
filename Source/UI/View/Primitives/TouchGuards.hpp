@@ -16,4 +16,31 @@ private:
 	bool tracking_touch_like{};
 	bool suppress_release{};
 };
+// Scrollable pages must ignore the release that ends a swipe, even when
+// the pointer finishes inside the original control.
+template<typename Button>
+class TouchSafeButton final : public Button {
+public:
+	using Button::Button;
+
+private:
+	void mouseDown(const juce::MouseEvent& event) override {
+		guard.begin(event);
+		Button::mouseDown(event);
+	}
+	void mouseDrag(const juce::MouseEvent& event) override {
+		guard.update(event);
+		Button::mouseDrag(event);
+	}
+	void mouseUp(const juce::MouseEvent& event) override {
+		if (guard.consume_suppressed_release(event)) {
+			this->setState(juce::Button::buttonNormal);
+			return;
+		}
+		Button::mouseUp(event);
+	}
+	TouchScrollActivationGuard guard;
+};
+using TouchSafeToggleButton = TouchSafeButton<juce::ToggleButton>;
+using TouchSafeTextButton	= TouchSafeButton<juce::TextButton>;
 }	 // namespace shuba::ui

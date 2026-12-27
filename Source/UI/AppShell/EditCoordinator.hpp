@@ -62,9 +62,9 @@ public:
 	void set_storage_pending_photo_as_main(std::size_t pending_photo_index);
 	void save_item_form();
 	void save_storage_form();
-	void apply_entity_edit_result(EntityEditResult result);
 
 private:
+	void apply_entity_edit_result(EntityEditResult result);
 	bool validate_required_fields(FormErrors& errors, std::string_view name,
 								  std::string_view classification,
 								  const std::vector<domain::TagRow>& tags,

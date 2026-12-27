@@ -106,7 +106,7 @@ void ScreenRenderer::add_listing_and_finance_fields() {
 	juce::Button& listing = content->add_button(
 		text(item_form.listing_expanded ? Message::FormsListingCollapse
 										: Message::FormsListingExpand),
-		52);
+		52, item_form.listing_expanded ? Icon::Up : Icon::Down);
 	listing.setEnabled(enabled);
 	listing.onClick = [this] {
 		item_form.listing_expanded = !item_form.listing_expanded;
@@ -128,7 +128,7 @@ void ScreenRenderer::add_listing_and_finance_fields() {
 	juce::Button& finance = content->add_button(
 		text(item_form.finance_expanded ? Message::FormsFinanceCollapse
 										: Message::FormsFinanceExpand),
-		52);
+		52, item_form.finance_expanded ? Icon::Up : Icon::Down);
 	finance.setEnabled(enabled);
 	finance.onClick = [this] {
 		item_form.finance_expanded = !item_form.finance_expanded;

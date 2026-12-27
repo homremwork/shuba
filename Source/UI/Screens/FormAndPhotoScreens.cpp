@@ -2,128 +2,345 @@
 #include "UI/AppShell/ScreenRenderer.hpp"
 #include "UI/AppShell/ContentComponent.hpp"
 #include "UI/View/ScreenText.hpp"
-
-#include "UI/Session/EntityEditSession.hpp"
 #include "UI/Session/PhotoSession.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <functional>
+#include <map>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace shuba::ui {
 namespace {
+using Message = localization::MessageId;
+using Owner	  = domain::PhotoOwnerType;
+using Choice  = ChipGridComponent::Action;
 constexpr ImagePreviewSize viewer_preview_target_size{.max_width  = 640U,
 													  .max_height = 420U};
 
-template<typename Content>
-void add_status_rows(
-	Content& content, domain::ItemStatus selected_status,
-	localization::Localization& localization,
-	const std::function<void(domain::ItemStatus)>& choose_status,
-	bool enabled = true) {
-	content.add_direct_choice_grid(
-		juce_text(localization.text(localization::MessageId::FormsItemStatus)),
-		{DirectChoiceGridComponent::Choice{
-			 .label	   = juce_text(localization.text(
-				 localization::MessageId::FormsItemStatusDraft)),
-			 .selected = selected_status == domain::ItemStatus::Draft,
-			 .enabled  = enabled,
-			 .handler =
-				 [choose_status] { choose_status(domain::ItemStatus::Draft); }},
-		 DirectChoiceGridComponent::Choice{
-			 .label	   = juce_text(localization.text(
-				 localization::MessageId::FormsItemStatusPlannedShort)),
-			 .selected = selected_status == domain::ItemStatus::Planned,
-			 .enabled  = enabled,
-			 .handler =
-				 [choose_status] {
-		choose_status(domain::ItemStatus::Planned);
-	}},
-		 DirectChoiceGridComponent::Choice{
-			 .label	   = juce_text(localization.text(
-				 localization::MessageId::FormsItemStatusListedShort)),
-			 .selected = selected_status == domain::ItemStatus::Listed,
-			 .enabled  = enabled,
-			 .handler =
-				 [choose_status] {
-		choose_status(domain::ItemStatus::Listed);
-	}},
-		 DirectChoiceGridComponent::Choice{
-			 .label	   = juce_text(localization.text(
-				 localization::MessageId::FormsItemStatusSold)),
-			 .selected = selected_status == domain::ItemStatus::Sold,
-			 .enabled  = enabled,
-			 .handler =
-				 [choose_status] { choose_status(domain::ItemStatus::Sold); }},
-		 DirectChoiceGridComponent::Choice{
-			 .label	   = juce_text(localization.text(
-				 localization::MessageId::FormsItemStatusArchivedShort)),
-			 .selected = selected_status == domain::ItemStatus::Archived,
-			 .enabled  = enabled,
-			 .handler =
-				 [choose_status] {
-		choose_status(domain::ItemStatus::Archived);
-	}}},
-		DirectChoiceGridComponent::preferred_height());
+void add_choices(ContentComponent& content, juce::String label,
+				 std::vector<Choice> choices, int columns) {
+	const auto height = ChipGridComponent::preferred_height(
+		static_cast<int>(choices.size()), columns, label.isNotEmpty());
+	content.add_chip_grid(std::move(label), std::move(choices), columns,
+						  height);
 }
-template<typename Content>
-void add_tag_rows(Content& content, std::vector<domain::TagRow>& tags,
-				  localization::Localization& localization,
-				  const std::function<void()>& refresh) {
-	content.add_label(juce_text(tag_row_count_summary(tags)), 38,
-					  panel_colour(), true);
-	if (tags.empty())
-		content.add_label(juce_text(localization.text(
-							  localization::MessageId::FormsTagsEmpty)),
-						  50, panel_colour());
 
-	for (std::size_t index = 0; index < tags.size(); ++index) {
-		content.add_tag_editor_row(
-			index, tags[index], localization,
-			[&tags](std::size_t changed_index, domain::TagRow changed_tag) {
-			if (changed_index < tags.size())
-				tags[changed_index] = std::move(changed_tag);
-		}, [&tags, refresh](std::size_t removed_index) {
-			if (removed_index >= tags.size())
-				return;
-			tags.erase(tags.begin()
-					   + static_cast<std::ptrdiff_t>(removed_index));
-			refresh();
-		}, 52);
+[[nodiscard]] juce::String storage_path(
+	const catalog::CatalogRepositoryState& repository,
+	const core::StableIdentifier& id,
+	const localization::Localization& localization) {
+	const auto* storage = catalog::find_storage_envelope(repository, id);
+	if (!storage)
+		return juce_text(localization.missing_storage_label(id.value()));
+	const auto projection = repository.storage_projections.find(id.value());
+	auto path = juce_text(projection != repository.storage_projections.end()
+								  && !projection->second.path_label.empty()
+							  ? projection->second.path_label
+							  : storage->record.display_name);
+	if (domain::is_archived(storage->record))
+		path +=
+			" · "
+			+ juce_text(localization.text(Message::CatalogShortcutArchived));
+	return path;
+}
+
+// Put recently used labels first and preserve the spelling the user saved.
+template<typename Envelopes, typename Classifier>
+[[nodiscard]] std::vector<std::string> recent_labels(const Envelopes& records,
+													 Classifier classifier) {
+	std::map<std::string, core::EpochMilliseconds> timestamps;
+	for (const auto& entry : records) {
+		const auto& label = classifier(entry.record);
+		if (!domain::has_non_whitespace(label))
+			continue;
+		const auto [found, inserted] =
+			timestamps.try_emplace(label, entry.record.timestamps.updated_at);
+		if (!inserted)
+			found->second =
+				std::max(found->second, entry.record.timestamps.updated_at);
 	}
-
-	content.add_inline_buttons(
-		juce_text(localization.text(localization::MessageId::FormsTagsTitle)),
-		{InlineButtonRowComponent::Action{
-			 .label = juce_text(
-				 localization.text(localization::MessageId::FormsTagsAddRow)),
-			 .handler =
-				 [&tags, refresh] {
-		tags.push_back(domain::TagRow{});
-		refresh();
-	}},
-		 InlineButtonRowComponent::Action{
-			 .label = juce_text(
-				 localization.text(localization::MessageId::FormsTagsClearAll)),
-			 .handler =
-				 [&tags, refresh] {
-		tags.clear();
-		refresh();
-	},
-			 .enabled = !tags.empty()}},
-		40);
+	std::vector<std::string> labels;
+	for (const auto& entry : timestamps)
+		labels.push_back(entry.first);
+	std::ranges::stable_sort(
+		labels, [&timestamps](const auto& left, const auto& right) {
+		return timestamps.at(left) > timestamps.at(right);
+	});
+	return labels;
 }
 }	 // namespace
 
-void ScreenRenderer::build_item_form_content() {
-	const bool mutation_allowed = !shell_operation_state.active();
-	std::optional<domain::PhotoOwner> owner;
-	if (item_form.mode == FormMode::Edit && item_form.draft.existing_id) {
-		owner = domain::PhotoOwner{.type = domain::PhotoOwnerType::Item,
-								   .id	 = *item_form.draft.existing_id};
+void ScreenRenderer::add_identity_fields(domain::PhotoOwnerType owner) {
+	const auto text = [this](Message id) {
+		return juce_text(localization.text(id));
+	};
+	const bool item	   = owner == Owner::Item;
+	const bool enabled = !shell_operation_state.active();
+	auto& errors	   = item ? item_form.errors : storage_form.errors;
+	auto& name = item ? editors.item_name_editor : editors.storage_name_editor;
+	auto& classifier =
+		item ? editors.item_category_editor : editors.storage_type_editor;
+	auto& expanded = item ? item_form.category_candidates_expanded
+						  : storage_form.type_candidates_expanded;
+	content->add_field(
+		{.editor	  = name,
+		 .label		  = text(item ? Message::FormsItemDisplayName
+								  : Message::FormsStorageDisplayName),
+		 .placeholder = text(item ? Message::FormsItemNameExample
+								  : Message::FormsStorageNameExample),
+		 .enabled	  = enabled,
+		 .error =
+			 errors.name ? text(Message::FormsNameRequired) : juce::String{},
+		 .dismiss_error = [&errors] { errors.name = false; }});
+	content->add_field(
+		{.editor		= classifier,
+		 .label			= text(item ? Message::FormsItemCategory
+									: Message::FormsStorageType),
+		 .placeholder	= text(item ? Message::FormsCategoryExample
+									: Message::FormsTypeExample),
+		 .enabled		= enabled,
+		 .error			= errors.classification
+							  ? text(item ? Message::FormsCategoryRequired
+										  : Message::FormsTypeRequired)
+							  : juce::String{},
+		 .dismiss_error = [&errors] { errors.classification = false; }});
+	if (item ? session.repository.items.empty()
+			 : session.repository.storages.empty())
+		return;
+	auto& button =
+		content->add_button(text(item ? Message::FormsSuggestedCategories
+									  : Message::FormsSuggestedTypes),
+							50, expanded ? Icon::Up : Icon::Down);
+	button.setEnabled(enabled);
+	button.onClick = [this, &expanded] {
+		expanded = !expanded;
+		refresh_all();
+	};
+	if (!expanded)
+		return;
+	auto labels = item ? recent_labels(session.repository.items,
+									   [](const auto& record) -> const auto& {
+		return record.category;
+	})
+					   : recent_labels(session.repository.storages,
+									   [](const auto& record) -> const auto& {
+		return record.storage_type;
+	});
+	std::vector<Choice> choices;
+	for (const auto& label : labels) {
+		choices.push_back(
+			{.label	   = juce_text(label),
+			 .selected = classifier.getText() == juce_text(label),
+			 .enabled  = enabled,
+			 .handler  = [this, &expanded, &classifier, &errors, label] {
+			 classifier.setText(juce_text(label), juce::dontSendNotification);
+			 expanded			   = false;
+			 errors.classification = false;
+			 refresh_all();
+		}});
 	}
+	if (!choices.empty())
+		add_choices(*content, {}, std::move(choices), 2);
+}
+
+void ScreenRenderer::add_storage_selector(domain::PhotoOwnerType owner) {
+	const bool item	   = owner == Owner::Item;
+	const bool enabled = !shell_operation_state.active();
+	auto& selected	   = item ? item_form.draft.storage_id
+							  : storage_form.draft.parent_storage_id;
+	auto& expanded	   = item ? item_form.storage_candidates_expanded
+							  : storage_form.parent_candidates_expanded;
+	const auto unassigned =
+		juce_text(localization.text(item ? Message::FormsStorageUnassigned
+										 : Message::FormsStorageNoParent));
+	const auto& repository = session.repository;
+	content->add_heading(
+		{.title = juce_text(localization.text(item ? Message::CatalogStorage
+												   : Message::FormsParent))});
+	const auto label = selected
+						   ? storage_path(repository, *selected, localization)
+						   : unassigned;
+	if (!selected && repository.storages.empty()) {
+		content->add_label(label, 48);
+		return;
+	}
+	auto& button = content->add_button(label, selected ? 62 : 52,
+									   expanded ? Icon::Up : Icon::Storage);
+	button.setEnabled(enabled);
+	button.onClick = [this, &expanded] {
+		expanded = !expanded;
+		refresh_all();
+	};
+	if (!expanded)
+		return;
+	const auto choose = [this, &selected,
+						 &expanded](std::optional<core::StableIdentifier> id) {
+		selected = std::move(id);
+		expanded = false;
+		refresh_all();
+	};
+	std::vector<Choice> choices;
+	choices.push_back({.label	 = unassigned,
+					   .selected = !selected,
+					   .enabled	 = enabled,
+					   .handler	 = [choose] { choose(std::nullopt); }});
+	std::set<std::string> excluded;
+	if (!item && storage_form.draft.existing_id) {
+		const auto& own_id = storage_form.draft.existing_id->value();
+		excluded.insert(own_id);
+		const auto own = repository.storage_projections.find(own_id);
+		if (own != repository.storage_projections.end())
+			for (const auto& child : own->second.nested_descendant_storage_ids)
+				excluded.insert(child.value());
+	}
+	for (const auto& storage : repository.storages) {
+		const auto& id = storage.record.id;
+		if (excluded.contains(id.value()))
+			continue;
+		const auto projection = repository.storage_projections.find(id.value());
+		if (!item && projection != repository.storage_projections.end()
+			&& projection->second.has_parent_cycle)
+			continue;
+		choices.push_back({.label = storage_path(repository, id, localization),
+						   .selected = selected == id,
+						   .enabled	 = enabled,
+						   .handler	 = [choose, id] { choose(id); }});
+	}
+	std::sort(choices.begin() + 1, choices.end(),
+			  [](const auto& lhs, const auto& rhs) {
+		return lhs.label.compareNatural(rhs.label) < 0;
+	});
+	add_choices(*content, {}, std::move(choices), 1);
+}
+
+void ScreenRenderer::add_tag_fields(domain::PhotoOwnerType owner) {
+	const bool item	   = owner == Owner::Item;
+	const bool enabled = !shell_operation_state.active();
+	auto& tags		   = item ? item_form.draft.tags : storage_form.draft.tags;
+	auto& expanded	   = item ? item_form.tag_candidates_expanded
+							  : storage_form.tag_candidates_expanded;
+	auto& confirming =
+		item ? item_form.confirm_clear_tags : storage_form.confirm_clear_tags;
+	auto& errors	= item ? item_form.errors : storage_form.errors;
+	const auto text = [this](Message id) {
+		return juce_text(localization.text(id));
+	};
+	content->add_heading(
+		{.title	  = text(Message::FormsTagsTitle),
+		 .count	  = juce::String(static_cast<juce::int64>(tags.size())),
+		 .action  = text(Message::FormsTagsAddRow),
+		 .icon	  = Icon::Add,
+		 .handler = enabled ? std::function<void()>{[this, &tags, &confirming] {
+		confirming = false;
+		tags.emplace_back();
+		refresh_all();
+	}}
+							: std::function<void()>{}});
+	editors.invalid_tag_key = nullptr;
+	for (std::size_t index = 0; index < tags.size(); ++index) {
+		const bool invalid = errors.tag == index;
+		auto& row		   = content->add_tag_editor_row(
+			 index, tags[index], localization,
+			 [&tags, &errors](std::size_t position, domain::TagRow tag) {
+			 if (position >= tags.size())
+				 return;
+			 if (position == errors.tag && !domain::is_blank_tag_key(tag.key))
+				 errors.tag.reset();
+			 tags[position] = std::move(tag);
+		 },
+			 [this, &tags, &errors, &confirming](std::size_t position) {
+			 if (position >= tags.size())
+				 return;
+			 tags.erase(tags.begin() + static_cast<std::ptrdiff_t>(position));
+			 if (errors.tag == position)
+				 errors.tag.reset();
+			 else if (errors.tag && *errors.tag > position)
+				 --*errors.tag;
+			 confirming = false;
+			 refresh_all();
+		 },
+			 TagRowEditorComponent::height
+				 + (invalid ? TagRowEditorComponent::error_height : 0),
+			 enabled);
+		if (invalid) {
+			row.show_key_error();
+			editors.invalid_tag_key = &row.key_input();
+		}
+	}
+	const auto groups = derive_tag_key_candidate_groups(session.repository);
+	if (!groups.item_keys.empty() || !groups.storage_keys.empty()) {
+		auto& button = content->add_button(text(Message::FormsTagSuggestions),
+										   50, expanded ? Icon::Up : Icon::Tag);
+		button.setEnabled(enabled);
+		button.onClick = [this, &expanded] {
+			expanded = !expanded;
+			refresh_all();
+		};
+		if (expanded) {
+			std::set<std::string> seen;
+			std::vector<Choice> choices;
+			const auto append = [&](const auto& keys) {
+				for (const auto& key : keys) {
+					if (!seen.insert(key).second)
+						continue;
+					choices.push_back({.label	= juce_text(key),
+									   .enabled = enabled,
+									   .handler = [this, &tags, &expanded,
+												   &errors, &confirming, key] {
+						apply_tag_key_candidate(tags, key);
+						errors.tag.reset();
+						expanded   = false;
+						confirming = false;
+						refresh_all();
+					}});
+				}
+			};
+			append(item ? groups.item_keys : groups.storage_keys);
+			append(item ? groups.storage_keys : groups.item_keys);
+			add_choices(*content, {}, std::move(choices), 2);
+		}
+	}
+	if (tags.size() > 1) {
+		if (confirming) {
+			content->add_label(text(Message::FormsTagClearConfirm), 50,
+							   warning_panel_colour(), true);
+			auto& keep = content->add_button(text(Message::FormsTagKeep), 50,
+											 Icon::Check);
+			keep.setEnabled(enabled);
+			keep.onClick = [this, &confirming] {
+				confirming = false;
+				refresh_all();
+			};
+		}
+		auto& clear =
+			content->add_button(text(Message::FormsTagsClearAll), 50,
+								confirming ? Icon::Warning : Icon::Close);
+		clear.setEnabled(enabled);
+		clear.onClick = [this, &confirming, &tags, &errors] {
+			if (confirming) {
+				tags.clear();
+				errors.tag.reset();
+			}
+			confirming = !confirming;
+			refresh_all();
+		};
+	}
+}
+
+void ScreenRenderer::build_item_form_content() {
+	const bool enabled = !shell_operation_state.active();
+	const auto text	   = [this](Message id) {
+		   return juce_text(localization.text(id));
+	};
+	add_identity_fields(Owner::Item);
+	std::optional<domain::PhotoOwner> owner;
+	if (item_form.mode == FormMode::Edit && item_form.draft.existing_id)
+		owner = domain::PhotoOwner{.type = Owner::Item,
+								   .id	 = *item_form.draft.existing_id};
 	add_photo_management_deck(
 		owner, item_form.pending_photos, item_form.photo_deck,
 		[this] { request_add_pending_item_photos(); }, [this] {
@@ -132,242 +349,41 @@ void ScreenRenderer::build_item_form_content() {
 	}, [this](std::size_t index) {
 		remove_item_pending_photo(index);
 	}, [this](std::size_t index) { set_item_pending_photo_as_main(index); });
-
-	content->add_editor_pair(
-		editors.item_name_editor,
-		juce_text(
-			localization.text(localization::MessageId::FormsItemDisplayName)),
-		editors.item_category_editor,
-		juce_text(
-			localization.text(localization::MessageId::FormsItemCategory)),
-		54);
-	editors.item_name_editor.setEnabled(mutation_allowed);
-	editors.item_category_editor.setEnabled(mutation_allowed);
-	editors.item_name_editor.onTextChange = [this] {
-		item_form.draft.display_name =
-			editors.item_name_editor.getText().toStdString();
-	};
-	editors.item_category_editor.onTextChange = [this] {
-		item_form.draft.category =
-			editors.item_category_editor.getText().toStdString();
-	};
-
-	content->add_inline_buttons(
-		juce_text(localization.item_storage_field(storage_label(
-			session.repository, item_form.draft.storage_id, localization))),
-		{InlineButtonRowComponent::Action{
-			 .label = juce_text(localization.text(
-				 item_form.storage_candidates_expanded
-					 ? localization::MessageId::FormsChoiceHide
-				 : item_form.draft.storage_id
-					 ? localization::MessageId::FormsChoiceChange
-					 : localization::MessageId::FormsChoiceChoose)),
-			 .handler =
-				 [this] {
-		item_form.storage_candidates_expanded =
-			!item_form.storage_candidates_expanded;
-		refresh_all();
-	},
-			 .enabled = mutation_allowed},
-		 InlineButtonRowComponent::Action{
-			 .label =
-				 juce_text(localization.text(localization::MessageId::Clear)),
-			 .handler =
-				 [this] {
-		item_form.draft.storage_id.reset();
-		item_form.storage_candidates_expanded = false;
-		refresh_all();
-	},
-			 .enabled =
-				 mutation_allowed && item_form.draft.storage_id.has_value()}},
-		42);
-
-	if (item_form.storage_candidates_expanded) {
-		std::vector<ButtonGridComponent::Action> storage_actions;
-		storage_actions.push_back(ButtonGridComponent::Action{
-			.label = juce_text(localization.text(
-				localization::MessageId::FormsStorageUnassigned)),
-			.handler =
-				[this] {
-			item_form.draft.storage_id.reset();
-			item_form.storage_candidates_expanded = false;
-			refresh_all();
-		},
-			.enabled = mutation_allowed});
-		for (const persistence::StorageEnvelope& storage :
-			 session.repository.storages) {
-			const core::StableIdentifier storage_id = storage.record.id;
-			storage_actions.push_back(ButtonGridComponent::Action{
-				.label = juce_text(storage_choice_label(session.repository,
-														storage, localization)),
-				.handler =
-					[this, storage_id] {
-				item_form.draft.storage_id			  = storage_id;
-				item_form.storage_candidates_expanded = false;
-				refresh_all();
-			},
-				.enabled = mutation_allowed});
-		}
-		const int storage_choices_height =
-			ButtonGridComponent::preferred_height(
-				static_cast<int>(storage_actions.size()), 2);
-		content->add_button_grid(
-			juce_text(localization.text(
-				localization::MessageId::FormsStorageChoices)),
-			std::move(storage_actions), 2, storage_choices_height);
+	add_storage_selector(Owner::Item);
+	std::vector<Choice> statuses;
+	for (const auto status :
+		 {domain::ItemStatus::Draft, domain::ItemStatus::Planned,
+		  domain::ItemStatus::Listed, domain::ItemStatus::Sold,
+		  domain::ItemStatus::Archived}) {
+		statuses.push_back(
+			{.label	   = juce_text(localization.item_status_label(status)),
+			 .selected = item_form.draft.status == status,
+			 .enabled  = enabled,
+			 .handler  = [this, status] {
+			 item_form.draft.status = status;
+			 refresh_all();
+		}});
 	}
-
-	add_status_rows(*content, item_form.draft.status, localization,
-					[this](domain::ItemStatus status) {
-		item_form.draft.status = status;
-		refresh_all();
-	}, mutation_allowed);
-
-	content->add_inline_buttons(
-		juce_text(tag_row_count_summary(item_form.draft.tags)),
-		{InlineButtonRowComponent::Action{
-			 .label = juce_text(
-				 localization.text(localization::MessageId::FormsTagsAddRow)),
-			 .handler =
-				 [this] {
-		item_form.draft.tags.push_back(domain::TagRow{});
-		refresh_all();
-	},
-			 .enabled = mutation_allowed},
-		 InlineButtonRowComponent::Action{
-			 .label = juce_text(localization.text(
-				 item_form.tag_candidates_expanded
-					 ? localization::MessageId::FormsChoiceHide
-					 : localization::MessageId::FormsTagsKeyHints)),
-			 .handler =
-				 [this] {
-		item_form.tag_candidates_expanded = !item_form.tag_candidates_expanded;
-		refresh_all();
-	},
-			 .enabled = mutation_allowed},
-		 InlineButtonRowComponent::Action{
-			 .label =
-				 juce_text(localization.text(localization::MessageId::Clear)),
-			 .handler =
-				 [this] {
-		item_form.draft.tags.clear();
-		refresh_all();
-	},
-			 .enabled = mutation_allowed && !item_form.draft.tags.empty()}},
-		42);
-
-	if (item_form.tag_candidates_expanded) {
-		const TagKeyCandidateGroups groups =
-			derive_tag_key_candidate_groups(session.repository);
-		if (groups.item_keys.empty() && groups.storage_keys.empty()) {
-			content->add_label(
-				juce_text(localization.text(
-					localization::MessageId::FormsTagsReusableKeysEmpty)),
-				34, panel_colour());
-		}
-		if (!groups.item_keys.empty()) {
-			std::vector<ButtonGridComponent::Action> item_key_actions;
-			item_key_actions.reserve(groups.item_keys.size());
-			for (const std::string& key : groups.item_keys) {
-				item_key_actions.push_back(ButtonGridComponent::Action{
-					.label = juce_text(key), .handler = [this, key] {
-					apply_tag_key_candidate(item_form.draft.tags, key);
-					refresh_all();
-				}, .enabled = mutation_allowed});
-			}
-			const int item_key_height = ButtonGridComponent::preferred_height(
-				static_cast<int>(item_key_actions.size()), 3);
-			content->add_button_grid(
-				juce_text(localization.text(
-					localization::MessageId::FormsTagsItemKeys)),
-				std::move(item_key_actions), 3, item_key_height);
-		}
-		if (!groups.storage_keys.empty()) {
-			std::vector<ButtonGridComponent::Action> storage_key_actions;
-			storage_key_actions.reserve(groups.storage_keys.size());
-			for (const std::string& key : groups.storage_keys) {
-				storage_key_actions.push_back(ButtonGridComponent::Action{
-					.label = juce_text(key), .handler = [this, key] {
-					apply_tag_key_candidate(item_form.draft.tags, key);
-					refresh_all();
-				}, .enabled = mutation_allowed});
-			}
-			const int storage_key_height =
-				ButtonGridComponent::preferred_height(
-					static_cast<int>(storage_key_actions.size()), 3);
-			content->add_button_grid(
-				juce_text(localization.text(
-					localization::MessageId::FormsTagsStorageKeys)),
-				std::move(storage_key_actions), 3, storage_key_height);
-		}
-	}
-
-	if (item_form.draft.tags.empty())
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::FormsTagsEmptyHint)),
-						   34, panel_colour());
-	for (std::size_t index = 0; index < item_form.draft.tags.size(); ++index) {
-		content->add_tag_editor_row(
-			index, item_form.draft.tags[index], localization,
-			[this](std::size_t changed_index, domain::TagRow changed_tag) {
-			if (changed_index < item_form.draft.tags.size())
-				item_form.draft.tags[changed_index] = std::move(changed_tag);
-		}, [this](std::size_t removed_index) {
-			if (removed_index >= item_form.draft.tags.size())
-				return;
-			item_form.draft.tags.erase(
-				item_form.draft.tags.begin()
-				+ static_cast<std::ptrdiff_t>(removed_index));
-			refresh_all();
-		}, 52, mutation_allowed);
-	}
-
-	content
-		->add_editor(
-			editors.item_notes_editor,
-			juce_text(localization.text(localization::MessageId::FormsNotes)),
-			80, true)
-		.onTextChange = [this] {
-		item_form.draft.notes =
-			editors.item_notes_editor.getText().toStdString();
-	};
-	editors.item_notes_editor.setEnabled(mutation_allowed);
-
+	add_choices(*content, text(Message::FormsItemStatus), std::move(statuses),
+				2);
 	add_listing_and_finance_fields();
-
-	if (item_form.mode == FormMode::Edit) {
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::FormsEditOnlyActions)),
-						   34, panel_colour(), true);
-		juce::Button& archive = content->add_button(
-			juce_text(
-				localization.text(localization::MessageId::FormsArchiveItem)),
-			42);
-		archive.onClick = [this] {
-			if (!item_form.draft.existing_id)
-				return;
-			EntityEditResult result = archive_item_in_session(
-				EntityEditRequest{.current_session = session,
-								  .identifiers	   = edit_identifiers,
-								  .clock		   = edit_clock},
-				*item_form.draft.existing_id);
-			apply_entity_edit_result(std::move(result));
-		};
-		archive.setEnabled(mutation_allowed);
-		juce::Button& hard_delete = content->add_button(
-			juce_text(localization.text(
-				localization::MessageId::FormsHardDeleteDisabled)),
-			46);
-		hard_delete.setEnabled(false);
-	}
+	add_tag_fields(Owner::Item);
+	content->add_field({.editor	   = editors.item_notes_editor,
+						.label	   = text(Message::FormsNotes),
+						.multiline = true,
+						.enabled   = enabled});
 }
+
 void ScreenRenderer::build_storage_form_content() {
-	const bool mutation_allowed = !shell_operation_state.active();
+	const bool enabled = !shell_operation_state.active();
+	const auto text	   = [this](Message id) {
+		   return juce_text(localization.text(id));
+	};
+	add_identity_fields(Owner::Storage);
 	std::optional<domain::PhotoOwner> owner;
-	if (storage_form.mode == FormMode::Edit && storage_form.draft.existing_id) {
-		owner = domain::PhotoOwner{.type = domain::PhotoOwnerType::Storage,
+	if (storage_form.mode == FormMode::Edit && storage_form.draft.existing_id)
+		owner = domain::PhotoOwner{.type = Owner::Storage,
 								   .id	 = *storage_form.draft.existing_id};
-	}
 	add_photo_management_deck(
 		owner, storage_form.pending_photos, storage_form.photo_deck,
 		[this] { request_add_pending_storage_photos(); }, [this] {
@@ -376,255 +392,30 @@ void ScreenRenderer::build_storage_form_content() {
 	}, [this](std::size_t index) {
 		remove_storage_pending_photo(index);
 	}, [this](std::size_t index) { set_storage_pending_photo_as_main(index); });
-
-	content->add_editor_pair(
-		editors.storage_name_editor,
-		juce_text(localization.text(
-			localization::MessageId::FormsStorageDisplayName)),
-		editors.storage_type_editor,
-		juce_text(localization.text(localization::MessageId::FormsStorageType)),
-		54);
-	editors.storage_name_editor.setEnabled(mutation_allowed);
-	editors.storage_type_editor.setEnabled(mutation_allowed);
-	editors.storage_name_editor.onTextChange = [this] {
-		storage_form.draft.display_name =
-			editors.storage_name_editor.getText().toStdString();
-	};
-	editors.storage_type_editor.onTextChange = [this] {
-		storage_form.draft.storage_type =
-			editors.storage_type_editor.getText().toStdString();
-	};
-
-	content->add_inline_buttons(
-		juce_text(localization.parent_storage_field(
-			storage_label(session.repository,
-						  storage_form.draft.parent_storage_id, localization))),
-		{InlineButtonRowComponent::Action{
-			 .label = juce_text(localization.text(
-				 storage_form.parent_candidates_expanded
-					 ? localization::MessageId::FormsChoiceHide
-				 : storage_form.draft.parent_storage_id
-					 ? localization::MessageId::FormsChoiceChange
-					 : localization::MessageId::FormsChoiceChoose)),
-			 .handler =
-				 [this] {
-		storage_form.parent_candidates_expanded =
-			!storage_form.parent_candidates_expanded;
-		refresh_all();
-	},
-			 .enabled = mutation_allowed},
-		 InlineButtonRowComponent::Action{
-			 .label =
-				 juce_text(localization.text(localization::MessageId::Clear)),
-			 .handler =
-				 [this] {
-		storage_form.draft.parent_storage_id.reset();
-		storage_form.parent_candidates_expanded = false;
-		refresh_all();
-	},
-			 .enabled = mutation_allowed
-						&& storage_form.draft.parent_storage_id.has_value()}},
-		42);
-
-	if (storage_form.parent_candidates_expanded) {
-		std::vector<ButtonGridComponent::Action> parent_actions;
-		parent_actions.push_back(ButtonGridComponent::Action{
-			.label = juce_text(localization.text(
-				localization::MessageId::FormsStorageNoParent)),
-			.handler =
-				[this] {
-			storage_form.draft.parent_storage_id.reset();
-			storage_form.parent_candidates_expanded = false;
-			refresh_all();
-		},
-			.enabled = mutation_allowed});
-		for (const persistence::StorageEnvelope& storage :
-			 session.repository.storages) {
-			if (storage_form.draft.existing_id
-				&& storage.record.id == *storage_form.draft.existing_id) {
-				continue;
-			}
-			const core::StableIdentifier storage_id = storage.record.id;
-			parent_actions.push_back(ButtonGridComponent::Action{
-				.label = juce_text(storage_choice_label(session.repository,
-														storage, localization)),
-				.handler =
-					[this, storage_id] {
-				storage_form.draft.parent_storage_id	= storage_id;
-				storage_form.parent_candidates_expanded = false;
-				refresh_all();
-			},
-				.enabled = mutation_allowed});
-		}
-		const int parent_choices_height = ButtonGridComponent::preferred_height(
-			static_cast<int>(parent_actions.size()), 2);
-		content->add_button_grid(
-			juce_text(localization.text(
-				localization::MessageId::FormsStorageParentChoices)),
-			std::move(parent_actions), 2, parent_choices_height);
-	}
-
-	content
-		->add_editor(editors.storage_location_editor,
-					 juce_text(localization.text(
-						 localization::MessageId::FormsStorageLocation)),
-					 46)
-		.onTextChange = [this] {
-		storage_form.draft.location =
-			editors.storage_location_editor.getText().toStdString();
-	};
-	editors.storage_location_editor.setEnabled(mutation_allowed);
-
-	content->add_inline_buttons(
-		juce_text(tag_row_count_summary(storage_form.draft.tags)),
-		{InlineButtonRowComponent::Action{
-			 .label = juce_text(
-				 localization.text(localization::MessageId::FormsTagsAddRow)),
-			 .handler =
-				 [this] {
-		storage_form.draft.tags.push_back(domain::TagRow{});
-		refresh_all();
-	},
-			 .enabled = mutation_allowed},
-		 InlineButtonRowComponent::Action{
-			 .label = juce_text(localization.text(
-				 storage_form.tag_candidates_expanded
-					 ? localization::MessageId::FormsChoiceHide
-					 : localization::MessageId::FormsTagsKeyHints)),
-			 .handler =
-				 [this] {
-		storage_form.tag_candidates_expanded =
-			!storage_form.tag_candidates_expanded;
-		refresh_all();
-	},
-			 .enabled = mutation_allowed},
-		 InlineButtonRowComponent::Action{
-			 .label =
-				 juce_text(localization.text(localization::MessageId::Clear)),
-			 .handler =
-				 [this] {
-		storage_form.draft.tags.clear();
-		refresh_all();
-	},
-			 .enabled = mutation_allowed && !storage_form.draft.tags.empty()}},
-		42);
-
-	if (storage_form.tag_candidates_expanded) {
-		const TagKeyCandidateGroups groups =
-			derive_tag_key_candidate_groups(session.repository);
-		if (groups.item_keys.empty() && groups.storage_keys.empty()) {
-			content->add_label(
-				juce_text(localization.text(
-					localization::MessageId::FormsTagsReusableKeysEmpty)),
-				34, panel_colour());
-		}
-		if (!groups.item_keys.empty()) {
-			std::vector<ButtonGridComponent::Action> item_key_actions;
-			item_key_actions.reserve(groups.item_keys.size());
-			for (const std::string& key : groups.item_keys) {
-				item_key_actions.push_back(ButtonGridComponent::Action{
-					.label = juce_text(key), .handler = [this, key] {
-					apply_tag_key_candidate(storage_form.draft.tags, key);
-					refresh_all();
-				}, .enabled = mutation_allowed});
-			}
-			const int storage_form_item_key_height =
-				ButtonGridComponent::preferred_height(
-					static_cast<int>(item_key_actions.size()), 3);
-			content->add_button_grid(
-				juce_text(localization.text(
-					localization::MessageId::FormsTagsItemKeys)),
-				std::move(item_key_actions), 3, storage_form_item_key_height);
-		}
-		if (!groups.storage_keys.empty()) {
-			std::vector<ButtonGridComponent::Action> storage_key_actions;
-			storage_key_actions.reserve(groups.storage_keys.size());
-			for (const std::string& key : groups.storage_keys) {
-				storage_key_actions.push_back(ButtonGridComponent::Action{
-					.label = juce_text(key), .handler = [this, key] {
-					apply_tag_key_candidate(storage_form.draft.tags, key);
-					refresh_all();
-				}, .enabled = mutation_allowed});
-			}
-			const int storage_form_storage_key_height =
-				ButtonGridComponent::preferred_height(
-					static_cast<int>(storage_key_actions.size()), 3);
-			content->add_button_grid(
-				juce_text(localization.text(
-					localization::MessageId::FormsTagsStorageKeys)),
-				std::move(storage_key_actions), 3,
-				storage_form_storage_key_height);
-		}
-	}
-
-	if (storage_form.draft.tags.empty())
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::FormsTagsEmptyHint)),
-						   34, panel_colour());
-	for (std::size_t index = 0; index < storage_form.draft.tags.size();
-		 ++index) {
-		content->add_tag_editor_row(
-			index, storage_form.draft.tags[index], localization,
-			[this](std::size_t changed_index, domain::TagRow changed_tag) {
-			if (changed_index < storage_form.draft.tags.size())
-				storage_form.draft.tags[changed_index] = std::move(changed_tag);
-		}, [this](std::size_t removed_index) {
-			if (removed_index >= storage_form.draft.tags.size())
-				return;
-			storage_form.draft.tags.erase(
-				storage_form.draft.tags.begin()
-				+ static_cast<std::ptrdiff_t>(removed_index));
-			refresh_all();
-		}, 52, mutation_allowed);
-	}
-
-	content
-		->add_editor(
-			editors.storage_notes_editor,
-			juce_text(localization.text(localization::MessageId::FormsNotes)),
-			80, true)
-		.onTextChange = [this] {
-		storage_form.draft.notes =
-			editors.storage_notes_editor.getText().toStdString();
-	};
-	editors.storage_notes_editor.setEnabled(mutation_allowed);
+	add_storage_selector(Owner::Storage);
+	content->add_field({.editor		 = editors.storage_location_editor,
+						.label		 = text(Message::FormsStorageLocation),
+						.placeholder = text(Message::FormsLocationExample),
+						.enabled	 = enabled});
+	add_tag_fields(Owner::Storage);
+	content->add_field({.editor	   = editors.storage_notes_editor,
+						.label	   = text(Message::FormsNotes),
+						.multiline = true,
+						.enabled   = enabled});
 	if (storage_form.mode == FormMode::Edit) {
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::FormsEditOnlyActions)),
-						   34, panel_colour(), true);
-		juce::Button& archive = content->add_button(
-			storage_form.draft.lifecycle_status
-					== domain::StorageLifecycleStatus::Archived
-				? juce_text(localization.text(
-					  localization::MessageId::FormsStorageArchived))
-				: juce_text(localization.text(
-					  localization::MessageId::FormsStorageArchive)),
-			42);
+		using State	  = domain::StorageLifecycleStatus;
+		auto& archive = content->add_toggle(
+			text(Message::FormsArchiveSwitch),
+			storage_form.draft.lifecycle_status == State::Archived, 52);
+		archive.setEnabled(enabled);
 		archive.onClick = [this] {
-			storage_form.draft.lifecycle_status =
-				domain::StorageLifecycleStatus::Archived;
-			storage_form.draft.archive_warning_acknowledged =
-				storage_form.archive_warning_acknowledged;
+			auto& status = storage_form.draft.lifecycle_status;
+			status =
+				status == State::Archived ? State::Active : State::Archived;
+			storage_form.archive_warning_acknowledged		= false;
+			storage_form.draft.archive_warning_acknowledged = false;
 			refresh_all();
 		};
-		archive.setEnabled(mutation_allowed);
-		juce::ToggleButton& acknowledge = content->add_toggle(
-			juce_text(localization.text(
-				localization::MessageId::FormsStorageArchiveContentsAck)),
-			storage_form.archive_warning_acknowledged, 38);
-		acknowledge.onClick = [this] {
-			storage_form.archive_warning_acknowledged =
-				!storage_form.archive_warning_acknowledged;
-			storage_form.draft.archive_warning_acknowledged =
-				storage_form.archive_warning_acknowledged;
-			refresh_all();
-		};
-		acknowledge.setEnabled(mutation_allowed);
-		juce::Button& hard_delete = content->add_button(
-			juce_text(localization.text(
-				localization::MessageId::FormsHardDeleteDisabled)),
-			46);
-		hard_delete.setEnabled(false);
 	}
 }
 

@@ -1,5 +1,6 @@
 #include "Localization/EmbeddedCatalog.hpp"
 #include "Localization/Facade.hpp"
+#include "ScreenHarness.hpp"
 #include "UI/View/Primitives/Forms.hpp"
 #include "UI/View/Primitives/Palette.hpp"
 #include "UI/View/Primitives/PhotoManagement.hpp"
@@ -13,28 +14,49 @@
 #include <vector>
 
 namespace {
-using shuba::ui::DirectChoiceGridComponent;
-
-TEST_CASE("C5 lays out five direct Russian status choices in readable rows",
+TEST_CASE("C5 lays out all five localized status choices as touch targets",
 		  "[c5][localization][layout][forms]") {
-	const juce::Rectangle<int> selector_bounds{
-		0, 0, 448, DirectChoiceGridComponent::preferred_height()};
-	const std::vector<juce::Rectangle<int>> buttons =
-		DirectChoiceGridComponent::choice_bounds(selector_bounds, true, 5U);
-	REQUIRE(buttons.size() == 5U);
-
-	for (const juce::Rectangle<int>& button : buttons) {
-		REQUIRE(button.getWidth() >= 70);
-		REQUIRE(button.getHeight() == 32);
-		REQUIRE(selector_bounds.contains(button));
+	using namespace shuba;
+	for (auto language :
+		 {localization::Language::English, localization::Language::Russian}) {
+		for (int width : {280, 320, 448, 640}) {
+			test_support::ScreenHarness screen{language, width};
+			screen.route.destination = ui::RootDestination::ItemForm;
+			screen.draw(&ui::ScreenRenderer::build_item_form_content);
+			std::vector<juce::Rectangle<int>> bounds;
+			for (auto status :
+				 {domain::ItemStatus::Draft, domain::ItemStatus::Planned,
+				  domain::ItemStatus::Listed, domain::ItemStatus::Sold,
+				  domain::ItemStatus::Archived}) {
+				const auto label =
+					ui::juce_text(screen.loc.item_status_label(status));
+				const auto buttons = screen.children<juce::TextButton>();
+				const auto found =
+					std::ranges::find_if(buttons, [&](auto* button) {
+					return button->getButtonText() == label;
+				});
+				CAPTURE(width, label.toStdString());
+				REQUIRE(found != buttons.end());
+				auto* button = *found;
+				CHECK(button->getToggleState()
+					  == (status == domain::ItemStatus::Draft));
+				const auto area = screen.content.getLocalArea(
+					button, button->getLocalBounds());
+				CHECK(area.getWidth() >= 100);
+				CHECK(area.getHeight() >= 44);
+				CHECK(area.getX() >= 0);
+				CHECK(area.getRight() <= width);
+				for (const auto& other : bounds)
+					CHECK_FALSE(other.intersects(area));
+				bounds.push_back(area);
+				REQUIRE(button->onClick);
+				button->onClick();
+				CHECK(screen.item.draft.status == status);
+			}
+			CHECK(screen.route.destination == ui::RootDestination::ItemForm);
+			CHECK(screen.session.repository.items.empty());
+		}
 	}
-	REQUIRE(buttons[0].getY() == buttons[1].getY());
-	REQUIRE(buttons[1].getY() == buttons[2].getY());
-	REQUIRE(buttons[3].getY() == buttons[4].getY());
-	REQUIRE(buttons[3].getY() > buttons[0].getY());
-	for (std::size_t left{}; left < buttons.size(); ++left)
-		for (std::size_t right = left + 1U; right < buttons.size(); ++right)
-			REQUIRE_FALSE(buttons[left].intersects(buttons[right]));
 }
 
 TEST_CASE("R13 photo operation progress surface updates without reconstruction",

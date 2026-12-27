@@ -395,11 +395,6 @@ Component::Component(CatalogSessionState session_state,
 				},
 				.show_catalog_storages = [this] { show_catalog_storages(); },
 				.reset_search = [this] { reset_search(); },
-				.apply_entity_edit_result = [this](EntityEditResult result) {
-					if (edit_coordinator != nullptr)
-					edit_coordinator->apply_entity_edit_result(
-						std::move(result));
-				},
 				.apply_photo_edit_result =
 					[this](EntityEditResult result,
 						   const core::StableIdentifier& selected_photo_id) {

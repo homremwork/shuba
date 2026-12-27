@@ -19,7 +19,6 @@ namespace shuba::ui {
 class ContentComponent final : public juce::Component {
 public:
 	ContentComponent();
-	~ContentComponent() override;
 
 	void clear_rows();
 	void begin_rebuild() noexcept;
@@ -53,21 +52,12 @@ public:
 	InlineButtonRowComponent& add_inline_buttons(
 		juce::String title,
 		std::vector<InlineButtonRowComponent::Action> actions, int height);
-	DirectChoiceGridComponent& add_direct_choice_grid(
-		juce::String title,
-		std::vector<DirectChoiceGridComponent::Choice> choices,
-		int height = DirectChoiceGridComponent::preferred_height());
 	ButtonGridComponent& add_button_grid(
 		juce::String title, std::vector<ButtonGridComponent::Action> actions,
 		int column_count, int height);
 	ChipGridComponent& add_chip_grid(
 		juce::String title, std::vector<ChipGridComponent::Action> actions,
 		int column_count, int height);
-	EditorPairComponent& add_editor_pair(juce::TextEditor& first_editor,
-										 const juce::String& first_placeholder,
-										 juce::TextEditor& second_editor,
-										 const juce::String& second_placeholder,
-										 int height);
 	ManagedPhotoDeckComponent& add_managed_photo_deck(
 		ManagedPhotoDeckModel model, ManagedPhotoDeckHandlers handlers,
 		localization::Localization& localization, int height);
@@ -79,10 +69,6 @@ public:
 		bool enabled = true);
 	juce::ToggleButton& add_toggle(const juce::String& text, bool state,
 								   int height);
-	juce::TextEditor& add_editor(juce::TextEditor& editor,
-								 const juce::String& placeholder, int height,
-								 bool multiline = false);
-
 	void resized() override;
 	void paint(juce::Graphics& graphics) override;
 	void set_viewport_height_hint(int height) noexcept;
@@ -92,11 +78,9 @@ private:
 	struct Row final {
 		std::unique_ptr<juce::Component> component;
 		int height{};
-		bool owned{true};
 	};
 
-	void add_row(std::unique_ptr<juce::Component> component, int height,
-				 bool owned = true);
+	void add_row(std::unique_ptr<juce::Component> component, int height);
 
 	std::vector<Row> rows;
 	bool rebuilding{};

@@ -75,15 +75,4 @@ private:
 	int action_width{};
 };
 
-class TouchSafeToggleButton final : public juce::ToggleButton {
-public:
-	explicit TouchSafeToggleButton(const juce::String& text_value);
-
-private:
-	void mouseDown(const juce::MouseEvent& event) override;
-	void mouseDrag(const juce::MouseEvent& event) override;
-	void mouseUp(const juce::MouseEvent& event) override;
-
-	TouchScrollActivationGuard touch_activation_guard;
-};
 }	 // namespace shuba::ui

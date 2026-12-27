@@ -89,7 +89,6 @@ public:
 		std::function<void()> cancel_delete_photo;
 		std::function<void()> show_catalog_storages;
 		std::function<void()> reset_search;
-		std::function<void(EntityEditResult)> apply_entity_edit_result;
 		std::function<void(EntityEditResult, const core::StableIdentifier&)>
 			apply_photo_edit_result;
 		std::function<void(core::StableIdentifier, ImagePreviewSize,
@@ -216,6 +215,9 @@ private:
 						  catalog::SearchOrder& order, ResultListState& list);
 	void add_more_results(std::size_t count, ResultListState& list);
 	void add_empty_results(bool storages, bool new_catalog);
+	void add_identity_fields(domain::PhotoOwnerType owner);
+	void add_storage_selector(domain::PhotoOwnerType owner);
+	void add_tag_fields(domain::PhotoOwnerType owner);
 	void add_listing_and_finance_fields();
 	void add_photo_management_deck(
 		std::optional<domain::PhotoOwner> owner,
@@ -265,7 +267,6 @@ private:
 	void cancel_delete_photo();
 	void show_catalog_storages();
 	void reset_search();
-	void apply_entity_edit_result(EntityEditResult result);
 	void apply_photo_edit_result(
 		EntityEditResult result,
 		const core::StableIdentifier& selected_photo_id);
@@ -325,7 +326,6 @@ private:
 	std::function<void()> cancel_delete_photo_handler;
 	std::function<void()> show_catalog_storages_handler;
 	std::function<void()> reset_search_handler;
-	std::function<void(EntityEditResult)> apply_entity_edit_result_handler;
 	std::function<void(EntityEditResult, const core::StableIdentifier&)>
 		apply_photo_edit_result_handler;
 	std::function<void(core::StableIdentifier, ImagePreviewSize,

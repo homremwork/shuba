@@ -187,8 +187,6 @@ ScreenRenderer::ScreenRenderer(Dependencies dependencies)
 	, show_catalog_storages_handler(
 		  std::move(dependencies.actions.show_catalog_storages))
 	, reset_search_handler(std::move(dependencies.actions.reset_search))
-	, apply_entity_edit_result_handler(
-		  std::move(dependencies.actions.apply_entity_edit_result))
 	, apply_photo_edit_result_handler(
 		  std::move(dependencies.actions.apply_photo_edit_result))
 	, request_internal_preview_handler(
@@ -596,6 +594,15 @@ void ScreenRenderer::add_photo_management_deck(
 	std::function<void(std::size_t)> set_main_staged_handler) {
 	const std::size_t current_count = current_photo_count_for_owner(owner);
 	const std::size_t staged_count	= pending_sources.size();
+	if (current_count == 0 && staged_count == 0) {
+		deck_state = {};
+		auto& add  = content->add_button(
+			 juce_text(localization.text(localization::MessageId::PhotoAdd)), 52,
+			 Icon::Camera);
+		add.setEnabled(!shell_operation_state.active());
+		add.onClick = std::move(add_staged_handler);
+		return;
+	}
 	if (deck_state.staged_main_index.has_value()
 		&& (*deck_state.staged_main_index >= staged_count
 			|| !pending_sources[*deck_state.staged_main_index]
@@ -1000,11 +1007,6 @@ void ScreenRenderer::show_catalog_storages() {
 void ScreenRenderer::reset_search() {
 	if (reset_search_handler)
 		reset_search_handler();
-}
-
-void ScreenRenderer::apply_entity_edit_result(EntityEditResult result) {
-	if (apply_entity_edit_result_handler)
-		apply_entity_edit_result_handler(std::move(result));
 }
 
 void ScreenRenderer::apply_photo_edit_result(

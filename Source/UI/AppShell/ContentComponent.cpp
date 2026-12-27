@@ -7,22 +7,7 @@ ContentComponent::ContentComponent() {
 	setOpaque(true);
 }
 
-ContentComponent::~ContentComponent() {
-	for (Row& row : rows)
-		if (!row.owned) {
-			juce::Component* const released_component = row.component.release();
-			juce::ignoreUnused(released_component);
-		}
-}
-
 void ContentComponent::clear_rows() {
-	for (Row& row : rows) {
-		removeChildComponent(row.component.get());
-		if (!row.owned) {
-			juce::Component* const released_component = row.component.release();
-			juce::ignoreUnused(released_component);
-		}
-	}
 	rows.clear();
 	if (!rebuilding)
 		setSize(getWidth(), 1);
@@ -149,17 +134,6 @@ InlineButtonRowComponent& ContentComponent::add_inline_buttons(
 	return reference;
 }
 
-DirectChoiceGridComponent& ContentComponent::add_direct_choice_grid(
-	juce::String title, std::vector<DirectChoiceGridComponent::Choice> choices,
-	int height) {
-	std::unique_ptr<DirectChoiceGridComponent> grid =
-		std::make_unique<DirectChoiceGridComponent>(std::move(title),
-													std::move(choices));
-	DirectChoiceGridComponent& reference = *grid;
-	add_row(std::move(grid), height);
-	return reference;
-}
-
 ButtonGridComponent& ContentComponent::add_button_grid(
 	juce::String title, std::vector<ButtonGridComponent::Action> actions,
 	int column_count, int height) {
@@ -179,18 +153,6 @@ ChipGridComponent& ContentComponent::add_chip_grid(
 											std::move(actions), column_count);
 	ChipGridComponent& reference = *grid;
 	add_row(std::move(grid), height);
-	return reference;
-}
-
-EditorPairComponent& ContentComponent::add_editor_pair(
-	juce::TextEditor& first_editor, const juce::String& first_placeholder,
-	juce::TextEditor& second_editor, const juce::String& second_placeholder,
-	int height) {
-	std::unique_ptr<EditorPairComponent> row =
-		std::make_unique<EditorPairComponent>(
-			first_editor, second_editor, first_placeholder, second_placeholder);
-	EditorPairComponent& reference = *row;
-	add_row(std::move(row), height);
 	return reference;
 }
 
@@ -231,19 +193,6 @@ juce::ToggleButton& ContentComponent::add_toggle(
 	return reference;
 }
 
-juce::TextEditor& ContentComponent::add_editor(
-	juce::TextEditor& editor, const juce::String& placeholder, int height,
-	bool multiline) {
-	removeChildComponent(&editor);
-	editor.setTextToShowWhenEmpty(placeholder, muted_text_colour());
-	editor.setMultiLine(multiline);
-	editor.setReturnKeyStartsNewLine(multiline);
-	editor.setScrollbarsShown(multiline);
-	style_text_editor(editor);
-	add_row(std::unique_ptr<juce::Component>(&editor), height, false);
-	return editor;
-}
-
 void ContentComponent::resized() {
 	juce::Rectangle<int> bounds = getLocalBounds().reduced(6, 4);
 	int y						= bounds.getY();
@@ -267,11 +216,10 @@ int ContentComponent::viewport_height_hint() const noexcept {
 	return viewport_height_hint_value;
 }
 
-void ContentComponent::add_row(
-	std::unique_ptr<juce::Component> component, int height, bool owned) {
+void ContentComponent::add_row(std::unique_ptr<juce::Component> component,
+							   int height) {
 	addAndMakeVisible(*component);
-	rows.push_back(Row{
-		.component = std::move(component), .height = height, .owned = owned});
+	rows.push_back(Row{.component = std::move(component), .height = height});
 	if (!rebuilding)
 		resized();
 }

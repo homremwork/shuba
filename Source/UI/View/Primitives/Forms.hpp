@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Domain/Domain.hpp"
+#include "UI/View/Primitives/TouchGuards.hpp"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -24,32 +25,6 @@ public:
 
 	InlineButtonRowComponent(juce::String title_value,
 							 std::vector<Action> actions_value);
-
-	void resized() override;
-	void paint(juce::Graphics& graphics) override;
-
-private:
-	juce::String title;
-	std::vector<std::unique_ptr<juce::TextButton>> buttons;
-};
-
-class DirectChoiceGridComponent final : public juce::Component {
-public:
-	struct Choice final {
-		juce::String label;
-		bool selected{};
-		bool enabled{true};
-		std::function<void()> handler;
-	};
-
-	DirectChoiceGridComponent(juce::String title_value,
-							  std::vector<Choice> choices_value);
-
-	[[nodiscard]] static constexpr int preferred_height() noexcept {
-		return 86;
-	}
-	[[nodiscard]] static std::vector<juce::Rectangle<int>> choice_bounds(
-		juce::Rectangle<int> bounds, bool has_title, std::size_t choice_count);
 
 	void resized() override;
 	void paint(juce::Graphics& graphics) override;
@@ -121,6 +96,11 @@ public:
 	void resized() override;
 	void paint(juce::Graphics& graphics) override;
 
+	[[nodiscard]] juce::TextEditor& key_input() noexcept { return key_editor; }
+	void show_key_error();
+	static constexpr int height		  = 66;
+	static constexpr int error_height = 42;
+
 private:
 	void publish_change();
 
@@ -130,25 +110,8 @@ private:
 	localization::Localization& localization;
 	juce::TextEditor key_editor;
 	juce::TextEditor value_editor;
-	juce::TextButton remove_button;
+	TouchSafeTextButton remove_button;
+	juce::String key_error;
 };
 
-class EditorPairComponent final : public juce::Component {
-public:
-	EditorPairComponent(juce::TextEditor& first_editor_value,
-						juce::TextEditor& second_editor_value,
-						const juce::String& first_placeholder,
-						const juce::String& second_placeholder);
-	~EditorPairComponent() override;
-
-	void resized() override;
-	void paint(juce::Graphics& graphics) override;
-
-private:
-	static void prepare_editor(juce::TextEditor& editor,
-							   const juce::String& placeholder);
-
-	juce::TextEditor& first_editor;
-	juce::TextEditor& second_editor;
-};
 }	 // namespace shuba::ui
