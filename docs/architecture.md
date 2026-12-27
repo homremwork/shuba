@@ -124,7 +124,9 @@ No persisted thumbnail files exist. Preview work uses bounded in-memory cached, 
 
 ### Message-thread safety
 
-Pickers may return on the JUCE message thread, but their completion must only capture shallow source descriptors. Provider metadata lookup, stream opening, staging, hashing, decoding, encoding, archive work, and document copy belong on the owned shell worker. [`OperationRunner`](../Source/UI/AppShell/OperationRunner.hpp:83) serializes direct/pending photo, JPEG-export, backup-export, backup-import, and confirmed-replacement jobs; constructs required platform services per job; joins on teardown; guards operation generations; and delivers a coalesced latest-progress event.
+A picker result belongs to one visit to a record, draft, viewer or recovery page. The shell checks the visit and catalog before accepting a reply, including cancellation or failure. A second reply or a late reply after leaving the page cannot change a different draft. Picker completions on the JUCE message thread capture only shallow source descriptors. Provider metadata lookup, stream opening, staging, hashing, decoding, encoding, archive work and document copy belong on the owned shell worker.
+
+[`OperationRunner`](../Source/UI/AppShell/OperationRunner.hpp) reserves the worker from job acceptance until its result or failure callback returns. It resets cancellation before accepting a job so even an immediate Cancel reaches the worker. Only the worker posts progress, with at most one update waiting for delivery. Closing the shell stops and joins the worker, drops queued callbacks and allows an executing handler to finish safely.
 
 The persistent progress component owned by [`Component`](../Source/UI/AppShell/Component.hpp:202) must update in place. Progress events must not trigger a full screen/content reconstruction for each copy chunk. These rules prevent the Android input starvation previously exposed by large photo work.
 

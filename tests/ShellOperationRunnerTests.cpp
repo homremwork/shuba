@@ -172,6 +172,8 @@ public:
 
 	[[nodiscard]] std::unique_ptr<shuba::platform::ContentStagingService>
 	make_content_staging_service() const override {
+		if (!point)
+			return nullptr;
 		return std::make_unique<BlockingContentStagingService>(
 			point, progress_event_count);
 	}
@@ -1103,4 +1105,128 @@ TEST_CASE(
 	CHECK(*staged.staging_catalog_root != previous);
 	CHECK(fs::is_regular_file(previous / "manifest.json"));
 	CHECK_FALSE(gate.is_busy());
+}
+
+TEST_CASE(
+	"Cancelling on submission reaches the first job and not its successor",
+	"[shell-runner][cancellation]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	TemporaryDirectory temporary{"shuba-immediate-cancel"};
+	auto session = make_session(temporary);
+	auto point	 = std::make_shared<BlockingPoint>();
+	TestWorkerServiceFactory factory{point};
+	core::OperationGate gate;
+	platform::ScriptedIdentifierSource identifiers;
+	platform::LinuxFakeContentStagingService staging;
+	TestFingerprintService fingerprinting;
+	ui::OperationRunner runner{
+		{.operation_gate = gate, .worker_service_factory = factory}};
+	const auto submit =
+		[&](std::optional<ui::PendingPhotoStagingResult>& result) {
+		return runner.submit_pending_staging(
+			ui::ShellOperationJobType::PendingItemStaging,
+			make_request(session, identifiers, gate, staging, fingerprinting,
+						 "immediate.jpg"),
+			[&result](ui::OperationRunner::CompletionResult completion) {
+			result = std::get<ui::PendingPhotoStagingResult>(
+				std::move(completion.value));
+		});
+	};
+	std::optional<ui::PendingPhotoStagingResult> first;
+	REQUIRE(submit(first).accepted);
+	runner.request_cancellation();
+	point->release();
+	pump_messages_until([&] { return first.has_value(); });
+	CHECK(first->was_user_cancelled());
+	CHECK_FALSE(runner.active());
+	CHECK_FALSE(gate.is_busy());
+	std::optional<ui::PendingPhotoStagingResult> second;
+	REQUIRE(submit(second).accepted);
+	pump_messages_until([&] { return second.has_value(); });
+	CHECK(second->succeeded());
+	CHECK_FALSE(runner.active());
+}
+
+TEST_CASE("A completion can close the operation runner during delivery",
+		  "[shell-runner][lifetime]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	TemporaryDirectory temporary{"shuba-close-in-completion"};
+	auto session = make_session(temporary);
+	ImmediateWorkerServiceFactory factory;
+	core::OperationGate gate;
+	auto runner =
+		std::make_unique<ui::OperationRunner>(ui::OperationRunner::Dependencies{
+			.operation_gate = gate, .worker_service_factory = factory});
+	bool busy_in_callback{};
+	bool accepted_during_callback{};
+	const auto started =
+		runner->submit_local_catalog(*session.paths, {}, [&](auto) {
+		busy_in_callback = runner->active();
+		accepted_during_callback =
+			runner->submit_local_catalog(*session.paths, {}, {}).accepted;
+		runner.reset();
+	});
+	REQUIRE(started.accepted);
+	pump_messages_until([&] { return !runner; });
+	CHECK(busy_in_callback);
+	CHECK_FALSE(accepted_during_callback);
+	CHECK_FALSE(gate.is_busy());
+}
+
+TEST_CASE("A progress or failure handler can close the runner safely",
+		  "[shell-runner][lifetime]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	TemporaryDirectory temp{"shuba-close-in-progress"};
+	const auto session = make_session(temp);
+	for (const bool missing_service : {false, true}) {
+		CAPTURE(missing_service);
+		auto point = std::make_shared<BlockingPoint>();
+		TestWorkerServiceFactory factory{missing_service ? nullptr : point, 20};
+		core::OperationGate gate;
+		platform::ScriptedIdentifierSource identifiers;
+		platform::LinuxFakeContentStagingService staging;
+		TestFingerprintService fingerprinting;
+		int deliveries = 0;
+		bool completed{};
+		std::uint64_t delivered{};
+		std::string error;
+		std::unique_ptr<ui::OperationRunner> runner;
+		const auto finish = [&](std::uint64_t generation) {
+			++deliveries;
+			delivered = generation;
+			runner.reset();
+		};
+		runner = std::make_unique<ui::OperationRunner>(
+			ui::OperationRunner::Dependencies{
+				.operation_gate			= gate,
+				.worker_service_factory = factory,
+				.progress				= [&](std::uint64_t generation,
+								  const auto&) { finish(generation); },
+				.failure				= [&](auto, std::uint64_t generation,
+								  std::string message) {
+			   error = std::move(message);
+			   finish(generation);
+		}});
+		const auto started = runner->submit_pending_staging(
+			ui::ShellOperationJobType::PendingItemStaging,
+			make_request(session, identifiers, gate, staging, fingerprinting,
+						 "close.jpg"),
+			[&](auto) { completed = true; });
+		REQUIRE(started.accepted);
+		if (!missing_service)
+			point->wait_until_entered();
+		pump_messages_until([&] { return !runner; });
+		bool drained{};
+		REQUIRE(juce::MessageManager::callAsync([&] { drained = true; }));
+		pump_messages_until([&] { return drained; });
+		CHECK(deliveries == 1);
+		CHECK(delivered == started.generation);
+		CHECK_FALSE(completed);
+		CHECK_FALSE(gate.is_busy());
+		CHECK(point->cancellation_observed() == !missing_service);
+		CHECK(error.empty() == !missing_service);
+	}
 }

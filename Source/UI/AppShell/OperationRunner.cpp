@@ -157,19 +157,18 @@ struct BackupImportReplacementJob final {
 	std::optional<catalog::CatalogReviewSummary> reviewed_catalog;
 };
 
-struct LifetimeToken final {
-	std::atomic_bool alive{true};
-};
 }	 // namespace
 
-class OperationRunner::Impl final {
+class OperationRunner::Impl final : public std::enable_shared_from_this<Impl> {
 public:
 	explicit Impl(OperationRunner::Dependencies dependencies)
 		: operation_gate(dependencies.operation_gate)
 		, worker_service_factory(dependencies.worker_service_factory)
 		, progress_handler(std::move(dependencies.progress))
-		, failure_handler(std::move(dependencies.failure))
-		, worker([this] { worker_loop(); }) {}
+		, failure_handler(std::move(dependencies.failure)) {
+		// The first wait must see fully initialized state, including stopping.
+		worker = std::thread([this] { worker_loop(); });
+	}
 
 	~Impl() { stop(); }
 
@@ -328,14 +327,14 @@ public:
 
 	[[nodiscard]] bool active() const {
 		const std::lock_guard<std::mutex> lock{mutex};
-		return active_job || queued_job.has_value() || result_pending;
+		return busy;
 	}
 
 	void request_cancellation() { cancellation.request_cancellation(); }
 
 	void completion_applied() {
 		const std::lock_guard<std::mutex> lock{mutex};
-		result_pending = false;
+		busy = false;
 	}
 
 	void stop() {
@@ -344,9 +343,9 @@ public:
 			if (stopping)
 				return;
 			stopping = true;
+			busy	 = false;
 			queued_job.reset();
 		}
-		lifetime_token->alive.store(false, std::memory_order_release);
 		{
 			const std::lock_guard<std::mutex> lock{progress_mutex};
 			latest_progress.reset();
@@ -371,17 +370,17 @@ private:
 	};
 
 	[[nodiscard]] Submission submit(Job job) {
-		{
-			const std::lock_guard<std::mutex> lock{mutex};
-			if (stopping || active_job || queued_job.has_value()
-				|| result_pending)
-				return {};
-			job.generation				   = ++next_generation;
-			const std::uint64_t generation = job.generation;
-			queued_job					   = std::move(job);
-			condition.notify_one();
-			return Submission{.accepted = true, .generation = generation};
-		}
+		const std::lock_guard<std::mutex> lock{mutex};
+		if (stopping || busy)
+			return {};
+		// Cancellation belongs to the accepted job, including the time it
+		// spends waiting for the worker to wake up.
+		cancellation.reset();
+		job.generation = ++next_generation;
+		queued_job	   = std::move(job);
+		busy		   = true;
+		condition.notify_one();
+		return Submission{.accepted = true, .generation = next_generation};
 	}
 
 	void worker_loop() {
@@ -396,10 +395,8 @@ private:
 					return;
 				job = std::move(queued_job);
 				queued_job.reset();
-				active_job = true;
 			}
 
-			cancellation.reset();
 			Completion completion				 = std::move(job->completion);
 			const ShellOperationJobType job_type = job->type;
 			const std::uint64_t generation		 = job->generation;
@@ -412,15 +409,7 @@ private:
 			} catch (...) {
 				failure = "Unknown shell operation worker failure.";
 			}
-			{
-				const std::lock_guard<std::mutex> lock{mutex};
-				active_job = false;
-			}
 			if (result.has_value()) {
-				{
-					const std::lock_guard<std::mutex> lock{mutex};
-					result_pending = true;
-				}
 				post_completion(std::move(completion), job_type, generation,
 								std::move(*result));
 			} else {
@@ -668,7 +657,6 @@ private:
 
 	struct PendingProgress final {
 		std::uint64_t generation{};
-		std::uint64_t revision{};
 		platform::ProgressEvent event;
 	};
 
@@ -677,10 +665,9 @@ private:
 		bool schedule_delivery{};
 		{
 			const std::lock_guard<std::mutex> lock{progress_mutex};
-			if (!lifetime_token->alive.load(std::memory_order_acquire))
+			if (stopping)
 				return;
 			latest_progress = PendingProgress{.generation = generation,
-											  .revision	  = ++progress_revision,
 											  .event	  = event};
 			if (!progress_delivery_queued) {
 				progress_delivery_queued = true;
@@ -692,15 +679,10 @@ private:
 	}
 
 	void post_progress_delivery() {
-		const std::weak_ptr<LifetimeToken> lifetime = lifetime_token;
-		Impl* const owner							= this;
-		const bool posted = juce::MessageManager::callAsync([lifetime, owner] {
-			const std::shared_ptr<LifetimeToken> token = lifetime.lock();
-			if (token == nullptr
-				|| !token->alive.load(std::memory_order_acquire)) {
-				return;
-			}
-			owner->deliver_latest_progress();
+		const bool posted =
+			juce::MessageManager::callAsync([weak = weak_from_this()] {
+			if (auto owner = weak.lock(); owner && !owner->stopping)
+				owner->deliver_latest_progress();
 		});
 		if (posted)
 			return;
@@ -713,45 +695,28 @@ private:
 		std::optional<PendingProgress> delivery;
 		{
 			const std::lock_guard<std::mutex> lock{progress_mutex};
-			delivery = latest_progress;
+			// Allow one more queued delivery while this event is on screen.
+			// Only the worker posts these messages so a final progress update
+			// cannot move behind completion or the next job.
+			delivery = std::exchange(latest_progress, std::nullopt);
+			progress_delivery_queued = false;
 		}
 
 		if (delivery.has_value() && progress_handler)
 			progress_handler(delivery->generation, delivery->event);
-
-		bool reschedule{};
-		{
-			const std::lock_guard<std::mutex> lock{progress_mutex};
-			if (delivery.has_value() && latest_progress.has_value()
-				&& latest_progress->revision != delivery->revision) {
-				reschedule = true;
-			} else {
-				latest_progress.reset();
-				progress_delivery_queued = false;
-			}
-		}
-		if (reschedule)
-			post_progress_delivery();
 	}
 
 	void post_failure(ShellOperationJobType job_type, std::uint64_t generation,
 					  std::string failure) {
-		const std::weak_ptr<LifetimeToken> lifetime = lifetime_token;
-		Failure handler								= failure_handler;
-		{
-			const std::lock_guard<std::mutex> lock{mutex};
-			result_pending = true;
-		}
-		Impl* const owner = this;
 		const bool posted = juce::MessageManager::callAsync(
-			[lifetime, owner, handler = std::move(handler), job_type,
-			 generation, failure = std::move(failure)]() mutable {
-			const std::shared_ptr<LifetimeToken> token = lifetime.lock();
-			if (token == nullptr
-				|| !token->alive.load(std::memory_order_acquire))
+			[weak	 = weak_from_this(), job_type, generation,
+			 failure = std::move(failure)]() mutable {
+			const auto owner = weak.lock();
+			if (!owner || owner->stopping)
 				return;
-			if (handler)
-				handler(job_type, generation, std::move(failure));
+			if (owner->failure_handler)
+				owner->failure_handler(job_type, generation,
+									   std::move(failure));
 			owner->completion_applied();
 		});
 		if (!posted)
@@ -760,14 +725,13 @@ private:
 
 	void post_completion(Completion completion, ShellOperationJobType job_type,
 						 std::uint64_t generation, Result result) {
-		const std::weak_ptr<LifetimeToken> lifetime = lifetime_token;
-		Impl* const owner							= this;
 		const bool posted = juce::MessageManager::callAsync(
-			[lifetime, owner, completion = std::move(completion), job_type,
-			 generation, result = std::move(result)]() mutable {
-			const std::shared_ptr<LifetimeToken> token = lifetime.lock();
-			if (token == nullptr
-				|| !token->alive.load(std::memory_order_acquire))
+			[weak = weak_from_this(), completion = std::move(completion),
+			 job_type, generation, result = std::move(result)]() mutable {
+			// A callback may close the shell and destroy the public runner.
+			// Keep only the dispatch state alive until the callback returns.
+			const auto owner = weak.lock();
+			if (!owner || owner->stopping)
 				return;
 			if (completion) {
 				completion(CompletionResult{.job_type	= job_type,
@@ -791,21 +755,20 @@ private:
 	std::optional<Job> queued_job;
 	std::mutex progress_mutex;
 	std::optional<PendingProgress> latest_progress;
-	std::shared_ptr<LifetimeToken> lifetime_token{
-		std::make_shared<LifetimeToken>()};
-	std::thread worker;
 	std::uint64_t next_generation{};
-	std::uint64_t progress_revision{};
-	bool active_job{};
-	bool result_pending{};
+	// One reservation from enqueue through the end of message delivery.
+	bool busy{};
 	bool progress_delivery_queued{};
-	bool stopping{};
+	std::atomic_bool stopping{};
+	std::thread worker;
 };
 
 OperationRunner::OperationRunner(Dependencies dependencies)
-	: impl(std::make_unique<Impl>(std::move(dependencies))) {}
+	: impl(std::make_shared<Impl>(std::move(dependencies))) {}
 
-OperationRunner::~OperationRunner() = default;
+OperationRunner::~OperationRunner() {
+	impl->stop();
+}
 
 OperationRunner::Submission OperationRunner::submit_pending_staging(
 	ShellOperationJobType job_type, PendingPhotoStagingRequest request,
