@@ -102,6 +102,7 @@ using Message = localization::MessageId;
 			return D::PhotoViewer;
 		case Page::Backup:
 		case Page::Review:
+		case Page::ReviewRisk:
 		case Page::Damaged:
 		case Page::SafeMode:
 			return D::BackupRecovery;
@@ -160,7 +161,8 @@ public:
 			 .catalog_draft_result_count =
 				 juce_text(localization.result_count(1)),
 			 .session_fatal				   = session.fatal(),
-			 .catalog_filter_panel_visible = filters.panel_visible});
+			 .catalog_filter_panel_visible = filters.panel_visible,
+			 .reviewing_backup = backup.pending_import_staging.has_value()});
 		viewport.setBounds(chrome.layout_shell(safe));
 		content.set_viewport_height_hint(viewport.getHeight());
 		content.setSize(viewport.getWidth(), 1);
@@ -251,14 +253,21 @@ private:
 		route.selected_item_id	  = jacket;
 		route.selected_storage_id = wardrobe;
 		filters.panel_visible	  = page == Page::Filters;
-		if (page == Page::Review) {
+		if (page == Page::Review || page == Page::ReviewRisk) {
 			auto& stage		 = backup.pending_import_staging.emplace();
+			stage.source_name		 = "shuba-backup.zip";
+			stage.archive_byte_count = 3720000;
 			stage.category	 = core::OperationResultCategory::Success;
 			stage.validation = {
 				.load_status	   = persistence::CatalogLoadStatus::Normal,
 				.items_accepted	   = 1,
 				.storages_accepted = 2,
 				.photos_accepted   = 2};
+			if (page == Page::ReviewRisk) {
+				stage.validation.load_status =
+					persistence::CatalogLoadStatus::Degraded;
+				stage.validation.items_skipped = 1;
+			}
 		}
 		if (page == Page::Catalog || page == Page::Warning || page == Page::Item
 			|| page == Page::Storage) {

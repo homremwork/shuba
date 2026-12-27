@@ -55,6 +55,11 @@ void ContentComponent::add_detail_heading(DetailHeading heading) {
 		std::make_unique<DetailHeadingComponent>(std::move(heading)));
 }
 
+void ContentComponent::add_catalog_counts(CatalogCounts counts) {
+	add_measured_row(
+		std::make_unique<CatalogCountsComponent>(std::move(counts)));
+}
+
 void ContentComponent::add_properties(std::vector<Property> properties) {
 	if (!properties.empty())
 		add_measured_row(

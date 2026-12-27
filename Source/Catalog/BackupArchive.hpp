@@ -118,6 +118,7 @@ struct BackupImportStagingResult final {
 	bool staged_zip_cleanup_attempted{};
 	bool extracted_catalog_cleanup_attempted{};
 	bool classic_zip64_risk_observed{};
+	std::string source_name;
 
 	[[nodiscard]] bool succeeded() const noexcept;
 	[[nodiscard]] bool was_user_cancelled() const noexcept;

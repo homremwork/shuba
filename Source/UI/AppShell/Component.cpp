@@ -88,7 +88,7 @@ core::EpochMilliseconds ShellClock::now() const {
 }
 
 Component::Component(CatalogSessionState session_state,
-									 PlatformServices platform_services)
+					 PlatformServices platform_services)
 	: session(std::move(session_state))
 	, path_provider(platform_services.path_provider)
 	, android_previous_exit_service(
@@ -97,6 +97,12 @@ Component::Component(CatalogSessionState session_state,
 	, app_version(std::move(platform_services.app_version))
 	, platform_name(std::move(platform_services.platform_name))
 	, debug_demo_seed_enabled(platform_services.debug_demo_seed_enabled)
+	, document_export_service(platform_services.document_export
+								  ? *platform_services.document_export
+								  : android_document_export)
+	, document_import_service(platform_services.document_import
+								  ? *platform_services.document_import
+								  : android_document_import)
 	, internal_photo_codec(platform_services.internal_photo_codec)
 	, content(std::make_unique<ContentComponent>()) {
 	setLookAndFeel(&theme);
@@ -364,15 +370,16 @@ Component::Component(CatalogSessionState session_state,
 					[this](const core::StableIdentifier& photo_id) {
 						request_export_photo(photo_id);
 					},
-				.request_export_backup = [this] { request_export_backup(); },
+				.request_export_backup = [this] { request_export_archive(false); },
 				.request_export_diagnostic_archive = [this] {
-					request_export_diagnostic_archive();
+					request_export_archive(true);
 				},
 				.request_import_backup = [this] { request_import_backup(); },
 				.retry_normal_startup = [this] { retry_normal_startup(); },
 				.confirm_staged_backup_import = [this] {
 					confirm_staged_backup_import();
 				},
+				.discard_staged_backup_import = [this] { discard_staged_backup_import(); },
 				.cleanup_item_pending_photos = [this] {
 					cleanup_item_pending_photos();
 				},
@@ -564,6 +571,10 @@ bool Component::handle_system_back() {
 	if (!decision.consumed())
 		return false;
 
+	if (decision.action == BackAction::CancelBackupReview) {
+		discard_staged_backup_import();
+		return true;
+	}
 	if (decision.action == BackAction::CloseCatalogFilterPanel) {
 		close_catalog_filters();
 		return true;
@@ -848,6 +859,8 @@ void Component::apply_shell_operation_failure(
 		feedback.photo_diagnostics = {diagnostic};
 		feedback.photo_message	   = message;
 	} else {
+		backup.reveal_start			= true;
+		feedback.backup_warning		= true;
 		feedback.backup_diagnostics = {diagnostic};
 		feedback.backup_message		= message;
 	}
@@ -1032,7 +1045,8 @@ void Component::refresh_controls() {
 			.catalog_filter_panel_visible = catalog_filter_state.panel_visible,
 			.reviewing_discard			  = route.reviewing_discard,
 			.save_warning				  = feedback.edit_warning,
-			.photo_confirmation			  = photo_confirmation_pending()});
+			.photo_confirmation			  = photo_confirmation_pending(),
+			.reviewing_backup = backup.pending_import_staging.has_value()});
 	}
 }
 
@@ -1079,23 +1093,14 @@ void Component::refresh_content() {
 				juce_text(feedback.edit_message), review ? 84 : 46,
 				review ? warning_panel_colour() : selected_colour(), true);
 		}
-		if (route.destination != RootDestination::BackupRecovery
-			&& !feedback.backup_message.empty()) {
-			content->add_label(juce_text(feedback.backup_message), 62,
-							   accent_colour().withAlpha(0.34f), true);
-		}
-		if (route.destination != RootDestination::BackupRecovery
-			&& !feedback.backup_diagnostics.empty()) {
-			content->add_label(
-				juce_text(core_diagnostic_summary(feedback.backup_diagnostics)),
-				76, warning_panel_colour(), true);
-		}
 		if (screen_renderer)
 			screen_renderer->build_screen();
 	}
 	content->end_rebuild();
-	if (!route.reviewing_discard
-		&& std::exchange(feedback.reveal_edit_message, false))
+	if ((route.destination == RootDestination::BackupRecovery
+		 && std::exchange(backup.reveal_start, false))
+		|| (!route.reviewing_discard
+			&& std::exchange(feedback.reveal_edit_message, false)))
 		viewport.setViewPosition(0, 0);
 	else if (scroll_to)
 		viewport.setViewPosition(0, *scroll_to);

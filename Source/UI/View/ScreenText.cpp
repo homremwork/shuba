@@ -316,8 +316,8 @@ bool has_diagnostics(std::span<const core::Diagnostic> diagnostics) noexcept {
 	return !diagnostics.empty();
 }
 
-juce::String photo_file_size(std::uint64_t bytes,
-							 const localization::Localization& localization) {
+juce::String localized_file_size(
+	std::uint64_t bytes, const localization::Localization& localization) {
 	using Message				= localization::MessageId;
 	constexpr std::uint64_t kib = 1024;
 	constexpr std::uint64_t mib = kib * kib;

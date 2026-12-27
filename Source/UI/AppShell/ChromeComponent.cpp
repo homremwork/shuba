@@ -254,13 +254,14 @@ juce::Rectangle<int> ChromeComponent::layout_shell(
 	const bool storages	   = destination == Destination::Storages;
 	const bool filtering =
 		catalog && current_model.catalog_filter_panel_visible;
-	const bool nav = !form && !filtering
-					 && destination != Destination::PhotoViewer
-					 && !current_model.session_fatal;
+	const bool nav =
+		!form && !filtering && destination != Destination::PhotoViewer
+		&& !current_model.reviewing_backup && !current_model.session_fatal;
 	const bool compact = bounds.getHeight() < 420;
 	const bool confirm = form && current_model.reviewing_discard;
-	const bool back	   = !current_model.session_fatal
-					  && (filtering || is_detail(destination) || confirm);
+	const bool back	   = current_model.reviewing_backup
+					  || (!current_model.session_fatal
+						  && (filtering || is_detail(destination) || confirm));
 	const bool demo = current_model.demo_catalog_active && !back && !form
 					  && !current_model.session_fatal;
 	navigation_bounds = {};

@@ -208,6 +208,8 @@ constexpr std::array backup_steps{
 			  Message::GuideTextBackupReview},
 	GuideStep{Page::Review, Target::CancelImport,
 			  Message::GuideTitleBackupCancel, Message::GuideTextBackupCancel},
+	GuideStep{Page::ReviewRisk, Target::AcknowledgeImport,
+			  Message::GuideTitleBackupRisk, Message::GuideTextBackupRisk},
 	GuideStep{Page::Review, Target::Replace, Message::GuideTitleBackupReplace,
 			  Message::GuideTextBackupReplace},
 };
@@ -308,6 +310,7 @@ GuidePosition guide_entry(GuidePage page) {
 				return Topic::Photos;
 			case Page::More:
 			case Page::Backup:
+			case Page::ReviewRisk:
 			case Page::Review:
 				return Topic::Backup;
 			case Page::Warning:
@@ -379,6 +382,8 @@ GuidePage guide_page(const CatalogSessionState& session,
 			return photo_display.pending_delete_photo_id ? Page::DeletePhoto
 														 : Page::Viewer;
 		case RootDestination::BackupRecovery:
+			if (backup.awaiting_acknowledgement())
+				return Page::ReviewRisk;
 			if (backup.pending_import_staging)
 				return Page::Review;
 			if (session.source
@@ -404,6 +409,8 @@ bool same_guide_screen(GuidePage step, GuidePage live) noexcept {
 				return Page::StorageForm;
 			case Page::Warning:
 				return Page::Catalog;
+			case Page::ReviewRisk:
+				return Page::Review;
 			default:
 				return page;
 		}

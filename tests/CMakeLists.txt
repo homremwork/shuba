@@ -43,6 +43,7 @@ add_executable(shuba_headless_tests
 	B23UiSafeAreaTests.cpp
 	CatalogViewTests.cpp
 	EntryViewTests.cpp
+	BackupViewTests.cpp
 	DetailViewTests.cpp
 	PhotoViewerTests.cpp
 	PhotoDeckTests.cpp

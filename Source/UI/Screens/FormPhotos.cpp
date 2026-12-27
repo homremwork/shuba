@@ -137,7 +137,7 @@ void ScreenRenderer::add_photo_management_deck(
 			source.ready_for_import() && (new_count > 1 || saved_count > 0);
 		append(text(main ? Message::DeckNewMain : Message::DeckAdded));
 		if (source.byte_count)
-			append(photo_file_size(*source.byte_count, localization));
+			append(localized_file_size(*source.byte_count, localization));
 		if (!source.ready_for_import())
 			slide.placeholder = text(Message::DeckImportFailed);
 		if (!source.display_name.empty())
@@ -164,7 +164,8 @@ void ScreenRenderer::add_photo_management_deck(
 			append(juce::String(*photo->record.width) + juce_text(" × ")
 				   + juce::String(*photo->record.height));
 		if (photo && photo->record.encoded_bytes)
-			append(photo_file_size(*photo->record.encoded_bytes, localization));
+			append(localized_file_size(*photo->record.encoded_bytes,
+									   localization));
 	}
 	if (slide.state == PreviewImageVisualState::Broken) {
 		if (slide.placeholder.isEmpty())

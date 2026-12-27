@@ -95,11 +95,11 @@ msgid "Photo viewer"
 msgstr ""
 
 msgctxt "shell.title.fatal_recovery"
-msgid "Fatal recovery"
+msgid "Catalog recovery"
 msgstr ""
 
 msgctxt "shell.title.backup_recovery"
-msgid "Backup and recovery"
+msgid "Backup and restore"
 msgstr ""
 
 msgctxt "recovery.summary.fatal"
@@ -175,39 +175,39 @@ msgid "Your catalog stays on this device. Save a backup somewhere safe before sw
 msgstr ""
 
 msgctxt "backup.action.export_normal"
-msgid "Export normal backup ZIP"
+msgid "Save a backup"
 msgstr ""
 
 msgctxt "backup.action.export_diagnostic"
-msgid "Export diagnostic archive ZIP"
+msgid "Save diagnostics"
 msgstr ""
 
 msgctxt "backup.action.import"
-msgid "Import backup ZIP: select and validate"
+msgid "Restore from ZIP"
 msgstr ""
 
 msgctxt "recovery.action.retry_launch"
-msgid "Retry normal launch"
+msgid "Try opening the catalog"
 msgstr ""
 
 msgctxt "backup.action.ack_degraded"
-msgid "Acknowledge degraded import warning"
+msgid "I understand the risks"
 msgstr ""
 
 msgctxt "backup.action.confirm_replacement"
-msgid "Confirm replacement with validated backup"
+msgid "Replace catalog"
 msgstr ""
 
 msgctxt "backup.action.cancel_staged"
-msgid "Cancel staged import"
+msgid "Keep current catalog"
 msgstr ""
 
 msgctxt "backup.warning.unencrypted"
-msgid "ZIP exports are unencrypted and may contain photos, notes, tags, listing data, and finance values."
+msgid "ZIP files are not encrypted. Keep them private."
 msgstr ""
 
 msgctxt "backup.warning.degraded"
-msgid "Degraded normal backup preserves raw canonical metadata files and readable media. Export a diagnostic archive as a companion if manual repair is needed."
+msgid "Some records or photos need attention. Backups preserve damaged records as they are."
 msgstr ""
 
 msgctxt "recovery.warning.fatal"
@@ -215,15 +215,15 @@ msgid "Fatal recovery never overwrites data automatically. Import backup still u
 msgstr ""
 
 msgctxt "recovery.warning.retry"
-msgid "Retry normal launch is explicit and one-shot. Startup cleanup and normal catalog loading run only after this action."
+msgid "Try once to load the existing files."
 msgstr ""
 
 msgctxt "backup.warning.degraded_acknowledged"
-msgid "Degraded import warning is acknowledged. Confirming now will replace the active catalog."
+msgid "You accepted the warning. Check the counts once more before replacing your catalog."
 msgstr ""
 
 msgctxt "backup.warning.degraded_confirmation"
-msgid "Degraded staged import can replace current data only after explicit warning acknowledgement."
+msgid "This backup has problems. Some records or photos may be unavailable after restoring."
 msgstr ""
 
 msgctxt "backup.feedback.no_staged"
@@ -279,15 +279,15 @@ msgid "Normal startup retry completed."
 msgstr ""
 
 msgctxt "backup.feedback.diagnostic_completed"
-msgid "Diagnostic archive export completed."
+msgid "Diagnostics saved. Keep the ZIP private."
 msgstr ""
 
 msgctxt "backup.feedback.export_completed"
-msgid "Backup ZIP export completed."
+msgid "Backup saved."
 msgstr ""
 
 msgctxt "backup.feedback.degraded_preserved"
-msgid "Degraded catalog state was preserved as raw files."
+msgid "Existing issues are also in the backup."
 msgstr ""
 
 msgctxt "backup.feedback.diagnostic_cancelled"
@@ -315,27 +315,27 @@ msgid "Backup ZIP validated. Confirm replacement to import."
 msgstr ""
 
 msgctxt "backup.feedback.staging_cancelled"
-msgid "Backup import staging cancelled."
+msgid "Backup check cancelled. Your catalog hasn’t changed."
 msgstr ""
 
 msgctxt "backup.feedback.rejected"
-msgid "Backup import rejected before replacement."
+msgid "This file could not be restored. Nothing changed in your catalog."
 msgstr ""
 
 msgctxt "backup.feedback.completed"
-msgid "Backup import completed and catalog reloaded."
+msgid "Backup restored. Your catalog is ready."
 msgstr ""
 
 msgctxt "backup.feedback.replacement_cancelled"
-msgid "Backup import replacement cancelled."
+msgid "Restore cancelled. Your catalog hasn’t changed."
 msgstr ""
 
 msgctxt "backup.feedback.fatal_recovery"
-msgid "Catalog replacement failed and rollback failed. Fatal recovery actions are required."
+msgid "Restore failed and the previous catalog couldn’t be reopened. Save diagnostics before trying another backup."
 msgstr ""
 
 msgctxt "backup.feedback.replacement_failed"
-msgid "Backup replacement failed; current catalog was not replaced or was rolled back."
+msgid "Restore failed. Your previous catalog is still in place."
 msgstr ""
 
 msgctxt "backup.feedback.warning_acknowledged"
@@ -343,7 +343,7 @@ msgid "Degraded import warning acknowledged. Press confirm again to replace the 
 msgstr ""
 
 msgctxt "backup.feedback.staged_cleared"
-msgid "Validated staged import cleared. Active catalog unchanged."
+msgid "Review closed. Your catalog hasn’t changed."
 msgstr ""
 
 msgctxt "common.action.save_item"
@@ -2103,7 +2103,7 @@ msgid "Check the contents"
 msgstr ""
 
 msgctxt "guide.backup_review.body"
-msgid "Compare item, storage and photo counts with what you expect. Read any warnings about missing records or photos before continuing."
+msgid "Compare the catalog on this device with the backup. Check items, storages and photo records. A dash means the current catalog could not be opened."
 msgstr ""
 
 msgctxt "guide.backup_cancel.title"
@@ -2111,7 +2111,7 @@ msgid "Stop safely"
 msgstr ""
 
 msgctxt "guide.backup_cancel.body"
-msgid "Cancel the staged import if you picked the wrong archive or want to check something. Your current catalog stays in place."
+msgid "Keep the current catalog or go back to close the review. The original ZIP stays where you saved it."
 msgstr ""
 
 msgctxt "guide.backup_replace.title"
@@ -2119,7 +2119,7 @@ msgid "Confirm only when ready"
 msgstr ""
 
 msgctxt "guide.backup_replace.body"
-msgid "Replacement overwrites the active catalog. There is no merge. A backup with warnings needs an extra acknowledgement before the final confirmation."
+msgid "Replace only when you are ready. The backup takes the place of the entire catalog. The two sets of records won’t merge."
 msgstr ""
 
 msgctxt "guide.topic.recovery"
@@ -2139,7 +2139,7 @@ msgid "Read the report"
 msgstr ""
 
 msgctxt "guide.inspect.body"
-msgid "Check the reported records or photos. Save a separate copy before making changes. Keep your last known good backup."
+msgid "Open the report to see which records or files need attention. Technical details can help you investigate the problem."
 msgstr ""
 
 msgctxt "guide.diagnostics.title"
@@ -2472,6 +2472,130 @@ msgstr ""
 
 msgctxt "guide.text.photo_result"
 msgid "This count is for the last selection. Check any files that couldn’t be read. Remove extra copies and pick another file if needed."
+msgstr ""
+
+msgctxt "backup.review.title"
+msgid "Review backup"
+msgstr ""
+
+msgctxt "backup.counts.current"
+msgid "Current"
+msgstr ""
+
+msgctxt "backup.counts.incoming"
+msgid "Backup"
+msgstr ""
+
+msgctxt "backup.action.export_hint"
+msgid "Save records and available photos in a ZIP file."
+msgstr ""
+
+msgctxt "backup.action.diagnostic_hint"
+msgid "Include reports, original records and extra files for troubleshooting."
+msgstr ""
+
+msgctxt "backup.action.import_hint"
+msgid "Choose a file and check its contents before making changes."
+msgstr ""
+
+msgctxt "backup.action.cancel_recovery"
+msgid "Back to recovery"
+msgstr ""
+
+msgctxt "backup.review.replace"
+msgid "Restoring replaces this catalog. Items won’t merge. Save a separate backup first if you need both copies."
+msgstr ""
+
+msgctxt "backup.review.unavailable"
+msgid "The current catalog could not be opened. Restoring will replace its files with this backup."
+msgstr ""
+
+msgctxt "recovery.warning.open_failed"
+msgid "Shuba couldn’t open your catalog. Save the diagnostics before restoring a trusted backup."
+msgstr ""
+
+msgctxt "recovery.warning.unavailable"
+msgid "Shuba can’t reach its files. Check the device’s storage and restart the app."
+msgstr ""
+
+msgctxt "recovery.warning.safe_mode"
+msgid "Shuba stopped during startup. You can try opening the catalog again or restore a backup."
+msgstr ""
+
+msgctxt "recovery.report.show"
+msgid "View issues"
+msgstr ""
+
+msgctxt "recovery.report.hide"
+msgid "Hide report"
+msgstr ""
+
+msgctxt "recovery.report.details"
+msgid "Show technical details"
+msgstr ""
+
+msgctxt "recovery.report.hide_details"
+msgid "Hide technical details"
+msgstr ""
+
+msgctxt "recovery.report.additional"
+msgid "More details"
+msgstr ""
+
+msgctxt "recovery.counts.items_skipped"
+msgid "Unreadable items"
+msgstr ""
+
+msgctxt "recovery.counts.storages_skipped"
+msgid "Unreadable storages"
+msgstr ""
+
+msgctxt "recovery.counts.photos_skipped"
+msgid "Unreadable photo records"
+msgstr ""
+
+msgctxt "recovery.counts.missing_files"
+msgid "Missing photo files"
+msgstr ""
+
+msgctxt "recovery.counts.broken"
+msgid "Broken links"
+msgstr ""
+
+msgctxt "recovery.counts.orphans"
+msgid "Unlinked photos"
+msgstr ""
+
+msgctxt "recovery.interrupted"
+msgid "Import was interrupted. Shuba restored your previous catalog. Check the records and save a backup."
+msgstr ""
+
+msgctxt "recovery.interrupted_link"
+msgid "Previous catalog restored. Review"
+msgstr ""
+
+msgctxt "recovery.interrupted_blocked"
+msgid "Import was interrupted. Shuba found files it couldn’t safely restore automatically. Your files are still on this device."
+msgstr ""
+
+msgctxt "backup.feedback.damaged"
+msgid "This ZIP is damaged or incomplete. Try another backup. Your catalog hasn’t changed."
+msgstr ""
+
+msgctxt "backup.feedback.no_space"
+msgid "There isn’t enough space to unpack the backup. Free up space on this device and try again."
+msgstr ""
+
+msgctxt "backup.feedback.cleanup_failed"
+msgid "Your catalog hasn’t changed. Some temporary files could not be removed."
+msgstr ""
+
+msgctxt "guide.backup_risk.title"
+msgid "Check warnings first"
+msgstr ""
+
+msgctxt "guide.backup_risk.body"
+msgid "A backup can have missing files or unreadable records. Accepting this warning only enables the final replacement. You can still go back."
 msgstr ""
 
 msgctxt "shell.operation.busy"

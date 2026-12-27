@@ -36,6 +36,7 @@ public:
 								bool bold			= false);
 	void add_heading(SectionHeading heading);
 	void add_detail_heading(DetailHeading heading);
+	void add_catalog_counts(CatalogCounts counts);
 	void add_properties(std::vector<Property> properties);
 	void add_empty_state(Icon icon, juce::String title, juce::String hint);
 	juce::Button& add_button(const juce::String& text, int height,

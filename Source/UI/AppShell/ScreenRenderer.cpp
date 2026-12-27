@@ -137,6 +137,8 @@ ScreenRenderer::ScreenRenderer(Dependencies dependencies)
 		  std::move(dependencies.actions.retry_normal_startup))
 	, confirm_staged_backup_import_handler(
 		  std::move(dependencies.actions.confirm_staged_backup_import))
+	, discard_staged_backup_import_handler(
+		  std::move(dependencies.actions.discard_staged_backup_import))
 	, cleanup_item_pending_photos_handler(
 		  std::move(dependencies.actions.cleanup_item_pending_photos))
 	, cleanup_storage_pending_photos_handler(
@@ -199,6 +201,8 @@ juce::String ScreenRenderer::screen_title() const {
 			case D::PhotoViewer:
 				return M::TitlePhotoViewer;
 			case D::BackupRecovery:
+				if (backup.pending_import_staging)
+					return M::BackupReviewTitle;
 				return session.fatal() ? M::TitleFatalRecovery
 									   : M::TitleBackupRecovery;
 		}

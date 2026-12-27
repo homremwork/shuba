@@ -233,6 +233,20 @@ TEST_CASE(
 		{.destination = Destination::BackupRecovery, .session_fatal = true});
 	(void)chrome.layout_shell(bounds);
 	CHECK_FALSE(click(Message::Back));
+	for (bool fatal : {false, true}) {
+		chrome.update_model({.destination	   = Destination::BackupRecovery,
+							 .session_fatal	   = fatal,
+							 .reviewing_backup = true});
+		for (const auto area : {juce::Rectangle<int>{0, 0, 320, 568},
+								juce::Rectangle<int>{0, 0, 640, 300}}) {
+			auto content = chrome.layout_shell(area);
+			require_visible_chrome_inside(chrome, area, content);
+			CHECK(click(Message::Back));
+			CHECK_FALSE(click(Message::NavigationCatalog));
+			CHECK_FALSE(click(Message::NavigationMore));
+		}
+	}
+	CHECK(back_count == 5);
 }
 
 TEST_CASE("A discard review exposes only Back and the save warning is explicit",

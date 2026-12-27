@@ -48,6 +48,7 @@ public:
 		bool reviewing_discard{};
 		bool save_warning{};
 		bool photo_confirmation{};
+		bool reviewing_backup{};
 	};
 
 	ChromeComponent(Callbacks callbacks,

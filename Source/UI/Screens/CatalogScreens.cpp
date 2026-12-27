@@ -142,10 +142,12 @@ void ScreenRenderer::build_catalog_content() {
 		build_filter_panel();
 		return;
 	}
-	if (session.degraded()) {
+	if (session.degraded() || session.previous_catalog_restored()) {
 		auto& review = content->add_button(
-			juce_text(localization.text(MessageId::CatalogReviewIssues)), 48,
-			Icon::Warning);
+			juce_text(localization.text(session.previous_catalog_restored()
+											? MessageId::RecoveryInterruptedLink
+											: MessageId::CatalogReviewIssues)),
+			48, Icon::Warning);
 		mark_guide_target(review, GuideTarget::Warning);
 		review.onClick = [this] {
 			select_root(RootDestination::BackupRecovery);

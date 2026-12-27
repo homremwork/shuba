@@ -188,11 +188,31 @@ struct FeedbackState final {
 
 	std::string backup_message;
 	std::vector<core::Diagnostic> backup_diagnostics;
+	bool backup_warning{};
+	void clear_backup() {
+		backup_message.clear();
+		backup_diagnostics.clear();
+		backup_warning = false;
+	}
+};
+
+struct BackupReportState final {
+	bool expanded{};
+	bool technical{};
+	std::size_t page{};
 };
 
 struct BackupState final {
 	std::optional<catalog::BackupImportStagingResult> pending_import_staging;
 	bool pending_import_degraded_acknowledged{};
+	BackupReportState report;
+	bool reveal_start{};
+	std::optional<std::uint64_t> picker_generation;
+	[[nodiscard]] bool awaiting_acknowledgement() const noexcept {
+		return pending_import_staging
+			   && pending_import_staging->validation.explicit_warning_required()
+			   && !pending_import_degraded_acknowledged;
+	}
 };
 
 struct PhotoDisplayState final {

@@ -112,7 +112,7 @@ void apply_tag_key_candidate(std::vector<domain::TagRow>& tags,
 	const localization::Localization& localization);
 [[nodiscard]] bool has_diagnostics(
 	std::span<const core::Diagnostic> diagnostics) noexcept;
-[[nodiscard]] juce::String photo_file_size(
+[[nodiscard]] juce::String localized_file_size(
 	std::uint64_t bytes, const localization::Localization& localization);
 [[nodiscard]] const catalog::OwnerPhotoProjection* owner_photo_projection(
 	const catalog::CatalogRepositoryState& repository,

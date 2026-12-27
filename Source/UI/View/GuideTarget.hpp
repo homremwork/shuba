@@ -67,6 +67,7 @@ enum class GuideTarget : std::uint8_t {
 	Import,
 	Review,
 	CancelImport,
+	AcknowledgeImport,
 	Replace,
 	Warning,
 	Report,

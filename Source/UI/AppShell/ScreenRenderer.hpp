@@ -85,6 +85,7 @@ public:
 		std::function<void()> request_import_backup;
 		std::function<void()> retry_normal_startup;
 		std::function<void()> confirm_staged_backup_import;
+		std::function<void()> discard_staged_backup_import;
 		std::function<void()> cleanup_item_pending_photos;
 		std::function<void()> cleanup_storage_pending_photos;
 		std::function<void(std::size_t)> remove_item_pending_photo;
@@ -242,6 +243,8 @@ private:
 	void request_export_diagnostic_archive();
 	void request_import_backup();
 	void retry_normal_startup();
+	void add_backup_details();
+	void build_backup_review();
 	void confirm_staged_backup_import();
 	void cleanup_item_pending_photos();
 	void cleanup_storage_pending_photos();
@@ -298,6 +301,7 @@ private:
 	std::function<void()> request_import_backup_handler;
 	std::function<void()> retry_normal_startup_handler;
 	std::function<void()> confirm_staged_backup_import_handler;
+	std::function<void()> discard_staged_backup_import_handler;
 	std::function<void()> cleanup_item_pending_photos_handler;
 	std::function<void()> cleanup_storage_pending_photos_handler;
 	std::function<void(std::size_t)> remove_item_pending_photo_handler;

@@ -65,9 +65,9 @@ constexpr std::array static_message_table{
 	StaticMessage{MessageId::TitlePhotoViewer, "shell.title.photo_viewer",
 				  "Photo viewer"},
 	StaticMessage{MessageId::TitleFatalRecovery, "shell.title.fatal_recovery",
-				  "Fatal recovery"},
+				  "Catalog recovery"},
 	StaticMessage{MessageId::TitleBackupRecovery, "shell.title.backup_recovery",
-				  "Backup and recovery"},
+				  "Backup and restore"},
 	StaticMessage{MessageId::RecoverySummaryFatal, "recovery.summary.fatal",
 				  "Startup recovery is required. Export diagnostics or import "
 				  "a backup before retrying normal browsing."},
@@ -121,46 +121,39 @@ constexpr std::array static_message_table{
 				  "Your catalog stays on this device. Save a backup somewhere "
 				  "safe before switching phones or uninstalling Shuba."},
 	StaticMessage{MessageId::BackupExportButton, "backup.action.export_normal",
-				  "Export normal backup ZIP"},
+				  "Save a backup"},
 	StaticMessage{MessageId::DiagnosticExportButton,
-				  "backup.action.export_diagnostic",
-				  "Export diagnostic archive ZIP"},
+				  "backup.action.export_diagnostic", "Save diagnostics"},
 	StaticMessage{MessageId::ImportBackupButton, "backup.action.import",
-				  "Import backup ZIP: select and validate"},
+				  "Restore from ZIP"},
 	StaticMessage{MessageId::RetryNormalLaunchButton,
-				  "recovery.action.retry_launch", "Retry normal launch"},
+				  "recovery.action.retry_launch", "Try opening the catalog"},
 	StaticMessage{MessageId::AcknowledgeDegradedImport,
-				  "backup.action.ack_degraded",
-				  "Acknowledge degraded import warning"},
+				  "backup.action.ack_degraded", "I understand the risks"},
 	StaticMessage{MessageId::ConfirmValidatedBackupReplacement,
-				  "backup.action.confirm_replacement",
-				  "Confirm replacement with validated backup"},
+				  "backup.action.confirm_replacement", "Replace catalog"},
 	StaticMessage{MessageId::CancelStagedImport, "backup.action.cancel_staged",
-				  "Cancel staged import"},
+				  "Keep current catalog"},
 	StaticMessage{MessageId::RecoveryZipWarning, "backup.warning.unencrypted",
-				  "ZIP exports are unencrypted and may contain photos, notes, "
-				  "tags, listing data, and finance values."},
+				  "ZIP files are not encrypted. Keep them private."},
 	StaticMessage{MessageId::RecoveryDegradedBackupGuidance,
 				  "backup.warning.degraded",
-				  "Degraded normal backup preserves raw canonical metadata "
-				  "files and readable media. Export a diagnostic archive as a "
-				  "companion if manual repair is needed."},
+				  "Some records or photos need attention. Backups preserve "
+				  "damaged records as they are."},
 	StaticMessage{MessageId::RecoveryFatalGuidance, "recovery.warning.fatal",
 				  "Fatal recovery never overwrites data automatically. Import "
 				  "backup still uses staging, validation, and explicit "
 				  "replacement confirmation."},
-	StaticMessage{
-		MessageId::RecoveryRetryGuidance, "recovery.warning.retry",
-		"Retry normal launch is explicit and one-shot. Startup cleanup and "
-		"normal catalog loading run only after this action."},
+	StaticMessage{MessageId::RecoveryRetryGuidance, "recovery.warning.retry",
+				  "Try once to load the existing files."},
 	StaticMessage{MessageId::RecoveryDegradedImportAcknowledged,
 				  "backup.warning.degraded_acknowledged",
-				  "Degraded import warning is acknowledged. Confirming now "
-				  "will replace the active catalog."},
+				  "You accepted the warning. Check the counts once more before "
+				  "replacing your catalog."},
 	StaticMessage{MessageId::RecoveryDegradedImportConfirmation,
 				  "backup.warning.degraded_confirmation",
-				  "Degraded staged import can replace current data only after "
-				  "explicit warning acknowledgement."},
+				  "This backup has problems. Some records or photos may be "
+				  "unavailable after restoring."},
 	StaticMessage{MessageId::RecoveryImportNoStagedBackup,
 				  "backup.feedback.no_staged",
 				  "No validated staged backup is ready to import."},
@@ -203,13 +196,12 @@ constexpr std::array static_message_table{
 				  "Normal startup retry completed."},
 	StaticMessage{MessageId::DiagnosticArchiveExportCompleted,
 				  "backup.feedback.diagnostic_completed",
-				  "Diagnostic archive export completed."},
+				  "Diagnostics saved. Keep the ZIP private."},
 	StaticMessage{MessageId::BackupZipExportCompleted,
-				  "backup.feedback.export_completed",
-				  "Backup ZIP export completed."},
+				  "backup.feedback.export_completed", "Backup saved."},
 	StaticMessage{MessageId::DegradedBackupPreserved,
 				  "backup.feedback.degraded_preserved",
-				  "Degraded catalog state was preserved as raw files."},
+				  "Existing issues are also in the backup."},
 	StaticMessage{MessageId::DiagnosticExportCancelled,
 				  "backup.feedback.diagnostic_cancelled",
 				  "Diagnostic export cancelled."},
@@ -229,29 +221,29 @@ constexpr std::array static_message_table{
 				  "Backup ZIP validated. Confirm replacement to import."},
 	StaticMessage{MessageId::BackupImportStagingCancelled,
 				  "backup.feedback.staging_cancelled",
-				  "Backup import staging cancelled."},
-	StaticMessage{MessageId::BackupImportRejected, "backup.feedback.rejected",
-				  "Backup import rejected before replacement."},
+				  "Backup check cancelled. Your catalog hasn’t changed."},
+	StaticMessage{
+		MessageId::BackupImportRejected, "backup.feedback.rejected",
+		"This file could not be restored. Nothing changed in your catalog."},
 	StaticMessage{MessageId::BackupImportCompleted, "backup.feedback.completed",
-				  "Backup import completed and catalog reloaded."},
+				  "Backup restored. Your catalog is ready."},
 	StaticMessage{MessageId::BackupImportReplacementCancelled,
 				  "backup.feedback.replacement_cancelled",
-				  "Backup import replacement cancelled."},
+				  "Restore cancelled. Your catalog hasn’t changed."},
 	StaticMessage{MessageId::FatalReplacementRecoveryRequired,
 				  "backup.feedback.fatal_recovery",
-				  "Catalog replacement failed and rollback failed. Fatal "
-				  "recovery actions are required."},
+				  "Restore failed and the previous catalog couldn’t be "
+				  "reopened. Save diagnostics before trying another backup."},
 	StaticMessage{MessageId::BackupReplacementFailed,
 				  "backup.feedback.replacement_failed",
-				  "Backup replacement failed; current catalog was not replaced "
-				  "or was rolled back."},
+				  "Restore failed. Your previous catalog is still in place."},
 	StaticMessage{MessageId::DegradedImportWarningAcknowledged,
 				  "backup.feedback.warning_acknowledged",
 				  "Degraded import warning acknowledged. Press confirm again "
 				  "to replace the current catalog."},
 	StaticMessage{MessageId::ValidatedStagedImportCleared,
 				  "backup.feedback.staged_cleared",
-				  "Validated staged import cleared. Active catalog unchanged."},
+				  "Review closed. Your catalog hasn’t changed."},
 	StaticMessage{MessageId::SaveItem, "common.action.save_item", "Save item"},
 	StaticMessage{MessageId::SaveStorage, "common.action.save_storage",
 				  "Save storage"},
@@ -1230,23 +1222,21 @@ constexpr std::array static_message_table{
 		"Shuba checks the selected ZIP before offering to replace anything."},
 	StaticMessage{MessageId::GuideTitleBackupReview,
 				  "guide.backup_review.title", "Check the contents"},
-	StaticMessage{
-		MessageId::GuideTextBackupReview, "guide.backup_review.body",
-		"Compare item, storage and photo counts with what you expect. Read any "
-		"warnings about missing records or photos before continuing."},
+	StaticMessage{MessageId::GuideTextBackupReview, "guide.backup_review.body",
+				  "Compare the catalog on this device with the backup. Check "
+				  "items, storages and photo records. A dash means the current "
+				  "catalog could not be opened."},
 	StaticMessage{MessageId::GuideTitleBackupCancel,
 				  "guide.backup_cancel.title", "Stop safely"},
-	StaticMessage{
-		MessageId::GuideTextBackupCancel, "guide.backup_cancel.body",
-		"Cancel the staged import if you picked the wrong archive or want to "
-		"check something. Your current catalog stays in place."},
+	StaticMessage{MessageId::GuideTextBackupCancel, "guide.backup_cancel.body",
+				  "Keep the current catalog or go back to close the review. "
+				  "The original ZIP stays where you saved it."},
 	StaticMessage{MessageId::GuideTitleBackupReplace,
 				  "guide.backup_replace.title", "Confirm only when ready"},
-	StaticMessage{MessageId::GuideTextBackupReplace,
-				  "guide.backup_replace.body",
-				  "Replacement overwrites the active catalog. There is no "
-				  "merge. A backup with warnings needs an extra "
-				  "acknowledgement before the final confirmation."},
+	StaticMessage{
+		MessageId::GuideTextBackupReplace, "guide.backup_replace.body",
+		"Replace only when you are ready. The backup takes the place of the "
+		"entire catalog. The two sets of records won’t merge."},
 	StaticMessage{MessageId::GuideTopicRecovery, "guide.topic.recovery",
 				  "Handle catalog warnings"},
 	StaticMessage{MessageId::GuideTitleReviewIssue, "guide.review_issue.title",
@@ -1257,9 +1247,10 @@ constexpr std::array static_message_table{
 		"some records load, you can still browse the accepted ones."},
 	StaticMessage{MessageId::GuideTitleInspect, "guide.inspect.title",
 				  "Read the report"},
-	StaticMessage{MessageId::GuideTextInspect, "guide.inspect.body",
-				  "Check the reported records or photos. Save a separate copy "
-				  "before making changes. Keep your last known good backup."},
+	StaticMessage{
+		MessageId::GuideTextInspect, "guide.inspect.body",
+		"Open the report to see which records or files need attention. "
+		"Technical details can help you investigate the problem."},
 	StaticMessage{MessageId::GuideTitleDiagnostics, "guide.diagnostics.title",
 				  "Keep diagnostic evidence"},
 	StaticMessage{
@@ -1466,6 +1457,86 @@ constexpr std::array static_message_table{
 		MessageId::GuideTextPhotoResult, "guide.text.photo_result",
 		"This count is for the last selection. Check any files that couldn’t "
 		"be read. Remove extra copies and pick another file if needed."},
+	StaticMessage{MessageId::BackupReviewTitle, "backup.review.title",
+				  "Review backup"},
+	StaticMessage{MessageId::BackupCurrent, "backup.counts.current", "Current"},
+	StaticMessage{MessageId::BackupIncoming, "backup.counts.incoming",
+				  "Backup"},
+	StaticMessage{MessageId::BackupExportHint, "backup.action.export_hint",
+				  "Save records and available photos in a ZIP file."},
+	StaticMessage{MessageId::DiagnosticExportHint,
+				  "backup.action.diagnostic_hint",
+				  "Include reports, original records and extra files for "
+				  "troubleshooting."},
+	StaticMessage{
+		MessageId::BackupImportHint, "backup.action.import_hint",
+		"Choose a file and check its contents before making changes."},
+	StaticMessage{MessageId::BackupCancelRecovery,
+				  "backup.action.cancel_recovery", "Back to recovery"},
+	StaticMessage{MessageId::BackupReviewReplace, "backup.review.replace",
+				  "Restoring replaces this catalog. Items won’t merge. Save a "
+				  "separate backup first if you need both copies."},
+	StaticMessage{MessageId::BackupReviewUnavailable,
+				  "backup.review.unavailable",
+				  "The current catalog could not be opened. Restoring will "
+				  "replace its files with this backup."},
+	StaticMessage{MessageId::RecoveryOpenFailed, "recovery.warning.open_failed",
+				  "Shuba couldn’t open your catalog. Save the diagnostics "
+				  "before restoring a trusted backup."},
+	StaticMessage{MessageId::RecoveryNoFolder, "recovery.warning.unavailable",
+				  "Shuba can’t reach its files. Check the device’s storage and "
+				  "restart the app."},
+	StaticMessage{MessageId::RecoverySafeMode, "recovery.warning.safe_mode",
+				  "Shuba stopped during startup. You can try opening the "
+				  "catalog again or restore a backup."},
+	StaticMessage{MessageId::RecoveryReportShow, "recovery.report.show",
+				  "View issues"},
+	StaticMessage{MessageId::RecoveryReportHide, "recovery.report.hide",
+				  "Hide report"},
+	StaticMessage{MessageId::RecoveryReportDetails, "recovery.report.details",
+				  "Show technical details"},
+	StaticMessage{MessageId::RecoveryDetailsHide,
+				  "recovery.report.hide_details", "Hide technical details"},
+	StaticMessage{MessageId::RecoveryReportAdditional,
+				  "recovery.report.additional", "More details"},
+	StaticMessage{MessageId::RecoveryItemsSkipped,
+				  "recovery.counts.items_skipped", "Unreadable items"},
+	StaticMessage{MessageId::RecoveryStoragesSkipped,
+				  "recovery.counts.storages_skipped", "Unreadable storages"},
+	StaticMessage{MessageId::RecoveryPhotosSkipped,
+				  "recovery.counts.photos_skipped", "Unreadable photo records"},
+	StaticMessage{MessageId::RecoveryMediaMissing,
+				  "recovery.counts.missing_files", "Missing photo files"},
+	StaticMessage{MessageId::RecoveryBroken, "recovery.counts.broken",
+				  "Broken links"},
+	StaticMessage{MessageId::RecoveryOrphan, "recovery.counts.orphans",
+				  "Unlinked photos"},
+	StaticMessage{MessageId::RecoveryInterrupted, "recovery.interrupted",
+				  "Import was interrupted. Shuba restored your previous "
+				  "catalog. Check the records and save a backup."},
+	StaticMessage{MessageId::RecoveryInterruptedLink,
+				  "recovery.interrupted_link",
+				  "Previous catalog restored. Review"},
+	StaticMessage{
+		MessageId::RecoveryAmbiguous, "recovery.interrupted_blocked",
+		"Import was interrupted. Shuba found files it couldn’t safely restore "
+		"automatically. Your files are still on this device."},
+	StaticMessage{MessageId::BackupDamaged, "backup.feedback.damaged",
+				  "This ZIP is damaged or incomplete. Try another backup. Your "
+				  "catalog hasn’t changed."},
+	StaticMessage{MessageId::BackupNoSpace, "backup.feedback.no_space",
+				  "There isn’t enough space to unpack the backup. Free up "
+				  "space on this device and try again."},
+	StaticMessage{MessageId::BackupReviewCleanupFailed,
+				  "backup.feedback.cleanup_failed",
+				  "Your catalog hasn’t changed. Some temporary files could not "
+				  "be removed."},
+	StaticMessage{MessageId::GuideTitleBackupRisk, "guide.backup_risk.title",
+				  "Check warnings first"},
+	StaticMessage{
+		MessageId::GuideTextBackupRisk, "guide.backup_risk.body",
+		"A backup can have missing files or unreadable records. Accepting this "
+		"warning only enables the final replacement. You can still go back."},
 	StaticMessage{MessageId::ShellOperationBusy, "shell.operation.busy",
 				  "An operation is already in progress."},
 	StaticMessage{MessageId::ShellOperationHeading, "shell.operation.heading",

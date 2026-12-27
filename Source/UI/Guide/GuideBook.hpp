@@ -45,6 +45,7 @@ enum class GuidePage : std::uint8_t {
 	More,
 	Backup,
 	Review,
+	ReviewRisk,
 	Warning,
 	Damaged,
 	SafeMode,

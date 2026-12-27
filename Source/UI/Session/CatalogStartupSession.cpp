@@ -658,31 +658,6 @@ void parse_singleton_metadata(CatalogSessionState& state,
 			.create_previous_copy = false});
 }
 
-void append_jsonl_technical_details(
-	std::vector<std::string>& details,
-	std::span<const JsonlDiagnostic> diagnostics) {
-	for (const JsonlDiagnostic& diagnostic : diagnostics) {
-		std::string line = diagnostic.code + ": " + diagnostic.message;
-		if (!diagnostic.path.empty())
-			line += " · path=" + diagnostic.path;
-		if (diagnostic.line)
-			line += " · line=" + std::to_string(*diagnostic.line);
-		if (!diagnostic.details.empty())
-			line += " · " + diagnostic.details;
-		details.push_back(std::move(line));
-	}
-}
-
-void append_core_technical_details(std::vector<std::string>& details,
-								   std::span<const Diagnostic> diagnostics) {
-	for (const Diagnostic& diagnostic : diagnostics) {
-		std::string line = diagnostic.code + ": " + diagnostic.message;
-		if (!diagnostic.technical_details.empty())
-			line += " · " + diagnostic.technical_details;
-		details.push_back(std::move(line));
-	}
-}
-
 [[nodiscard]] CatalogStorageResult seed_debug_demo_catalog(
 	const platform::AppPrivatePaths& paths, core::IdentifierSource& identifiers,
 	core::Clock& clock) {
@@ -1065,8 +1040,45 @@ CatalogSessionState reload_catalog_session(CatalogSessionState session) {
 	return session;
 }
 
+std::string recovery_technical_line(const persistence::JsonlDiagnostic& issue) {
+	std::string line = issue.code + " · " + issue.message;
+	if (!issue.path.empty())
+		line += " · path=" + issue.path;
+	if (issue.line)
+		line += " · line=" + std::to_string(*issue.line);
+	if (!issue.details.empty())
+		line += " · " + issue.details;
+	return line;
+}
+
+std::string recovery_technical_line(const core::Diagnostic& issue) {
+	auto line = issue.code + " · " + issue.message;
+	if (!issue.technical_details.empty())
+		line += " · " + issue.technical_details;
+	return line;
+}
+
+std::string recovery_technical_line(const catalog::DerivedDiagnostic& issue) {
+	auto line = issue.code + " · " + issue.subject_id + " · " + issue.message;
+	if (!issue.details.empty())
+		line += " · " + issue.details;
+	return line;
+}
+
+bool CatalogSessionState::previous_catalog_restored() const noexcept {
+	return std::ranges::any_of(startup_diagnostics, [](const auto& issue) {
+		return issue.code == "catalog-replacement-interrupted-restored";
+	});
+}
+
+bool CatalogSessionState::interrupted_replacement_blocked() const noexcept {
+	return std::ranges::any_of(startup_diagnostics, [](const auto& issue) {
+		return issue.code == "catalog-replacement-interrupted-blocked";
+	});
+}
+
 CatalogRecoveryUiSummary make_recovery_ui_summary(
-	const CatalogSessionState& session) {
+	const CatalogSessionState& session, bool include_technical_details) {
 	CatalogRecoveryUiSummary summary{
 		.load_status	= session.load_status,
 		.startup_source = session.source,
@@ -1104,10 +1116,15 @@ CatalogRecoveryUiSummary make_recovery_ui_summary(
 								RecoveryAction::ExportDiagnosticArchive};
 	}
 
-	append_jsonl_technical_details(summary.technical_details,
-								   session.load_result.diagnostics);
-	append_core_technical_details(summary.technical_details,
-								  session.startup_diagnostics);
+	if (!include_technical_details)
+		return summary;
+	const auto append = [&](const auto& issues) {
+		for (const auto& issue : issues)
+			summary.technical_details.push_back(recovery_technical_line(issue));
+	};
+	append(session.repository.diagnostics);
+	append(session.load_result.diagnostics);
+	append(session.startup_diagnostics);
 	return summary;
 }
 }	 // namespace shuba::ui

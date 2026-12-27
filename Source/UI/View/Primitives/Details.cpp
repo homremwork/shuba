@@ -1,5 +1,6 @@
 #include "UI/View/Primitives/Details.hpp"
 
+#include "UI/View/Primitives/Icons.hpp"
 #include "UI/View/Primitives/Palette.hpp"
 
 #include <algorithm>
@@ -76,6 +77,107 @@ void DetailHeadingComponent::paint(juce::Graphics& graphics) {
 	classification.draw(graphics, heading_inset + label_offset, subtitle_y + 4);
 }
 
+namespace {
+constexpr std::array count_icons{Icon::Item, Icon::Storage, Icon::Photo};
+
+void paint_count(juce::Graphics& g, juce::StringRef text,
+				 juce::Rectangle<int> area, float size, juce::Colour colour,
+				 bool bold				   = false,
+				 juce::Justification align = juce::Justification::centred) {
+	g.setColour(colour);
+	g.setFont(
+		juce::FontOptions(size, bold ? juce::Font::bold : juce::Font::plain));
+	g.drawFittedText(text, area, align, 1, 0.65f);
+}
+}	 // namespace
+
+CatalogCountsComponent::CatalogCountsComponent(CatalogCounts counts)
+	: model(std::move(counts)) {
+	setOpaque(true);
+	juce::StringArray sections;
+	const auto describe = [&](const auto& title, const auto& values) {
+		sections.add(title);
+		for (std::size_t n = 0; n < values.size(); ++n)
+			sections.add(model.labels[n] + " " + values[n]);
+	};
+	describe(model.current_title, model.current);
+	if (model.incoming_title.isNotEmpty())
+		describe(model.incoming_title, model.incoming);
+	setTitle(sections.joinIntoString(". "));
+}
+
+int CatalogCountsComponent::preferred_height(int) const noexcept {
+	return model.incoming_title.isNotEmpty() ? 148 : 75;
+}
+
+void CatalogCountsComponent::paint(juce::Graphics& g) {
+	g.fillAll(background_colour());
+	draw_card_background(g, getLocalBounds(), panel_colour(), false);
+	if (model.incoming_title.isNotEmpty())
+		paint_comparison(g);
+	else
+		paint_totals(g);
+}
+
+void CatalogCountsComponent::paint_totals(juce::Graphics& g) const {
+	auto area = getLocalBounds().reduced(5, 8);
+	for (std::size_t i = 0; i < model.labels.size(); ++i) {
+		auto cell = area.removeFromLeft(
+			area.getWidth() / static_cast<int>(model.labels.size() - i));
+		if (i > 0) {
+			g.setColour(outline_colour());
+			g.fillRect(cell.getX(), cell.getY() + 6, 1, cell.getHeight() - 12);
+		}
+		auto top		  = cell.removeFromTop(34);
+		const auto& value = model.current[i];
+		const int width =
+			juce::roundToInt(shaped_text_width(
+				value, juce::FontOptions(23.0f, juce::Font::bold)))
+			+ 3;
+		if (width + 27 <= top.getWidth()) {
+			top = top.withSizeKeepingCentre(width + 27, top.getHeight());
+			draw_icon(g, count_icons[i], top.removeFromLeft(21).toFloat(),
+					  accent_colour());
+			top.removeFromLeft(6);
+		}
+		paint_count(g, value, top, 23.0f, text_colour(), true);
+		paint_count(g, model.labels[i], cell.reduced(2, 0), 14.0f,
+					muted_text_colour());
+	}
+}
+
+void CatalogCountsComponent::paint_comparison(juce::Graphics& g) const {
+	auto labels = getLocalBounds().reduced(7, 6);
+	const int column =
+		juce::roundToInt(static_cast<float>(labels.getWidth()) * 0.275f);
+	auto incoming = labels.removeFromRight(column);
+	auto current  = labels.removeFromRight(column);
+	g.setColour(accent_colour().withAlpha(0.10f));
+	g.fillRoundedRectangle(incoming.toFloat(), 11.0f);
+	paint_count(g, model.incoming_title,
+				incoming.removeFromTop(31).reduced(4, 0), 14.0f,
+				accent_colour(), true);
+	paint_count(g, model.current_title, current.removeFromTop(31).reduced(4, 0),
+				14.0f, muted_text_colour(), true);
+	labels.removeFromTop(31);
+	for (std::size_t i = 0; i < model.labels.size(); ++i) {
+		auto label = labels.removeFromTop(35).reduced(7, 0);
+		if (label.getWidth() >= 100) {
+			draw_icon(g, count_icons[i], label.removeFromLeft(18).toFloat(),
+					  muted_text_colour());
+			label.removeFromLeft(7);
+		}
+		paint_count(g, model.labels[i], label, 15.0f, text_colour(), false,
+					juce::Justification::centredLeft);
+		paint_count(g, model.current[i],
+					current.removeFromTop(35).reduced(4, 0), 17.0f,
+					text_colour());
+		paint_count(g, model.incoming[i],
+					incoming.removeFromTop(35).reduced(4, 0), 18.0f,
+					accent_colour(), true);
+	}
+}
+
 PropertyGroupComponent::PropertyGroupComponent(
 	std::vector<Property> properties) {
 	setOpaque(true);
@@ -88,7 +190,12 @@ PropertyGroupComponent::PropertyGroupComponent(
 					   muted_text_colour()},
 			 .value = {property.value,
 					   juce::FontOptions(16.0f, juce::Font::bold),
-					   property.highlight ? accent_colour() : text_colour()}});
+					   property.highlight ? accent_colour() : text_colour()},
+			 .single_line_value_width =
+				 juce::roundToInt(shaped_text_width(
+					 property.value,
+					 juce::FontOptions(16.0f, juce::Font::bold)))
+				 + 3});
 	}
 	setTitle(descriptions.joinIntoString("\n"));
 }
@@ -97,7 +204,11 @@ int PropertyGroupComponent::preferred_height(int width) {
 	if (width == layout_width)
 		return layout_height;
 	const auto inner = std::max(width - padding * 2, 1);
-	const auto split = std::min(190, inner * 46 / 100);
+	auto split		 = std::min(190, inner * 46 / 100);
+	if (std::ranges::all_of(rows, [&](const auto& row) {
+		return row.single_line_value_width <= inner / 4;
+	}))
+		split = inner * 3 / 4;
 	int y			 = 2;
 	for (auto& row : rows) {
 		row.top = y;

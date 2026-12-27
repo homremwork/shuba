@@ -35,8 +35,9 @@ void add_metadata(ContentComponent& content, const domain::PhotoRecord& photo,
 						juce::String(*photo.width) + juce_text(" × ")
 							+ juce::String(*photo.height)});
 	if (photo.encoded_bytes)
-		rows.push_back({text(Message::ViewerSize),
-						photo_file_size(*photo.encoded_bytes, localization)});
+		rows.push_back(
+			{text(Message::ViewerSize),
+			 localized_file_size(*photo.encoded_bytes, localization)});
 	if (!photo.source_mime_type.empty())
 		rows.push_back(
 			{text(Message::ViewerSource), juce_text(photo.source_mime_type)});

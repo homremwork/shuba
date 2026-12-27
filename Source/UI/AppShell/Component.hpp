@@ -85,6 +85,8 @@ public:
 		std::string app_version;
 		std::string platform_name;
 		bool debug_demo_seed_enabled{};
+		platform::DocumentImportService* document_import{};
+		platform::DocumentExportService* document_export{};
 	};
 
 	Component(CatalogSessionState session_state,
@@ -119,8 +121,9 @@ private:
 		const core::StableIdentifier& photo_id);
 	void confirm_delete_photo(const core::StableIdentifier& photo_id);
 	void cancel_delete_photo_confirmation();
-	void request_export_backup();
-	void request_export_diagnostic_archive();
+	[[nodiscard]] std::optional<std::uint64_t> begin_backup_picker();
+	[[nodiscard]] bool finish_backup_picker(std::uint64_t generation);
+	void request_export_archive(bool diagnostic);
 	void request_import_backup();
 	void reset_catalog_navigation();
 	void retry_normal_startup();
@@ -129,6 +132,7 @@ private:
 	void apply_backup_import_staging_result(
 		BackupImportStagingSessionResult result);
 	void confirm_staged_backup_import();
+	void discard_staged_backup_import();
 	void apply_backup_import_replacement_result(
 		BackupImportReplacementSessionResult result);
 	void cleanup_item_pending_photos();
@@ -201,13 +205,16 @@ private:
 	OperationState shell_operation;
 	std::unique_ptr<OperationRunner> shell_operation_runner;
 	platform::JuceAndroidPhotoSelectionService photo_selection_service;
-	platform::JuceAndroidDocumentExportService document_export_service;
+	platform::JuceAndroidDocumentExportService android_document_export;
+	platform::DocumentExportService& document_export_service;
 	platform::JuceAndroidContentStagingService content_staging_service;
 	platform::JuceMd5SourceByteFingerprintService source_fingerprint_service;
 	platform::JuceAndroidSourceImageDecodeService source_decode_service;
 	platform::JuceJpegExportService jpeg_export_service;
 	platform::JuceZipArchiveService zip_archive_service;
-	platform::JuceAndroidDocumentImportService document_import_service;
+	platform::JuceAndroidDocumentImportService android_document_import;
+	platform::DocumentImportService& document_import_service;
+	std::uint64_t next_document_generation{};
 	std::shared_ptr<CallbackLifetimeToken> document_picker_callback_lifetime{
 		std::make_shared<CallbackLifetimeToken>()};
 	platform::InternalPhotoCodec& internal_photo_codec;

@@ -251,9 +251,10 @@ TEST_CASE(
 	screen.press(Message::ViewerMetadata);
 	draw(screen);
 	CHECK(screen.content.getHeight() < expanded);
-	CHECK(ui::photo_file_size(120, screen.loc) == ui::juce_text("120 Б"));
-	CHECK(ui::photo_file_size(1536, screen.loc) == ui::juce_text("2 КиБ"));
-	CHECK(ui::photo_file_size(1572864, screen.loc) == ui::juce_text("1,5 МиБ"));
+	CHECK(ui::localized_file_size(120, screen.loc) == ui::juce_text("120 Б"));
+	CHECK(ui::localized_file_size(1536, screen.loc) == ui::juce_text("2 КиБ"));
+	CHECK(ui::localized_file_size(1572864, screen.loc)
+		  == ui::juce_text("1,5 МиБ"));
 }
 
 }	 // namespace

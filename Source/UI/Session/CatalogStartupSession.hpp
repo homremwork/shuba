@@ -71,6 +71,12 @@ struct CatalogRecoveryUiSummary final {
 void refresh_catalog_after_commit(
 	CatalogSessionState& state,
 	const std::filesystem::path& active_catalog_root);
+[[nodiscard]] std::string recovery_technical_line(
+	const persistence::JsonlDiagnostic& issue);
+[[nodiscard]] std::string recovery_technical_line(
+	const core::Diagnostic& issue);
+[[nodiscard]] std::string recovery_technical_line(
+	const catalog::DerivedDiagnostic& issue);
 [[nodiscard]] CatalogRecoveryUiSummary make_recovery_ui_summary(
-	const CatalogSessionState& session);
+	const CatalogSessionState& session, bool include_technical_details = true);
 }	 // namespace shuba::ui

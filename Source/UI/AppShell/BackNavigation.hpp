@@ -15,6 +15,7 @@ enum class BackAction : std::uint8_t {
 	KeepEditing,
 	ReturnToFormDestination,
 	ReturnPhotoViewerToOwner,
+	CancelBackupReview,
 	ReturnFromBackupRecovery,
 };
 

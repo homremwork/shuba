@@ -197,17 +197,18 @@ TEST_CASE("Maintenance document picker callbacks use shell lifetime guards",
 	const std::string source =
 		read_source_file("Source/UI/AppShell/BackupActions.cpp");
 	for (const std::string_view signature :
-		 {"void Component::request_export_backup()",
-		  "void Component::request_export_diagnostic_archive()",
+		 {"void Component::request_export_archive(bool diagnostic)",
 		  "void Component::request_import_backup()"}) {
 		const std::size_t begin = source.find(signature);
 		REQUIRE(begin != std::string::npos);
-		const std::size_t callback_begin =
-			source.find("callback_lifetime", begin);
-		REQUIRE(callback_begin != std::string::npos);
-		REQUIRE(
-			source.find("CallbackLifetimeLease::try_acquire", callback_begin)
-			!= std::string::npos);
+		const std::string body = source.substr(
+			begin, source.find("\nvoid Component::", begin) - begin);
+		const auto guard = body.find("CallbackLifetimeLease::try_acquire");
+		REQUIRE(guard != std::string::npos);
+		REQUIRE(body.find("finish_backup_picker(generation)", guard)
+				!= std::string::npos);
+		REQUIRE(body.find("shell_operation_runner->submit_", guard)
+				!= std::string::npos);
 	}
 
 	const std::string shell_source = read_source_file("Source/UI/AppShell/Component.cpp");

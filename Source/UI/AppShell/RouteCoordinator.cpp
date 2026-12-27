@@ -77,7 +77,12 @@ bool BackDecision::consumed() const noexcept {
 
 BackDecision decide_back_navigation(
 	const BackNavigationState& state) noexcept {
-	if (state.shell_operation_active || state.session_fatal)
+	if (state.shell_operation_active)
+		return {};
+	if (state.destination == RootDestination::BackupRecovery
+		&& state.staged_import_confirmation_pending)
+		return {.action = BackAction::CancelBackupReview};
+	if (state.session_fatal)
 		return {};
 
 	if (state.destination == RootDestination::Catalog
@@ -118,10 +123,7 @@ BackDecision decide_back_navigation(
 			}
 			return {};
 		case RootDestination::BackupRecovery:
-			return state.staged_import_confirmation_pending
-					   ? BackDecision{}
-					   : BackDecision{.action =
-										  BackAction::ReturnFromBackupRecovery};
+			return {.action = BackAction::ReturnFromBackupRecovery};
 		case RootDestination::Catalog:
 			return {};
 		case RootDestination::Storages:
@@ -147,6 +149,11 @@ RouteCoordinator::RouteCoordinator(Dependencies dependencies)
 	, refresh_all_handler(std::move(dependencies.refresh_all)) {}
 
 void RouteCoordinator::select_root(RootDestination destination_value) {
+	// A review owns files. Only its explicit discard or replacement may
+	// release them. A stale navigation event must not orphan the review.
+	if (backup.pending_import_staging
+		&& destination_value != RootDestination::BackupRecovery)
+		return;
 	feedback.clear_edit();
 	feedback.clear_photo();
 	const RootDestination previous_destination = route.destination;
@@ -270,6 +277,7 @@ bool RouteCoordinator::handle_system_back(
 			return true;
 		case BackAction::Unhandled:
 		case BackAction::CloseCatalogFilterPanel:
+		case BackAction::CancelBackupReview:
 		case BackAction::CancelPhotoDeletion:
 			return false;
 	}
@@ -421,8 +429,8 @@ void RouteCoordinator::reset_transient_state_for_destination(
 		route.reviewing_discard = false;
 	}
 	if (destination_value != RootDestination::BackupRecovery) {
-		backup.pending_import_staging.reset();
-		backup.pending_import_degraded_acknowledged = false;
+		backup = {};
+		feedback.clear_backup();
 	}
 }
 

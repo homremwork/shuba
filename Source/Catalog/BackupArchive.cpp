@@ -1339,6 +1339,13 @@ BackupImportStagingResult BackupArchiveUseCase::stage_and_validate_import(
 				"The selected backup could not be copied to private storage."));
 		return result;
 	}
+	const auto& display = staged.value->display_name.empty()
+							  ? request.source.display_name
+							  : staged.value->display_name;
+	// Display only the leaf, never an opaque content URI or a local directory.
+	const auto leaf = fs::path{display}.filename().string();
+	if (!display.contains("://") && platform::zip_archive_path_is_safe(leaf))
+		result.source_name = leaf;
 	result.staged_zip_copied			= true;
 	result.staged_zip_path				= expected;
 	result.staged_zip_cleanup_attempted = !request.keep_staged_zip;

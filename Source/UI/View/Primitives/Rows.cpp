@@ -154,7 +154,7 @@ void RowButtonComponent::paintButton(juce::Graphics& graphics, bool highlighted,
 		return;
 	}
 	const auto arrow = text_bounds.removeFromRight(18);
-	if (isEnabled())
+	if (isEnabled() && icon != Icon::Back && icon != Icon::Forward)
 		draw_icon(graphics, disclosure ? icon : Icon::Forward, arrow.toFloat(),
 				  disclosure ? highlight : muted_text_colour());
 

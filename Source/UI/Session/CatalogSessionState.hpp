@@ -57,6 +57,8 @@ struct CatalogSessionState final {
 	catalog::SearchIndex search_index;
 
 	[[nodiscard]] bool ready_for_browsing() const noexcept;
+	[[nodiscard]] bool previous_catalog_restored() const noexcept;
+	[[nodiscard]] bool interrupted_replacement_blocked() const noexcept;
 	[[nodiscard]] bool degraded() const noexcept;
 	[[nodiscard]] bool fatal() const noexcept;
 };

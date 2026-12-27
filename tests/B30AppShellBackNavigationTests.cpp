@@ -198,8 +198,13 @@ TEST_CASE(
 		require_action(shuba::ui::decide_back_navigation(recovery),
 					   shuba::ui::BackAction::ReturnFromBackupRecovery);
 		recovery.staged_import_confirmation_pending = true;
-		REQUIRE_FALSE(
-			shuba::ui::decide_back_navigation(recovery).consumed());
+		require_action(shuba::ui::decide_back_navigation(recovery),
+					   shuba::ui::BackAction::CancelBackupReview);
+		recovery.session_fatal = true;
+		require_action(shuba::ui::decide_back_navigation(recovery),
+					   shuba::ui::BackAction::CancelBackupReview);
+		recovery.shell_operation_active = true;
+		REQUIRE_FALSE(shuba::ui::decide_back_navigation(recovery).consumed());
 	}
 }
 

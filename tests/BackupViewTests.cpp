@@ -1,0 +1,191 @@
+#include "ScreenHarness.hpp"
+#include "UI/Guide/GuideBook.hpp"
+#include "UI/Session/CatalogStartupSession.hpp"
+#include "UI/View/ScreenText.hpp"
+
+#include <string>
+#include <vector>
+
+namespace {
+using namespace shuba;
+using test_support::ScreenHarness;
+using Message  = localization::MessageId;
+using Language = localization::Language;
+using Target   = ui::GuideTarget;
+using Status   = persistence::CatalogLoadStatus;
+
+void draw(ScreenHarness& screen) {
+	screen.route.destination = ui::RootDestination::BackupRecovery;
+	screen.draw(&ui::ScreenRenderer::build_backup_recovery_content);
+	for (auto* child : screen.content.getChildren()) {
+		CHECK(screen.content.getLocalBounds().contains(child->getBounds()));
+		if (dynamic_cast<juce::Button*>(child))
+			CHECK(child->getHeight() >= 44);
+	}
+}
+
+juce::String all_text(ScreenHarness& screen) {
+	juce::String result;
+	for (auto* child : screen.content.getChildren())
+		result += child->getTitle() + "\n";
+	return result;
+}
+
+TEST_CASE(
+	"Recovery actions are visible before technical details at narrow widths",
+	"[ui][backup]") {
+	for (auto lang : {Language::English, Language::Russian}) {
+		ScreenHarness screen(lang, 300);
+		screen.session.load_status = Status::Degraded;
+		screen.session.repository.recovery_summary.broken_reference_count = 3;
+		screen.session.repository.diagnostics.push_back(
+			{.code		 = "missing_photo_media",
+			 .subject_id = "photo-12",
+			 .message	 = "file missing"});
+		for (int i = 1; i <= 12; ++i)
+			screen.session.startup_diagnostics.push_back(
+				{.code	  = "test_issue_" + std::to_string(i),
+				 .message = "technical entry"});
+		draw(screen);
+		auto* restore = screen.find(Message::ImportBackupButton);
+		REQUIRE(restore);
+		CHECK(restore->getBottom() <= 465);
+		REQUIRE(screen.find(Message::BackupExportButton));
+		REQUIRE(screen.find(Message::DiagnosticExportButton));
+		CHECK_FALSE(all_text(screen).contains("test_issue"));
+		CHECK_FALSE(all_text(screen).contains("missing_photo_media"));
+		CHECK_FALSE(all_text(screen).contains("items="));
+		CHECK(ui::make_recovery_ui_summary(screen.session, false)
+				  .technical_details.empty());
+		screen.press(Message::RecoveryReportShow);
+		draw(screen);
+		const auto text = [&](Message m) {
+			return ui::juce_text(screen.loc.text(m));
+		};
+		CHECK(all_text(screen).contains(text(Message::RecoveryMediaMissing)
+										+ " 1"));
+		CHECK(all_text(screen).contains(text(Message::RecoveryBroken) + " 2"));
+		CHECK_FALSE(all_text(screen).contains("test_issue"));
+		screen.press(Message::RecoveryReportDetails);
+		draw(screen);
+		CHECK(all_text(screen).contains("photo-12"));
+		CHECK(all_text(screen).contains("test_issue_3"));
+		CHECK_FALSE(all_text(screen).contains("test_issue_4"));
+		bool more = false;
+		for (auto* button : screen.children<juce::Button>()) {
+			if (!button->getButtonText().startsWith(
+					text(Message::RecoveryReportAdditional)))
+				continue;
+			const auto action = button->onClick;
+			action();
+			more = true;
+			break;
+		}
+		REQUIRE(more);
+		draw(screen);
+		CHECK(all_text(screen).contains("test_issue_4"));
+		CHECK_FALSE(all_text(screen).contains("photo-12"));
+		screen.press(Message::Previous);
+		draw(screen);
+		CHECK(all_text(screen).contains("photo-12"));
+		screen.press(Message::RecoveryReportHide);
+		draw(screen);
+		CHECK_FALSE(all_text(screen).contains("test_issue"));
+		CHECK_FALSE(screen.backup.report.technical);
+	}
+}
+
+TEST_CASE(
+	"Only the reviewed catalog and explicit decision are available during "
+	"import",
+	"[ui][backup][review]") {
+	for (auto lang : {Language::English, Language::Russian}) {
+		ScreenHarness screen(lang, 260);
+		auto& review	   = screen.backup.pending_import_staging.emplace();
+		review.source_name = "Архив.zip";
+		review.archive_byte_count = 3145728;
+		review.validation		  = {.load_status		= Status::Degraded,
+									 .items_accepted	= 13,
+									 .storages_accepted = 2,
+									 .photos_accepted	= 5,
+									 .items_skipped		= 19};
+		screen.actions.confirm_staged_backup_import = [&] {
+			screen.backup.pending_import_degraded_acknowledged = true;
+		};
+		bool discarded								= false;
+		screen.actions.discard_staged_backup_import = [&] { discarded = true; };
+		draw(screen);
+		CHECK(screen.renderer->screen_title()
+			  == ui::juce_text(screen.loc.text(Message::BackupReviewTitle)));
+		CHECK(all_text(screen).contains(ui::juce_text("Архив.zip")));
+		CHECK(all_text(screen).contains(
+			ui::localized_file_size(review.archive_byte_count, screen.loc)));
+		CHECK(all_text(screen).contains(
+			ui::juce_text(screen.loc.text(Message::RecoveryItemsSkipped))
+			+ " 19"));
+		const auto* compare =
+			ui::find_guide_target(screen.content, Target::Review);
+		REQUIRE(compare);
+		CHECK(compare->getTitle().contains(
+			ui::juce_text(screen.loc.text(Message::CatalogHeadingItems))
+			+ " 13"));
+		CHECK_FALSE(screen.find(Message::ImportBackupButton));
+		CHECK_FALSE(screen.find(Message::BackupExportButton));
+		CHECK_FALSE(screen.find(Message::DiagnosticExportButton));
+		CHECK_FALSE(screen.find(Message::ConfirmValidatedBackupReplacement));
+		CHECK(ui::find_guide_target(screen.content, Target::AcknowledgeImport));
+		screen.press(Message::AcknowledgeDegradedImport);
+		draw(screen);
+		CHECK(ui::find_guide_target(screen.content, Target::Replace));
+		CHECK_FALSE(screen.find(Message::AcknowledgeDegradedImport));
+		screen.operation.state = ui::ShellOperationState::Running;
+		draw(screen);
+		REQUIRE(screen.find(Message::ConfirmValidatedBackupReplacement));
+		CHECK_FALSE(screen.find(Message::ConfirmValidatedBackupReplacement)
+						->isEnabled());
+		CHECK_FALSE(screen.find(Message::CancelStagedImport)->isEnabled());
+		screen.operation.state	   = ui::ShellOperationState::Idle;
+		screen.session.load_status = Status::Fatal;
+		draw(screen);
+		CHECK(all_text(screen).contains(juce::String::charToString(0x2014)));
+		screen.press(Message::BackupCancelRecovery);
+		CHECK(discarded);
+	}
+}
+
+TEST_CASE("Startup recovery recommends only actions available for this catalog",
+		  "[ui][backup][recovery]") {
+	ScreenHarness screen;
+	screen.session.load_status = Status::Fatal;
+	screen.session.source =
+		ui::CatalogSessionStartupSource::StartupCrashSafeMode;
+	draw(screen);
+	CHECK_FALSE(screen.find(Message::BackupExportButton));
+	REQUIRE(screen.find(Message::RetryNormalLaunchButton));
+	REQUIRE(screen.find(Message::DiagnosticExportButton));
+	REQUIRE(screen.find(Message::ImportBackupButton));
+	screen.session.source = ui::CatalogSessionStartupSource::LoadFailed;
+	screen.session.startup_diagnostics.push_back(
+		{.code = "catalog-replacement-interrupted-blocked"});
+	draw(screen);
+	CHECK_FALSE(screen.find(Message::RetryNormalLaunchButton));
+	CHECK(all_text(screen).contains(
+		ui::juce_text(screen.loc.text(Message::RecoveryAmbiguous))));
+	screen.session.paths.reset();
+	draw(screen);
+	CHECK_FALSE(screen.find(Message::ImportBackupButton));
+	CHECK_FALSE(screen.find(Message::DiagnosticExportButton));
+	CHECK(all_text(screen).contains(
+		ui::juce_text(screen.loc.text(Message::RecoveryNoFolder))));
+	screen.session.paths			   = platform::AppPrivatePaths{};
+	screen.session.load_status		   = Status::Normal;
+	screen.session.startup_diagnostics = {
+		{.code = "catalog-replacement-interrupted-restored"}};
+	draw(screen);
+	CHECK(all_text(screen).contains(
+		ui::juce_text(screen.loc.text(Message::RecoveryInterrupted))));
+	screen.route.destination = ui::RootDestination::Catalog;
+	screen.draw(&ui::ScreenRenderer::build_catalog_content);
+	CHECK(screen.find(Message::RecoveryInterruptedLink));
+}
+}	 // namespace

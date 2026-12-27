@@ -20,6 +20,73 @@ namespace {
 								   RecoveryAction expected) {
 	return std::ranges::find(actions, expected) != actions.end();
 }
+
+using BackupText = localization::MessageId;
+
+juce::String count_text(std::uint64_t n) {
+	return juce::String(static_cast<juce::int64>(n));
+}
+
+CatalogCounts catalog_counts(
+	const CatalogSessionState& current,
+	const localization::Localization& localization,
+	const catalog::StagedCatalogValidationResult* pending = nullptr) {
+	const auto text = [&](BackupText m) {
+		return juce_text(localization.text(m));
+	};
+	const auto& records = current.repository;
+	CatalogCounts result{.labels  = {text(BackupText::CatalogHeadingItems),
+									 text(BackupText::CatalogHeadingStorages),
+									 text(BackupText::DeckHeading)},
+						 .current = {count_text(records.items.size()),
+									 count_text(records.storages.size()),
+									 count_text(records.photos.size())},
+						 .current_title = text(BackupText::BackupCurrent)};
+	if (current.fatal())
+		result.current.fill(juce::String::charToString(0x2014));
+	if (pending) {
+		result.incoming		  = {count_text(pending->items_accepted),
+								 count_text(pending->storages_accepted),
+								 count_text(pending->photos_accepted)};
+		result.incoming_title = text(BackupText::BackupIncoming);
+	}
+	return result;
+}
+
+std::vector<Property> backup_issues(
+	const CatalogSessionState& current,
+	const localization::Localization& localization,
+	const catalog::StagedCatalogValidationResult* pending) {
+	std::vector<Property> issues;
+	const auto add = [&](BackupText key, std::uint64_t count) {
+		if (count)
+			issues.push_back(
+				{juce_text(localization.text(key)), count_text(count)});
+	};
+	const auto& load = current.load_result;
+	add(BackupText::RecoveryItemsSkipped,
+		pending ? pending->items_skipped : load.items.summary.rejected_lines);
+	add(BackupText::RecoveryStoragesSkipped,
+		pending ? pending->storages_skipped
+				: load.storages.summary.rejected_lines);
+	add(BackupText::RecoveryPhotosSkipped,
+		pending ? pending->photos_skipped : load.photos.summary.rejected_lines);
+	const auto& summary = pending ? pending->derived_recovery_summary
+								  : current.repository.recovery_summary;
+	const auto missing	= [](const auto& issue) {
+		 return issue.code == "missing_photo_media";
+	};
+	const auto missing_photos = static_cast<std::uint64_t>(
+		pending
+			? std::ranges::count_if(pending->diagnostics, missing)
+			: std::ranges::count_if(current.repository.diagnostics, missing));
+	add(BackupText::RecoveryMediaMissing, missing_photos);
+	add(BackupText::RecoveryBroken,
+		summary.broken_reference_count
+			- std::min(summary.broken_reference_count, missing_photos));
+	add(BackupText::RecoveryOrphan, summary.orphan_media_count);
+	return issues;
+}
 }	 // namespace
 
 void ScreenRenderer::build_add_content() {
@@ -107,128 +174,217 @@ void ScreenRenderer::build_add_content() {
 						 1);
 }
 
-void ScreenRenderer::build_backup_recovery_content() {
-	const bool mutation_allowed			   = !shell_operation_state.active();
-	const CatalogRecoveryUiSummary summary = make_recovery_ui_summary(session);
-	content->add_label(juce_text(recovery_summary(summary, localization)), 86,
-					   summary.fatal() || summary.degraded()
-						   ? warning_panel_colour()
-						   : panel_colour(),
-					   true);
-	content->add_label(
-		juce_text(recovery_counts_summary(summary, localization)), 72,
-		surface_colour(), true);
-	content->add_label(
-		juce_text(recovery_action_summary(summary.safe_actions, localization)),
-		62, panel_colour());
-	content->add_label(juce_text(localization.text(
-						   localization::MessageId::RecoveryZipWarning)),
-					   70, warning_panel_colour(), true);
-	if (session.degraded()) {
-		content->add_label(
-			juce_text(localization.text(
-				localization::MessageId::RecoveryDegradedBackupGuidance)),
-			82, warning_panel_colour(), true);
-	}
-	if (session.fatal()) {
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::RecoveryFatalGuidance)),
-						   82, warning_panel_colour(), true);
-	}
+void ScreenRenderer::add_backup_details() {
+	using Message	= localization::MessageId;
+	const auto text = [this](Message m) {
+		return juce_text(localization.text(m));
+	};
+	const bool pending = backup.pending_import_staging.has_value();
+	const auto total =
+		feedback.backup_diagnostics.size()
+		+ (pending
+			   ? backup.pending_import_staging->validation.diagnostics.size()
+			   : session.repository.diagnostics.size()
+					 + session.load_result.diagnostics.size()
+					 + session.startup_diagnostics.size());
+	if (!total)
+		return;
+	auto& report = backup.report;
+	auto& toggle = content->add_button(
+		text(report.technical ? Message::RecoveryDetailsHide
+							  : Message::RecoveryReportDetails),
+		48, report.technical ? Icon::Up : Icon::Down);
+	toggle.onClick = [this] {
+		backup.report.technical = !backup.report.technical;
+		backup.report.page		= 0;
+		refresh_all();
+	};
+	if (!report.technical)
+		return;
 
-	if (!feedback.backup_message.empty()) {
-		content->add_label(juce_text(feedback.backup_message), 66,
-						   accent_colour().withAlpha(0.34f), true);
-	}
-	if (has_diagnostics(feedback.backup_diagnostics)) {
-		content->add_label(
-			juce_text(core_diagnostic_summary(feedback.backup_diagnostics)), 86,
-			warning_panel_colour(), true);
-	}
-	juce::Button& backup_button = content->add_button(
-		localization.text(localization::MessageId::BackupExportButton), 46);
-	backup_button.setEnabled(!session.fatal() && mutation_allowed);
-	mark_guide_target(backup_button, GuideTarget::Export);
-	backup_button.onClick	 = [this] { request_export_backup(); };
-	juce::Button& diagnostic = content->add_button(
-		localization.text(localization::MessageId::DiagnosticExportButton), 46);
-	diagnostic.setEnabled(session.paths.has_value() && mutation_allowed);
-	mark_guide_target(diagnostic, GuideTarget::Diagnostics);
-	diagnostic.onClick	 = [this] { request_export_diagnostic_archive(); };
-	juce::Button& import = content->add_button(
-		localization.text(localization::MessageId::ImportBackupButton), 46);
-	import.setEnabled(session.paths.has_value() && mutation_allowed);
-	mark_guide_target(import, GuideTarget::Import);
-	import.onClick = [this] { request_import_backup(); };
-	if (contains_action(summary.safe_actions,
-						RecoveryAction::RetryNormalLaunch)) {
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::RecoveryRetryGuidance)),
-						   78, warning_panel_colour(), true);
-		juce::Button& retry = content->add_button(
-			localization.text(localization::MessageId::RetryNormalLaunchButton),
-			46);
-		mark_guide_target(retry, GuideTarget::Retry);
-		retry.onClick = [this] { retry_normal_startup(); };
-		retry.setEnabled(mutation_allowed);
-	}
-
-	if (backup.pending_import_staging) {
-		content->add_label(
-			juce_text(import_validation_summary(
-				backup.pending_import_staging->validation, localization)),
-			76, surface_colour(), true);
-		content->mark_last_row(GuideTarget::Review);
-		if (backup.pending_import_staging->validation
-				.explicit_warning_required()) {
-			content->add_label(
-				backup.pending_import_degraded_acknowledged
-					? localization.text(localization::MessageId::
-											RecoveryDegradedImportAcknowledged)
-					: localization.text(localization::MessageId::
-											RecoveryDegradedImportConfirmation),
-				78, warning_panel_colour(), true);
-		}
-		juce::Button& confirm = content->add_button(
-			backup.pending_import_staging->validation
-						.explicit_warning_required()
-					&& !backup.pending_import_degraded_acknowledged
-				? localization.text(
-					  localization::MessageId::AcknowledgeDegradedImport)
-				: localization.text(localization::MessageId::
-										ConfirmValidatedBackupReplacement),
-			48);
-		mark_guide_target(confirm, GuideTarget::Replace);
-		confirm.onClick = [this] { confirm_staged_backup_import(); };
-		confirm.setEnabled(mutation_allowed);
-		juce::Button& clear = content->add_button(
-			localization.text(localization::MessageId::CancelStagedImport), 42);
-		mark_guide_target(clear, GuideTarget::CancelImport);
-		clear.onClick = [this] {
-			backup.pending_import_staging.reset();
-			backup.pending_import_degraded_acknowledged = false;
-			feedback.backup_message						= localization.text(
-				localization::MessageId::ValidatedStagedImportCleared);
+	constexpr std::size_t per_page = 4;
+	const auto last_page		   = (total - 1) / per_page;
+	report.page					   = std::min(report.page, last_page);
+	if (report.page > 0)
+		content->add_button(text(Message::Previous), 48, Icon::Back).onClick =
+			[this] {
+			--backup.report.page;
 			refresh_all();
 		};
-		clear.setEnabled(mutation_allowed);
+	// Materialize just this page, even if a large import rejected many lines.
+	auto skip		  = report.page * per_page;
+	auto remaining	  = per_page;
+	const auto append = [&](const auto& issues) {
+		const auto first = std::min(skip, issues.size());
+		skip -= first;
+		const auto end = std::min(issues.size(), first + remaining);
+		for (auto index = first; index < end; ++index) {
+			content->add_label(
+				juce_text(recovery_technical_line(issues[index])), 42,
+				panel_colour());
+			--remaining;
+		}
+	};
+	append(feedback.backup_diagnostics);
+	if (pending)
+		append(backup.pending_import_staging->validation.diagnostics);
+	else {
+		append(session.repository.diagnostics);
+		append(session.load_result.diagnostics);
+		append(session.startup_diagnostics);
+	}
+	if (report.page < last_page)
+		content
+			->add_button(text(Message::RecoveryReportAdditional) + "  "
+							 + count_text(report.page + 1) + " / "
+							 + count_text(last_page + 1),
+						 48, Icon::Forward)
+			.onClick = [this] {
+			++backup.report.page;
+			refresh_all();
+		};
+}
+
+void ScreenRenderer::build_backup_review() {
+	using Message	= localization::MessageId;
+	const auto text = [this](Message m) {
+		return juce_text(localization.text(m));
+	};
+	const auto& stage  = *backup.pending_import_staging;
+	const auto& review = stage.validation;
+	if (!stage.source_name.empty()) {
+		auto caption = juce_text(stage.source_name);
+		if (stage.archive_byte_count)
+			caption +=
+				juce_text("  ·  ")
+				+ localized_file_size(stage.archive_byte_count, localization);
+		content->add_label(caption, 40, panel_colour());
+	}
+	const bool enabled	   = !shell_operation_state.active();
+	const bool acknowledge = backup.awaiting_acknowledgement();
+	content->add_catalog_counts(catalog_counts(session, localization, &review));
+	content->mark_last_row(GuideTarget::Review);
+	if (review.explicit_warning_required()) {
+		content->add_label(
+			text(acknowledge ? Message::RecoveryDegradedImportConfirmation
+							 : Message::RecoveryDegradedImportAcknowledged),
+			48, warning_panel_colour(), true);
+		content->add_properties(backup_issues(session, localization, &review));
+	}
+	add_backup_details();
+	content->add_label(text(session.fatal() ? Message::BackupReviewUnavailable
+											: Message::BackupReviewReplace),
+					   54, panel_colour());
+	auto& keep =
+		content->add_button(text(session.fatal() ? Message::BackupCancelRecovery
+												 : Message::CancelStagedImport),
+							54, Icon::Back);
+	mark_guide_target(keep, GuideTarget::CancelImport);
+	keep.setEnabled(enabled);
+	keep.onClick  = discard_staged_backup_import_handler;
+	auto& replace = content->add_button(
+		text(acknowledge ? Message::AcknowledgeDegradedImport
+						 : Message::ConfirmValidatedBackupReplacement),
+		56, Icon::Warning);
+	mark_guide_target(replace, acknowledge ? GuideTarget::AcknowledgeImport
+										   : GuideTarget::Replace);
+	replace.setEnabled(enabled && review.import_allowed());
+	replace.onClick = [this] { confirm_staged_backup_import(); };
+}
+
+void ScreenRenderer::build_backup_recovery_content() {
+	using Message	= localization::MessageId;
+	const auto text = [this](Message m) {
+		return juce_text(localization.text(m));
+	};
+	if (!feedback.backup_message.empty()) {
+		content->add_label(juce_text(feedback.backup_message), 46,
+						   feedback.backup_warning ? warning_panel_colour()
+												   : selected_colour(),
+						   true);
+	}
+	if (backup.pending_import_staging) {
+		build_backup_review();
+		return;
 	}
 
-	if (!summary.technical_details.empty()) {
-		content->add_label(
-			juce_text(localization.technical_information_heading()), 38,
-			panel_colour(), true);
-		std::string details;
-		const std::size_t max_entries =
-			std::min<std::size_t>(summary.technical_details.size(), 6U);
-		for (std::size_t index = 0; index < max_entries; ++index) {
-			if (!details.empty())
-				details += "\n";
-			details += summary.technical_details[index];
-		}
-		content->add_label(juce_text(details), 124, panel_colour());
-		content->mark_last_row(GuideTarget::Report);
+	const auto summary = make_recovery_ui_summary(session, false);
+	const bool safe	   = summary.startup_crash_safe_mode();
+	const bool paths   = session.paths.has_value();
+	const bool enabled =
+		!shell_operation_state.active() && !backup.picker_generation;
+	if (session.fatal()) {
+		const auto message = !paths ? Message::RecoveryNoFolder
+							 : session.interrupted_replacement_blocked()
+								 ? Message::RecoveryAmbiguous
+							 : safe ? Message::RecoverySafeMode
+									: Message::RecoveryOpenFailed;
+		content->add_label(text(message), 62, warning_panel_colour(), true);
+	} else {
+		content->add_catalog_counts(catalog_counts(session, localization));
+		if (session.previous_catalog_restored())
+			content->add_label(text(Message::RecoveryInterrupted), 56,
+							   warning_panel_colour(), true);
 	}
+	if (contains_action(summary.safe_actions,
+						RecoveryAction::RetryNormalLaunch)) {
+		auto& retry = content->add_button(
+			text(Message::RetryNormalLaunchButton), 70, Icon::Retry,
+			text(Message::RecoveryRetryGuidance));
+		mark_guide_target(retry, GuideTarget::Retry);
+		retry.onClick = [this] { retry_normal_startup(); };
+		retry.setEnabled(enabled && paths);
+	}
+	if (session.degraded() || !feedback.backup_diagnostics.empty()
+		|| !session.repository.diagnostics.empty()
+		|| !session.load_result.diagnostics.empty()
+		|| !session.startup_diagnostics.empty()) {
+		auto& report = content->add_button(
+			text(backup.report.expanded ? Message::RecoveryReportHide
+										: Message::RecoveryReportShow),
+			48, backup.report.expanded ? Icon::Up : Icon::Warning,
+			session.degraded() && !backup.report.expanded
+				? text(Message::RecoveryDegradedBackupGuidance)
+				: juce::String{});
+		mark_guide_target(report, GuideTarget::Report);
+		report.onClick = [this] {
+			backup.report = {.expanded = !backup.report.expanded};
+			refresh_all();
+		};
+		if (backup.report.expanded) {
+			if (session.degraded())
+				content->add_label(
+					text(Message::RecoveryDegradedBackupGuidance), 46,
+					warning_panel_colour());
+			content->add_properties(
+				backup_issues(session, localization, nullptr));
+			add_backup_details();
+		}
+	}
+	if (!paths)
+		return;
+	content->add_label(text(Message::RecoveryZipWarning), 42, panel_colour());
+	if (contains_action(summary.safe_actions,
+						RecoveryAction::ExportNormalBackup)) {
+		auto& save =
+			content->add_button(text(Message::BackupExportButton), 72,
+								Icon::Export, text(Message::BackupExportHint));
+		mark_guide_target(save, GuideTarget::Export);
+		save.onClick = [this] { request_export_backup(); };
+		save.setEnabled(enabled);
+	}
+	auto& restore =
+		content->add_button(text(Message::ImportBackupButton), 72, Icon::Import,
+							text(Message::BackupImportHint));
+	mark_guide_target(restore, GuideTarget::Import);
+	restore.onClick = [this] { request_import_backup(); };
+	restore.setEnabled(enabled);
+	auto& diagnostic =
+		content->add_button(text(Message::DiagnosticExportButton), 72,
+							Icon::Backup, text(Message::DiagnosticExportHint));
+	mark_guide_target(diagnostic, GuideTarget::Diagnostics);
+	diagnostic.onClick = [this] { request_export_diagnostic_archive(); };
+	diagnostic.setEnabled(enabled);
 }
 
 void ScreenRenderer::build_more_content() {
@@ -238,15 +394,7 @@ void ScreenRenderer::build_more_content() {
 	};
 	const bool enabled = !shell_operation_state.active();
 	content->add_heading({.title = text(Message::MoreDescription)});
-	const auto count = [](std::size_t n) {
-		return juce::String(static_cast<juce::int64>(n));
-	};
-	content->add_properties({{text(Message::CatalogHeadingItems),
-							  count(session.repository.items.size())},
-							 {text(Message::CatalogHeadingStorages),
-							  count(session.repository.storages.size())},
-							 {text(Message::DeckHeading),
-							  count(session.repository.photos.size())}});
+	content->add_catalog_counts(catalog_counts(session, localization));
 	const bool attention = session.degraded();
 	auto& maintenance =
 		content->add_button(text(Message::MoreOpenRecovery), 84,

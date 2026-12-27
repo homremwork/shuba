@@ -185,4 +185,200 @@ TEST_CASE(
 	fixture.press(shell, Message::FormsContinue);
 	CHECK(name->getText() == "My unsaved jacket");
 }
+
+using Target = ui::GuideTarget;
+namespace fs = std::filesystem;
+
+void wait_for_control(ui::Component& shell, Target target) {
+	auto ready = [&] {
+		auto* control = ui::find_guide_target(shell, target);
+		return control && control->isVisible() && control->isEnabled();
+	};
+	for (int i = 0; i < 500 && !ready(); ++i)
+		REQUIRE(juce::MessageManager::getInstance()->runDispatchLoopUntil(5));
+	CAPTURE(static_cast<int>(target));
+	REQUIRE(ready());
+}
+
+bool has_title(juce::Component& parent, const juce::String& text) {
+	for (auto* child : parent.getChildren())
+		if (child->isVisible()
+			&& (child->getTitle() == text || has_title(*child, text)))
+			return true;
+	return false;
+}
+
+fs::path backup_for(ShellFixture& fixture,
+					const ui::CatalogSessionState& session, bool incomplete) {
+	const auto destination = fixture.files.root() / "original.zip";
+	if (incomplete)
+		std::ofstream{session.paths->active_catalog_root / "data/items.jsonl"}
+			<< "{incomplete\n";
+	platform::ZipArchiveBuildRequest request{.output_path = destination};
+	for (const auto* name :
+		 {"manifest.json", "settings.json", "data/items.jsonl",
+		  "data/storages.jsonl", "data/photos.jsonl"})
+		request.entries.push_back(
+			{session.paths->active_catalog_root / name, name});
+	platform::JuceZipArchiveService zip;
+	platform::NeverCancelledToken token;
+	platform::ProgressCollector events;
+	REQUIRE(
+		zip.build_zip_archive(
+			   request,
+			   {.operation_id = fixture.identifiers.next_operation_identifier(),
+				.operation_type =
+					platform::ProgressOperationType::BackupExport},
+			   events, token)
+			.succeeded());
+	return destination;
+}
+
+TEST_CASE(
+	"The shell exports and reviews a real ZIP and Back discards only the "
+	"private review",
+	"[ui][shell][backup]") {
+	ShellFixture fixture;
+	platform::LinuxFakeDocumentImportService imports;
+	platform::LinuxFakeDocumentExportService exports;
+	fixture.services.document_import = &imports;
+	fixture.services.document_export = &exports;
+	auto original					 = fixture.load();
+	const auto output				 = fixture.files.root() / "my-backup.zip";
+	exports.script_export_destination_success(
+		platform::make_local_file_destination(output));
+	ui::Component shell(original, fixture.services);
+	shell.setSize(320, 568);
+	REQUIRE(shell.handle_system_back());
+	fixture.press(shell, Message::NavigationMore);
+	fixture.press(shell, Message::MoreOpenRecovery);
+	fixture.press(shell, Message::BackupExportButton);
+	wait_for_control(shell, Target::Export);
+	REQUIRE(fs::is_regular_file(output));
+	CHECK(has_title(shell, ui::juce_text(fixture.loc.text(
+							   Message::BackupZipExportCompleted))));
+	const auto before = fixture.snapshot();
+	imports.script_import_success(platform::make_local_file_source(output));
+	fixture.press(shell, Message::ImportBackupButton);
+	wait_for_control(shell, Target::Replace);
+	CHECK_FALSE(ui::find_guide_target(shell, Target::Export));
+	CHECK_FALSE(ui::find_guide_target(shell, Target::Import));
+	const auto staged = fixture.snapshot();
+	REQUIRE(staged.size() > before.size());
+	fixture.press(shell, Message::GuideOpen);
+	REQUIRE(active_guide(shell));
+	CHECK(active_guide(shell)->position().topic == ui::GuideTopic::Backup);
+	CHECK_FALSE(active_guide(shell)->current_layout().example);
+	REQUIRE(shell.handle_system_back());
+	CHECK_FALSE(active_guide(shell));
+	CHECK(fixture.snapshot() == staged);
+	REQUIRE(ui::find_guide_target(shell, Target::Review));
+	REQUIRE(shell.handle_system_back());
+	wait_for_control(shell, Target::Import);
+	CHECK(fixture.snapshot() == before);
+	CHECK(has_title(shell, ui::juce_text(fixture.loc.text(
+							   Message::ValidatedStagedImportCleared))));
+	REQUIRE(shell.handle_system_back());
+	CHECK_FALSE(has_title(shell, ui::juce_text(fixture.loc.text(
+									 Message::ValidatedStagedImportCleared))));
+	CHECK(ui::find_guide_target(shell, Target::Recovery));
+}
+
+TEST_CASE(
+	"A damaged review cannot replace the catalog on acknowledgement alone",
+	"[ui][shell][backup]") {
+	ShellFixture fixture;
+	ShellFixture second;
+	auto original = fixture.load();
+	auto source	  = second.load();
+	REQUIRE(source.catalog_id != original.catalog_id);
+	const auto archive = backup_for(second, source, true);
+	platform::LinuxFakeDocumentImportService imports;
+	imports.script_import_success(platform::make_local_file_source(archive));
+	fixture.services.document_import = &imports;
+	const auto before				 = fixture.snapshot();
+	ui::Component shell(original, fixture.services);
+	shell.setSize(360, 640);
+	REQUIRE(shell.handle_system_back());
+	fixture.press(shell, Message::NavigationMore);
+	fixture.press(shell, Message::MoreOpenRecovery);
+	fixture.press(shell, Message::ImportBackupButton);
+	wait_for_control(shell, Target::AcknowledgeImport);
+	const auto staged = fixture.snapshot();
+	CHECK_FALSE(ui::find_guide_target(shell, Target::Replace));
+	fixture.press(shell, Message::GuideOpen);
+	REQUIRE(active_guide(shell));
+	CHECK_FALSE(active_guide(shell)->current_layout().example);
+	auto pos = active_guide(shell)->position();
+	CHECK(ui::guide_chapter(pos.topic).steps[pos.step].target
+		  == Target::AcknowledgeImport);
+	REQUIRE(shell.handle_system_back());
+	fixture.press(shell, Message::AcknowledgeDegradedImport);
+	REQUIRE(ui::find_guide_target(shell, Target::Replace));
+	CHECK_FALSE(ui::find_guide_target(shell, Target::AcknowledgeImport));
+	CHECK(fixture.snapshot() == staged);
+	SECTION("an explicit cancellation") {
+		fixture.press(shell, Message::CancelStagedImport);
+		wait_for_control(shell, Target::Import);
+		CHECK(fixture.snapshot() == before);
+		CHECK(fixture.load().catalog_id == original.catalog_id);
+	}
+	SECTION("an explicit replacement") {
+		fixture.press(shell, Message::ConfirmValidatedBackupReplacement);
+		wait_for_control(shell, Target::Import);
+		CHECK_FALSE(ui::find_guide_target(shell, Target::Review));
+		CHECK(has_title(shell, ui::juce_text(fixture.loc.text(
+								   Message::BackupImportCompleted))));
+		auto restored = fixture.load();
+		CHECK(restored.catalog_id == source.catalog_id);
+		CHECK(restored.degraded());
+		CHECK(restored.load_result.items.summary.rejected_lines == 1);
+	}
+	CHECK(fs::is_regular_file(archive));
+}
+
+TEST_CASE(
+	"Late picker results cannot open a review in another visit or after "
+	"closing the shell",
+	"[ui][shell][backup]") {
+	struct DeferredPicker final : platform::DocumentImportService {
+		std::vector<platform::DocumentImportCompletion> callbacks;
+		core::OperationResult request_import_document_selection(
+			const platform::DocumentImportRequest&,
+			platform::DocumentImportCompletion completion) override {
+			callbacks.push_back(std::move(completion));
+			return core::OperationResult::success();
+		}
+	} picker;
+	ShellFixture fixture;
+	fixture.services.document_import = &picker;
+	const auto original				 = fixture.load();
+	const auto archive				 = backup_for(fixture, original, false);
+	const auto before				 = fixture.snapshot();
+	{
+		ui::Component shell(original, fixture.services);
+		shell.setSize(360, 640);
+		REQUIRE(shell.handle_system_back());
+		fixture.press(shell, Message::NavigationMore);
+		fixture.press(shell, Message::MoreOpenRecovery);
+		fixture.press(shell, Message::ImportBackupButton);
+		REQUIRE(picker.callbacks.size() == 1);
+		REQUIRE(shell.handle_system_back());
+		fixture.press(shell, Message::MoreOpenRecovery);
+		fixture.press(shell, Message::ImportBackupButton);
+		REQUIRE(picker.callbacks.size() == 2);
+		picker.callbacks.front()(platform::platform_value_success(
+			platform::make_local_file_source(archive)));
+		picker.callbacks.back()(platform::platform_value_user_cancelled<
+								platform::ContentSourceDescriptor>());
+		CHECK(has_title(shell, ui::juce_text(fixture.loc.text(
+								   Message::BackupImportSourceCancelled))));
+		CHECK_FALSE(ui::find_guide_target(shell, Target::Review));
+		fixture.press(shell, Message::ImportBackupButton);
+		REQUIRE(picker.callbacks.size() == 3);
+	}
+	picker.callbacks.back()(platform::platform_value_success(
+		platform::make_local_file_source(archive)));
+	CHECK(fixture.snapshot() == before);
+}
 }	 // namespace
