@@ -1533,10 +1533,10 @@ constexpr std::array static_message_table{
 				  "be removed."},
 	StaticMessage{MessageId::GuideTitleBackupRisk, "guide.backup_risk.title",
 				  "Check warnings first"},
-	StaticMessage{MessageId::GuideTextBackupRisk, "guide.backup_risk.body",
-				  "Check any missing files, unreadable records or excluded "
-				  "reports. Accepting a warning only enables the final "
-				  "decision. You can still go back."},
+	StaticMessage{
+		MessageId::GuideTextBackupRisk, "guide.backup_risk.body",
+		"Check for an empty copy, missing files or skipped records. Accepting "
+		"a warning only shows the Replace button. You can still go back."},
 	StaticMessage{MessageId::BackupLocalTitle, "backup.local.title",
 				  "Earlier catalogs"},
 	StaticMessage{MessageId::BackupLocalFind, "backup.local.find",
@@ -1966,6 +1966,10 @@ constexpr std::array static_message_table{
 	StaticMessage{
 		MessageId::GuideLocateHint, "guide.action.locate_hint",
 		"Close the guide and highlight this control without pressing it."},
+	StaticMessage{MessageId::BackupEmptyReplacement,
+				  "backup.warning.empty_replacement",
+				  "This copy has no readable records. Replacing your catalog "
+				  "will leave it with no items, storages or photos."},
 	StaticMessage{MessageId::ShellOperationBusy, "shell.operation.busy",
 				  "An operation is already in progress."},
 	StaticMessage{MessageId::ShellOperationHeading, "shell.operation.heading",

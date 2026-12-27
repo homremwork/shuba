@@ -697,14 +697,14 @@ GuidePage guide_page(const CatalogSessionState& session,
 			return Page::Viewer;
 		case RootDestination::BackupRecovery:
 			if (backup.history) {
-				if (backup.awaiting_acknowledgement())
+				if (backup.awaiting_acknowledgement(session))
 					return Page::ReviewLocalRisk;
 				if (backup.pending_import_staging)
 					return Page::ReviewLocal;
 				return backup.history->copies.empty() ? Page::HistoryEmpty
 													  : Page::History;
 			}
-			if (backup.awaiting_acknowledgement())
+			if (backup.awaiting_acknowledgement(session))
 				return Page::ReviewRisk;
 			if (backup.pending_import_staging)
 				return Page::Review;

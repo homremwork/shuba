@@ -367,12 +367,15 @@ void ScreenRenderer::build_backup_review() {
 		content->add_label(caption, 40, panel_colour());
 	}
 	const bool enabled	   = !shell_operation_state.active();
-	const bool acknowledge = backup.awaiting_acknowledgement();
+	const bool acknowledge = backup.awaiting_acknowledgement(session);
 	auto counts			   = catalog_counts(session, localization, &review);
 	if (backup.history)
 		counts.incoming_title = text(Message::BackupLocalIncoming);
 	content->add_catalog_counts(std::move(counts));
 	content->mark_last_row(GuideTarget::Review);
+	if (backup.empty_replacement_warning(session))
+		content->add_label(text(Message::BackupEmptyReplacement), 54,
+						   warning_panel_colour(), true);
 	if (review.runtime_files_excluded)
 		content->add_label(text(Message::BackupRuntimeFilesExcluded), 48,
 						   warning_panel_colour(), true);
@@ -397,7 +400,7 @@ void ScreenRenderer::build_backup_review() {
 		mark_guide_target(accept, GuideTarget::AcknowledgeImport);
 		accept.setEnabled(enabled && review.import_allowed());
 		accept.onClick = [this] { confirm_staged_backup_import(); };
-	} else if (review.explicit_warning_required()) {
+	} else if (backup.warning_required(session)) {
 		content->add_label(text(Message::RecoveryDegradedImportAcknowledged),
 						   60, selected_colour(), true);
 	}

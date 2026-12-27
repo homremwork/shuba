@@ -825,6 +825,85 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"Restoring an empty ZIP or local copy over saved records takes a separate "
+	"acknowledgement",
+	"[ui][shell][backup][empty-copy]") {
+	ShellFixture fixture;
+	ShellFixture second;
+	auto original = fixture.load();
+	auto source	  = second.load();
+	REQUIRE(source.catalog_id != original.catalog_id);
+	const auto archive = backup_for(second, source, false);
+	platform::LinuxFakeDocumentImportService imports;
+	imports.script_import_success(platform::make_local_file_source(archive));
+	fixture.services.document_import = &imports;
+	ui::Component shell(original, fixture.services);
+	shell.setSize(360, 640);
+	REQUIRE(shell.handle_system_back());
+	fixture.press(shell, Message::NavigationAdd);
+	fixture.press(shell, Message::TitleAddStorage);
+	guided_input(shell, Target::Name).setText("Winter coats", false);
+	guided_input(shell, Target::Classification).setText("Box", false);
+	fixture.press(shell, Message::SaveStorage);
+	REQUIRE(fixture.load().repository.storages.size() == 1);
+	fixture.press(shell, Message::NavigationMore);
+	fixture.press(shell, Message::MoreOpenRecovery);
+	const auto before = fixture.snapshot();
+	fixture.press(shell, Message::ImportBackupButton);
+	const auto acknowledge = [&](ui::GuidePage page) {
+		wait_for_control(shell, Target::Review);
+		REQUIRE_FALSE(ui::find_guide_target(shell, Target::Replace));
+		REQUIRE(ui::find_guide_target(shell, Target::AcknowledgeImport));
+		const auto staged = fixture.snapshot();
+		fixture.press(shell, Message::GuideOpen);
+		auto* guide = active_guide(shell);
+		REQUIRE(guide);
+		CHECK_FALSE(guide->current_layout().example);
+		CHECK(guide->position() == ui::guide_entry(page));
+		fixture.press(*guide, Message::GuideLocate);
+		REQUIRE_FALSE(active_guide(shell));
+		REQUIRE_FALSE(ui::find_guide_target(shell, Target::Replace));
+		fixture.press(shell, Message::AcknowledgeDegradedImport);
+		REQUIRE(ui::find_guide_target(shell, Target::Replace));
+		CHECK_FALSE(ui::find_guide_target(shell, Target::AcknowledgeImport));
+		CHECK(fixture.snapshot() == staged);
+	};
+	acknowledge(ui::GuidePage::ReviewRisk);
+	SECTION("Back cancels and asking again requires a fresh decision") {
+		REQUIRE(shell.handle_system_back());
+		wait_for_control(shell, Target::Import);
+		CHECK(fixture.snapshot() == before);
+		imports.script_import_success(
+			platform::make_local_file_source(archive));
+		fixture.press(shell, Message::ImportBackupButton);
+		acknowledge(ui::GuidePage::ReviewRisk);
+	}
+	SECTION("A deliberate replacement leaves the populated copy recoverable") {
+		fixture.press(shell, Message::ConfirmValidatedBackupReplacement);
+		wait_for_control(shell, Target::FindLocal);
+		CHECK(fixture.load().catalog_id == source.catalog_id);
+		CHECK(fixture.load().repository.storages.empty());
+		fixture.press(shell, Message::BackupLocalFind);
+		wait_for_control(shell, Target::LocalCopy);
+		press_copy(shell);
+		wait_for_control(shell, Target::Replace);
+		fixture.press(shell, Message::ConfirmValidatedBackupReplacement);
+		wait_for_control(shell, Target::FindLocal);
+		CHECK(fixture.load().catalog_id == original.catalog_id);
+		REQUIRE(fixture.load().repository.storages.size() == 1);
+		CHECK(fixture.load().repository.storages.front().record.display_name
+			  == "Winter coats");
+		fixture.press(shell, Message::BackupLocalFind);
+		wait_for_control(shell, Target::LocalCopy);
+		press_copy(shell);
+		acknowledge(ui::GuidePage::ReviewLocalRisk);
+		REQUIRE(shell.handle_system_back());
+		wait_for_control(shell, Target::LocalCopy);
+		CHECK(fixture.load().catalog_id == original.catalog_id);
+	}
+}
+
+TEST_CASE(
 	"A damaged review cannot replace the catalog on acknowledgement alone",
 	"[ui][shell][backup]") {
 	ShellFixture fixture;

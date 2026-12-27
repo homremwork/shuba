@@ -134,7 +134,7 @@ TEST_CASE(
 		persistence::CatalogLoadStatus::Degraded;
 	CHECK(context() == Page::ReviewLocalRisk);
 	CHECK(guide_entry(context()).topic == Topic::Earlier);
-	screen.backup.pending_import_degraded_acknowledged = true;
+	screen.backup.import_warning_acknowledged = true;
 	CHECK(context() == Page::ReviewLocal);
 	CHECK(same_guide_screen(Page::ReviewLocalRisk, context()));
 	CHECK_FALSE(same_guide_screen(Page::Review, context()));

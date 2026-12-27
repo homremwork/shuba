@@ -294,7 +294,7 @@ void Component::apply_backup_import_staging_result(
 	backup.reveal_start = true;
 	if (result.succeeded() && result.staging_result.staging_catalog_root) {
 		backup.pending_import_staging = std::move(result.staging_result);
-		backup.pending_import_degraded_acknowledged = false;
+		backup.import_warning_acknowledged = false;
 	} else if (result.was_user_cancelled()) {
 		feedback.backup_message =
 			localization.text(Message::BackupImportStagingCancelled);
@@ -375,7 +375,7 @@ void Component::apply_local_catalog_review(
 		if (backup.history)
 			backup.history->selection = index;
 		backup.pending_import_staging				= std::move(result);
-		backup.pending_import_degraded_acknowledged = false;
+		backup.import_warning_acknowledged			= false;
 	} else if (result.was_user_cancelled()) {
 		feedback.backup_message =
 			localization.text(Message::BackupLocalCancelled);
@@ -442,12 +442,10 @@ void Component::confirm_staged_backup_import() {
 		refresh_all();
 		return;
 	}
-	const bool degraded =
-		backup.pending_import_staging->validation.explicit_warning_required();
-	if (backup.awaiting_acknowledgement()) {
+	if (backup.awaiting_acknowledgement(session)) {
 		// Preserve the viewport and expanded diagnostics while swapping the
 		// warning button for an acknowledgement in the same position.
-		backup.pending_import_degraded_acknowledged = true;
+		backup.import_warning_acknowledged = true;
 		refresh_all();
 		return;
 	}
@@ -463,8 +461,11 @@ void Component::confirm_staged_backup_import() {
 				.operation_gate	 = ui_operation_gate,
 				.staged_catalog_root =
 					*backup.pending_import_staging->staging_catalog_root,
-				.replacement_confirmed	   = true,
-				.degraded_import_confirmed = degraded,
+				.replacement_confirmed = true,
+				.degraded_import_confirmed =
+					backup.import_warning_acknowledged
+					&& backup.pending_import_staging->validation
+						   .explicit_warning_required(),
 				.reviewed_catalog =
 					backup.pending_import_staging->validation.review_summary()},
 			[this](OperationRunner::CompletionResult completion) {
@@ -525,7 +526,7 @@ void Component::apply_backup_import_replacement_result(
 	// even when reopening failed and the original catalog was rolled back.
 	if (switched || result.replacement_result.staged_catalog_moved)
 		backup = {};
-	backup.pending_import_degraded_acknowledged = false;
+	backup.import_warning_acknowledged			= false;
 	backup.report								= {};
 	backup.reveal_start							= true;
 	if (switched) {

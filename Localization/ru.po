@@ -2685,8 +2685,8 @@ msgid "Check warnings first"
 msgstr "Проверьте предупреждения"
 
 msgctxt "guide.backup_risk.body"
-msgid "Check any missing files, unreadable records or excluded reports. Accepting a warning only enables the final decision. You can still go back."
-msgstr "Проверьте, какие файлы отсутствуют, записи не читаются или отчёты исключены. Приняв предупреждение, вы всё ещё можете вернуться назад."
+msgid "Check for an empty copy, missing files or skipped records. Accepting a warning only shows the Replace button. You can still go back."
+msgstr "Проверьте, не пуста ли копия, все ли файлы и записи на месте. После принятия предупреждения появится кнопка замены. Можно вернуться назад."
 
 msgctxt "backup.local.title"
 msgid "Earlier catalogs"
@@ -3379,6 +3379,10 @@ msgstr "Показать"
 msgctxt "guide.action.locate_hint"
 msgid "Close the guide and highlight this control without pressing it."
 msgstr "Закрыть инструкцию и выделить элемент на экране, не нажимая на него."
+
+msgctxt "backup.warning.empty_replacement"
+msgid "This copy has no readable records. Replacing your catalog will leave it with no items, storages or photos."
+msgstr "В копии нет доступных записей. После замены в каталоге не останется ни предметов, ни хранилищ, ни фотографий."
 
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."

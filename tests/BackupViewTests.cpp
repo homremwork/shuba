@@ -97,6 +97,54 @@ TEST_CASE(
 }
 
 TEST_CASE(
+	"A valid empty copy warns only when the current catalog could have data",
+	"[ui][backup][review][empty-copy]") {
+	for (const auto lang : {Language::English, Language::Russian}) {
+		ScreenHarness screen(lang, 260);
+		auto& review =
+			screen.backup.pending_import_staging.emplace().validation;
+		review.load_status = Status::Normal;
+		const auto warning =
+			ui::juce_text(screen.loc.text(Message::BackupEmptyReplacement));
+		draw(screen);
+		CHECK_FALSE(all_text(screen).contains(warning));
+		REQUIRE(screen.find(Message::ConfirmValidatedBackupReplacement));
+		for (auto status : {Status::Fatal, Status::Degraded}) {
+			screen.session.load_status = status;
+			draw(screen);
+			CHECK(all_text(screen).contains(warning));
+			CHECK_FALSE(
+				screen.find(Message::ConfirmValidatedBackupReplacement));
+			REQUIRE(screen.find(Message::AcknowledgeDegradedImport));
+		}
+		screen.session.load_status = Status::Normal;
+		screen.session.repository.items.push_back(
+			{.record = {
+				 .id = core::StableIdentifier::try_create_file_safe("jacket")
+						   .value()}});
+		draw(screen);
+		CHECK(all_text(screen).contains(warning));
+		const auto* button = screen.find(Message::AcknowledgeDegradedImport);
+		REQUIRE(button);
+		const auto previous						  = button->getBounds();
+		screen.backup.import_warning_acknowledged = true;
+		draw(screen);
+		CHECK(all_text(screen).contains(warning));
+		CHECK_FALSE(screen.find(Message::AcknowledgeDegradedImport));
+		auto* replace = screen.find(Message::ConfirmValidatedBackupReplacement);
+		REQUIRE(replace);
+		CHECK(replace->getY() >= previous.getBottom() + 44);
+		screen.backup.close_review();
+		CHECK_FALSE(screen.backup.import_warning_acknowledged);
+		screen.backup.pending_import_staging.emplace().validation = {
+			.load_status = Status::Normal, .storages_accepted = 1};
+		draw(screen);
+		CHECK_FALSE(all_text(screen).contains(warning));
+		CHECK(screen.find(Message::ConfirmValidatedBackupReplacement));
+	}
+}
+
+TEST_CASE(
 	"Only the reviewed catalog and explicit decision are available during "
 	"import",
 	"[ui][backup][review]") {
@@ -111,7 +159,7 @@ TEST_CASE(
 									 .photos_accepted	= 5,
 									 .items_skipped		= 19};
 		screen.actions.confirm_staged_backup_import = [&] {
-			screen.backup.pending_import_degraded_acknowledged = true;
+			screen.backup.import_warning_acknowledged = true;
 		};
 		bool discarded								= false;
 		screen.actions.discard_staged_backup_import = [&] { discarded = true; };

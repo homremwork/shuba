@@ -259,7 +259,7 @@ struct LocalCatalogHistory final {
 struct BackupState final {
 	std::optional<catalog::BackupImportStagingResult> pending_import_staging;
 	std::optional<LocalCatalogHistory> history;
-	bool pending_import_degraded_acknowledged{};
+	bool import_warning_acknowledged{};
 	BackupReportState report;
 	bool reveal_start{};
 	std::optional<std::uint64_t> picker_generation;
@@ -268,16 +268,39 @@ struct BackupState final {
 	}
 	void close_review() {
 		pending_import_staging.reset();
-		pending_import_degraded_acknowledged = false;
+		import_warning_acknowledged			 = false;
 		report								 = {};
 		reveal_start						 = true;
 		if (history)
 			history->selection.reset();
 	}
-	[[nodiscard]] bool awaiting_acknowledgement() const noexcept {
+	// A perfectly valid empty backup can still remove every current record.
+	// Only skip this warning when both catalogs are known to be empty.
+	[[nodiscard]] bool empty_replacement_warning(
+		const CatalogSessionState& current) const noexcept {
+		if (!pending_import_staging)
+			return false;
+		const auto& incoming = pending_import_staging->validation;
+		const auto& records	 = current.repository;
+		return incoming.import_allowed() && incoming.items_accepted == 0
+			   && incoming.storages_accepted == 0
+			   && incoming.photos_accepted == 0
+			   && (current.fatal() || current.degraded()
+				   || !records.items.empty() || !records.storages.empty()
+				   || !records.photos.empty());
+	}
+
+	[[nodiscard]] bool warning_required(
+		const CatalogSessionState& current) const noexcept {
 		return pending_import_staging
-			   && pending_import_staging->validation.explicit_warning_required()
-			   && !pending_import_degraded_acknowledged;
+			   && (pending_import_staging->validation
+					   .explicit_warning_required()
+				   || empty_replacement_warning(current));
+	}
+
+	[[nodiscard]] bool awaiting_acknowledgement(
+		const CatalogSessionState& current) const noexcept {
+		return !import_warning_acknowledged && warning_required(current);
 	}
 };
 

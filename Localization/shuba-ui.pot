@@ -2595,7 +2595,7 @@ msgid "Check warnings first"
 msgstr ""
 
 msgctxt "guide.backup_risk.body"
-msgid "Check any missing files, unreadable records or excluded reports. Accepting a warning only enables the final decision. You can still go back."
+msgid "Check for an empty copy, missing files or skipped records. Accepting a warning only shows the Replace button. You can still go back."
 msgstr ""
 
 msgctxt "backup.local.title"
@@ -3288,6 +3288,10 @@ msgstr ""
 
 msgctxt "guide.action.locate_hint"
 msgid "Close the guide and highlight this control without pressing it."
+msgstr ""
+
+msgctxt "backup.warning.empty_replacement"
+msgid "This copy has no readable records. Replacing your catalog will leave it with no items, storages or photos."
 msgstr ""
 
 msgctxt "shell.operation.busy"
