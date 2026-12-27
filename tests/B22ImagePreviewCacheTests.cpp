@@ -492,6 +492,7 @@ TEST_CASE(
 	"B22 managed photo deck constructs and resizes with stored and staged "
 	"photos",
 	"[b22][image-preview][ui]") {
+	juce::ScopedJuceInitialiser_GUI gui;
 	std::vector<shuba::ui::CurrentPhotoCardEntry> current_entries;
 	current_entries.push_back(shuba::ui::CurrentPhotoCardEntry{
 		.photo_id	 = make_id("current-photo-main"),
@@ -1261,4 +1262,143 @@ TEST_CASE(
 			== "synthetic-decode-not-scripted");
 	REQUIRE_FALSE(broken.pixels.has_value());
 	REQUIRE(cache.empty());
+}
+
+TEST_CASE(
+	"Invalidating one preview keeps both queued and running work for unrelated "
+	"photos",
+	"[b22][image-preview][scheduler][invalidation]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	for (bool invalidate_running : {false, true}) {
+		CAPTURE(invalidate_running);
+		PreviewHarness harness;
+		const auto first  = harness.paths.staged_content_root / "running.jpg";
+		const auto second = harness.paths.staged_content_root / "next.jpg";
+		write_text(first, "image-1");
+		write_text(second, "image-2");
+		BlockingSourceImageDecodeService decoder{make_pixels(4U, 2U)};
+		auto loc = localization::make_localization(
+			localization::Language::English, {});
+		ui::CatalogSessionState session;
+		ui::PhotoDisplayState display;
+		ui::ImagePreviewCache cache;
+		int applied{};
+		ui::PreviewScheduler scheduler{
+			{.session				  = session,
+			 .photo_display			  = display,
+			 .preview_cache			  = cache,
+			 .internal_photo_codec	  = harness.codec,
+			 .source_decode_service	  = decoder,
+			 .jpeg_export_service	  = harness.jpeg,
+			 .document_export_service = harness.document_export,
+			 .localization			  = loc,
+			 .refresh_content		  = [&] { ++applied; }}};
+		const ui::ImagePreviewSize size{.max_width = 2U, .max_height = 2U};
+		const auto enqueue = [&](const std::filesystem::path& path) {
+			scheduler.enqueue_staged_preview(
+				make_pending_source(path, path.filename().string(), 7U), size,
+				ui::ImagePreviewRequestPriority::Normal);
+		};
+		enqueue(first);
+		decoder.wait_until_started();
+		enqueue(second);
+		if (invalidate_running) {
+			scheduler.invalidate_staged_photo(first);
+			enqueue(first);
+		} else {
+			scheduler.invalidate_internal_photo(make_id("unrelated"));
+		}
+		decoder.release();
+		decoder.wait_until_completed(invalidate_running ? 3U : 2U);
+		for (int i = 0; i < 60 && applied < 2; ++i)
+			REQUIRE(
+				juce::MessageManager::getInstance()->runDispatchLoopUntil(3));
+		CHECK(applied == 2);
+		CHECK(cache.contains(ui::make_staged_photo_preview_identity(
+			make_pending_source(first, first.filename().string(), 7U), size)));
+		CHECK(cache.contains(ui::make_staged_photo_preview_identity(
+			make_pending_source(second, second.filename().string(), 7U),
+			size)));
+	}
+}
+
+TEST_CASE(
+	"Cancelling a queued viewer load leaves no request that can block a retry",
+	"[b22][image-preview][scheduler][display]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	PreviewHarness harness;
+	const auto source = harness.paths.staged_content_root / "running.jpg";
+	write_text(source, "image-1");
+	BlockingSourceImageDecodeService decoder{make_pixels(4U, 2U)};
+	auto loc =
+		localization::make_localization(localization::Language::English, {});
+	ui::CatalogSessionState session;
+	session.paths = harness.paths;
+	ui::PhotoDisplayState display;
+	ui::ImagePreviewCache cache;
+	ui::PreviewScheduler scheduler{
+		{.session				  = session,
+		 .photo_display			  = display,
+		 .preview_cache			  = cache,
+		 .internal_photo_codec	  = harness.codec,
+		 .source_decode_service	  = decoder,
+		 .jpeg_export_service	  = harness.jpeg,
+		 .document_export_service = harness.document_export,
+		 .localization			  = loc}};
+	scheduler.enqueue_staged_preview(
+		make_pending_source(source, "running.jpg", 7U),
+		{.max_width = 2U, .max_height = 2U},
+		ui::ImagePreviewRequestPriority::Normal);
+	decoder.wait_until_started();
+	const auto id = make_id("photo");
+	scheduler.enqueue_display(id);
+	const auto request_generation = display.display_request_generation;
+	scheduler.cancel_display_requests();
+	decoder.release();
+	CHECK(display.display_request_generation > request_generation);
+	CHECK_FALSE(display.requested_display_photo_id);
+	scheduler.enqueue_display(id);
+	pump_messages_until([&] { return display.displayed_photo_id == id; });
+	CHECK_FALSE(display.result.succeeded());
+}
+
+TEST_CASE(
+	"A preview that exceeds the cache budget has a stable error instead of "
+	"scheduling forever",
+	"[b22][image-preview][scheduler][capacity]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	PreviewHarness harness;
+	const auto source = harness.paths.staged_content_root / "large.jpg";
+	write_text(source, "image-1");
+	harness.source_decoder.set_decoded_pixels(make_pixels(4U, 2U));
+	auto loc =
+		localization::make_localization(localization::Language::English, {});
+	ui::CatalogSessionState session;
+	ui::PhotoDisplayState display;
+	ui::ImagePreviewCache cache{
+		{.maximum_entries = 1, .maximum_pixel_bytes = 1}};
+	int applied{};
+	ui::PreviewScheduler scheduler{
+		{.session				  = session,
+		 .photo_display			  = display,
+		 .preview_cache			  = cache,
+		 .internal_photo_codec	  = harness.codec,
+		 .source_decode_service	  = harness.source_decoder,
+		 .jpeg_export_service	  = harness.jpeg,
+		 .document_export_service = harness.document_export,
+		 .localization			  = loc,
+		 .refresh_content		  = [&] { ++applied; }}};
+	const auto input = make_pending_source(source, "large.jpg", 7U);
+	const ui::ImagePreviewSize size{.max_width = 2U, .max_height = 2U};
+	const auto identity = ui::make_staged_photo_preview_identity(input, size);
+	scheduler.enqueue_staged_preview(input, size,
+									 ui::ImagePreviewRequestPriority::Normal);
+	pump_messages_until([&] { return applied == 1; });
+	CHECK(cache.empty());
+	CHECK(scheduler.failure_message(identity).has_value());
+	scheduler.invalidate_staged_photo(source);
+	CHECK_FALSE(scheduler.failure_message(identity));
 }

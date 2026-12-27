@@ -10,6 +10,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -51,9 +52,8 @@ public:
 			const std::lock_guard<std::mutex> lock{mutex};
 			stopping = true;
 			queued_preview_jobs.clear();
-			queued_display_jobs.clear();
+			queued_display_job.reset();
 			pending_preview_jobs.clear();
-			pending_display_photo_ids.clear();
 		}
 		condition.notify_all();
 		if (worker.joinable())
@@ -97,17 +97,17 @@ public:
 				raise_queued_preview_priority(identity, priority);
 				return;
 			}
+			const auto request_id = ++next_preview_id;
 			InternalPreviewJob job{.repository	= session.repository,
 								   .paths		= *session.paths,
 								   .photo_id	= std::move(photo_id),
 								   .target_size = target_size,
 								   .identity	= identity,
 								   .priority	= priority,
-								   .generation	= preview_generation};
+								   .generation	= request_id};
 			queued_preview_jobs.push_back(PreviewJob{std::move(job)});
-			pending_preview_jobs.push_back(
-				PendingPreviewJob{.identity	  = std::move(identity),
-								  .generation = preview_generation});
+			pending_preview_jobs.push_back(PendingPreviewJob{
+				.identity = std::move(identity), .generation = request_id});
 		}
 		condition.notify_one();
 	}
@@ -129,15 +129,15 @@ public:
 				raise_queued_preview_priority(identity, priority);
 				return;
 			}
+			const auto request_id = ++next_preview_id;
 			StagedPreviewJob job{.source	  = std::move(source),
 								 .target_size = target_size,
 								 .identity	  = identity,
 								 .priority	  = priority,
-								 .generation  = preview_generation};
+								 .generation  = request_id};
 			queued_preview_jobs.push_back(PreviewJob{std::move(job)});
-			pending_preview_jobs.push_back(
-				PendingPreviewJob{.identity	  = std::move(identity),
-								  .generation = preview_generation});
+			pending_preview_jobs.push_back(PendingPreviewJob{
+				.identity = std::move(identity), .generation = request_id});
 		}
 		condition.notify_one();
 	}
@@ -152,34 +152,34 @@ public:
 			const std::uint64_t generation =
 				++photo_display.display_request_generation;
 			photo_display.requested_display_photo_id = photo_id;
-			DisplayJob job{.repository = session.repository,
-						   .paths	   = *session.paths,
-						   .photo_id   = std::move(photo_id),
-						   .generation = generation};
-			queued_display_jobs.push_back(std::move(job));
-			pending_display_photo_ids.push_back(
-				queued_display_jobs.back().photo_id);
+			// A swipe can supersede an earlier selection before its decode
+			// begins.
+			queued_display_job = DisplayJob{.repository = session.repository,
+											.paths		= *session.paths,
+											.photo_id	= std::move(photo_id),
+											.generation = generation};
 		}
 		condition.notify_one();
 	}
 
 	void cancel_display_requests() {
 		const std::lock_guard<std::mutex> lock{mutex};
-		queued_display_jobs.clear();
-		pending_display_photo_ids.clear();
+		queued_display_job.reset();
+		if (photo_display.requested_display_photo_id) {
+			++photo_display.display_request_generation;
+			photo_display.requested_display_photo_id.reset();
+		}
 	}
 
 	void invalidate_all() {
 		{
 			const std::lock_guard<std::mutex> lock{mutex};
-			++preview_generation;
 			++photo_display.display_request_generation;
 			photo_display.requested_display_photo_id.reset();
 			photo_display.displayed_photo_id.reset();
 			queued_preview_jobs.clear();
-			queued_display_jobs.clear();
+			queued_display_job.reset();
 			pending_preview_jobs.clear();
-			pending_display_photo_ids.clear();
 			preview_failures.clear();
 		}
 		preview_cache.clear();
@@ -190,7 +190,6 @@ public:
 			const std::lock_guard<std::mutex> lock{mutex};
 			if (stopping)
 				return;
-			++preview_generation;
 			queued_preview_jobs.clear();
 			pending_preview_jobs.clear();
 			preview_failures.clear();
@@ -201,7 +200,6 @@ public:
 	void invalidate_internal_photo(const core::StableIdentifier& photo_id) {
 		preview_cache.remove_internal_photo(photo_id);
 		const std::lock_guard<std::mutex> lock{mutex};
-		++preview_generation;
 		if (photo_display.requested_display_photo_id == photo_id
 			|| photo_display.displayed_photo_id == photo_id) {
 			++photo_display.display_request_generation;
@@ -218,16 +216,14 @@ public:
 			return job.identity().kind == ImagePreviewRequestKind::InternalPhoto
 				   && job.identity().source_key == photo_id.value();
 		});
-		std::erase_if(queued_display_jobs, [&photo_id](const DisplayJob& job) {
-			return job.photo_id == photo_id;
-		});
+		if (queued_display_job && queued_display_job->photo_id == photo_id)
+			queued_display_job.reset();
 		std::erase_if(pending_preview_jobs,
 					  [&photo_id](const PendingPreviewJob& pending) {
 			return pending.identity.kind
 					   == ImagePreviewRequestKind::InternalPhoto
 				   && pending.identity.source_key == photo_id.value();
 		});
-		std::erase(pending_display_photo_ids, photo_id);
 	}
 
 	void invalidate_staged_photo(const std::filesystem::path& staged_path) {
@@ -238,7 +234,6 @@ public:
 				ImagePreviewSize{.max_width = 1U, .max_height = 1U});
 		const std::string source_key = path_identity.source_key;
 		const std::lock_guard<std::mutex> lock{mutex};
-		++preview_generation;
 		std::erase_if(preview_failures,
 					  [&source_key](const PreviewFailure& failure) {
 			return failure.identity.kind == ImagePreviewRequestKind::StagedPhoto
@@ -361,14 +356,15 @@ private:
 		}) != pending_jobs.end();
 	}
 
-	void erase_pending_preview_job(const ImagePreviewRequestIdentity& identity,
-								   std::uint64_t generation) {
-		std::erase_if(
-			pending_preview_jobs,
-			[&identity, generation](const PendingPreviewJob& pending) {
-			return pending.identity == identity
-				   && pending.generation == generation;
-		});
+	// Invalidation removes only the affected request. Matching its unique
+	// serial also protects a retry of the same identity from a late completion.
+	[[nodiscard]] bool take_pending_preview(
+		const ImagePreviewRequestIdentity& identity, std::uint64_t generation) {
+		return std::erase_if(pending_preview_jobs,
+							 [&](const PendingPreviewJob& pending) {
+			return pending.generation == generation
+				   && pending.identity == identity;
+		}) != 0;
 	}
 
 	[[nodiscard]] bool has_preview_failure(
@@ -404,10 +400,6 @@ private:
 			found->raise_priority(priority);
 	}
 
-	[[nodiscard]] bool stale_generation(std::uint64_t generation) const {
-		return generation != preview_generation;
-	}
-
 	void worker_loop() {
 		for (;;) {
 			std::optional<DisplayJob> display_job;
@@ -415,14 +407,14 @@ private:
 			{
 				std::unique_lock<std::mutex> lock{mutex};
 				condition.wait(lock, [this] {
-					return stopping || !queued_display_jobs.empty()
+					return stopping || queued_display_job.has_value()
 						   || !queued_preview_jobs.empty();
 				});
 				if (stopping)
 					return;
-				if (!queued_display_jobs.empty()) {
-					display_job = std::move(queued_display_jobs.front());
-					queued_display_jobs.erase(queued_display_jobs.begin());
+				if (queued_display_job.has_value()) {
+					display_job =
+						std::exchange(queued_display_job, std::nullopt);
 				} else if (!queued_preview_jobs.empty()) {
 					std::vector<PreviewJob>::iterator best =
 						std::ranges::max_element(queued_preview_jobs,
@@ -554,14 +546,14 @@ private:
 	void apply_preview_result(PreviewResult result) {
 		{
 			const std::lock_guard<std::mutex> lock{mutex};
-			erase_pending_preview_job(result.identity, result.generation);
-			if (stopping || stale_generation(result.generation))
+			if (stopping
+				|| !take_pending_preview(result.identity, result.generation))
 				return;
 		}
-		if (result.succeeded && result.pixels.has_value()) {
-			preview_cache.put(std::move(result.identity),
-							  std::move(*result.pixels));
-		} else if (!result.cancelled) {
+		const bool stored =
+			result.succeeded && result.pixels.has_value()
+			&& preview_cache.put(result.identity, std::move(*result.pixels));
+		if (!stored && !result.cancelled) {
 			juce::String message = placeholder_text(localization);
 			const std::lock_guard<std::mutex> lock{mutex};
 			put_preview_failure(std::move(result.identity), std::move(message));
@@ -573,7 +565,6 @@ private:
 	void apply_display_result(DisplayResult result) {
 		{
 			const std::lock_guard<std::mutex> lock{mutex};
-			std::erase(pending_display_photo_ids, result.photo_id);
 			if (stopping)
 				return;
 		}
@@ -599,14 +590,13 @@ private:
 	mutable std::mutex mutex;
 	std::condition_variable condition;
 	std::vector<PreviewJob> queued_preview_jobs;
-	std::vector<DisplayJob> queued_display_jobs;
+	std::optional<DisplayJob> queued_display_job;
 	std::vector<PendingPreviewJob> pending_preview_jobs;
-	std::vector<core::StableIdentifier> pending_display_photo_ids;
 	std::vector<PreviewFailure> preview_failures;
 	std::shared_ptr<LifetimeToken> lifetime_token{
 		std::make_shared<LifetimeToken>()};
 	std::thread worker;
-	std::uint64_t preview_generation{};
+	std::uint64_t next_preview_id{};
 	bool stopping{};
 };
 
