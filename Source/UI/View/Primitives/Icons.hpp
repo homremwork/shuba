@@ -7,6 +7,7 @@
 namespace shuba::ui {
 enum class Icon : std::uint8_t {
 	None,
+	Help,
 	Catalog,
 	Storage,
 	Add,

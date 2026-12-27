@@ -71,6 +71,7 @@ void ScreenRenderer::build_storages_content() {
 		refresh_content();
 	}}},
 		2, ChipGridComponent::preferred_height(2, 2, false));
+	content->mark_last_row(GuideTarget::StorageFilters);
 	if (filters.photo_presence != catalog::SearchPhotoPresenceFilter::Any) {
 		auto& clear = content->add_button(
 			juce_text(localization.photo_filter_label(filters.photo_presence)),
@@ -101,6 +102,7 @@ void ScreenRenderer::build_storages_content() {
 		auto card	 = build_storage_result_preview_card(result, priority);
 		auto& button = content->add_preview_card(
 			std::move(card.content), localization, preview_result_row_height);
+		mark_guide_target(button, GuideTarget::Record);
 		button.onClick = [this, id = result.record_id] {
 			open_storage_detail(id);
 		};
@@ -188,6 +190,7 @@ void ScreenRenderer::add_storage_link(
 	auto& link = content->add_button(
 		storage_path(session.repository, storage_id, localization), 52,
 		Icon::Storage);
+	mark_guide_target(link, GuideTarget::StorageLink);
 	link.onClick = [this, storage_id] { open_storage_detail(storage_id); };
 	link.setEnabled(!shell_operation_state.active());
 }
@@ -224,6 +227,7 @@ void ScreenRenderer::build_item_detail_content() {
 		if (action.kind == ItemDetailActionKind::EditItem) {
 			auto& edit = content->add_button(
 				text(Message::EntityActionEditItem), 52, Icon::Edit);
+			mark_guide_target(edit, GuideTarget::Edit);
 			edit.onClick = [this, id = *action.destination_id] {
 				open_existing_item_form(id);
 			};
@@ -272,6 +276,7 @@ void ScreenRenderer::build_storage_detail_content() {
 													  : success_colour()});
 	auto& edit = content->add_button(text(Message::EntityActionEditStorage), 52,
 									 Icon::Edit);
+	mark_guide_target(edit, GuideTarget::Edit);
 	edit.setEnabled(enabled);
 	edit.onClick = [this, id = record.id] { open_existing_storage_form(id); };
 
@@ -291,10 +296,12 @@ void ScreenRenderer::build_storage_detail_content() {
 		{.type = domain::PhotoOwnerType::Storage, .id = record.id});
 	auto& add_item	 = content->add_button(text(Message::CatalogStorageAddItem),
 										   52, Icon::Add);
+	mark_guide_target(add_item, GuideTarget::AddHere);
 	add_item.onClick = [this, id = record.id] { open_new_item_form(id); };
 	add_item.setEnabled(enabled);
 	auto& add_storage = content->add_button(
 		text(Message::CatalogStorageAddNestedStorage), 52, Icon::Storage);
+	mark_guide_target(add_storage, GuideTarget::AddNested);
 	add_storage.onClick = [this, id = record.id] { open_new_storage_form(id); };
 	add_storage.setEnabled(enabled);
 
@@ -324,6 +331,7 @@ void ScreenRenderer::add_storage_contents(
 		  .selected = state.include_archived,
 		  .handler	= [toggle, &state] { toggle(state.include_archived); }}},
 		2, ChipGridComponent::preferred_height(2, 2, false));
+	content->mark_last_row(GuideTarget::Scope);
 
 	const auto& ids = state.include_nested
 						  ? projection.nested_descendant_storage_ids

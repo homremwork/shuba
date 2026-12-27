@@ -102,6 +102,7 @@ void ScreenRenderer::add_listing_and_finance_fields() {
 										: Message::FormsListingExpand),
 		52, item_form.listing_expanded ? Icon::Up : Icon::Down);
 	listing.setEnabled(enabled);
+	mark_guide_target(listing, GuideTarget::Listing);
 	listing.onClick = [this] {
 		item_form.listing_expanded = !item_form.listing_expanded;
 		refresh_all();
@@ -113,8 +114,10 @@ void ScreenRenderer::add_listing_and_finance_fields() {
 			juce::TextInputTarget::urlKeyboard);
 		add_text(editors.item_listing_url_editor, Message::FormsListingUrl);
 		date(editors.listed_on, Field::ListedOn, Message::FormsListedOn);
+		content->mark_last_row(GuideTarget::ListedDate);
 		money(editors.listing_price, Field::ListingPrice,
 			  Message::FormsListingPrice);
+		content->mark_last_row(GuideTarget::AskingPrice);
 		add_text(editors.item_listing_note_editor, Message::FormsListingNote,
 				 true);
 	}
@@ -124,6 +127,7 @@ void ScreenRenderer::add_listing_and_finance_fields() {
 										: Message::FormsFinanceExpand),
 		52, item_form.finance_expanded ? Icon::Up : Icon::Down);
 	finance.setEnabled(enabled);
+	mark_guide_target(finance, GuideTarget::Finance);
 	finance.onClick = [this] {
 		item_form.finance_expanded = !item_form.finance_expanded;
 		refresh_all();
@@ -139,9 +143,11 @@ void ScreenRenderer::add_listing_and_finance_fields() {
 	money(editors.original_price, Field::OriginalPrice,
 		  Message::FormsOriginalPrice);
 	money(editors.sale_price, Field::SalePrice, Message::FormsSalePrice);
+	content->mark_last_row(GuideTarget::SalePrice);
 	money(editors.expenses, Field::Expenses, Message::FormsExpenses);
 
 	auto& profit = content->add_label({}, 52);
+	mark_guide_target(profit, GuideTarget::Profit);
 	update_profit(profit, editors, localization);
 	const auto refresh =
 		[this, row = juce::Component::SafePointer<TextRowComponent>{&profit}] {

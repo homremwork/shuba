@@ -236,10 +236,26 @@
           </GROUP>
           <FILE id="choicestatehpp" name="ChoiceState.hpp" compile="0" resource="0"
                 file="Source/UI/View/ChoiceState.hpp"/>
+          <FILE id="guidetargethpp" name="GuideTarget.hpp" compile="0" resource="0"
+                file="Source/UI/View/GuideTarget.hpp"/>
           <FILE id="screentextcpp" name="ScreenText.cpp" compile="1" resource="0"
                 file="Source/UI/View/ScreenText.cpp"/>
           <FILE id="screentexthpp" name="ScreenText.hpp" compile="0" resource="0"
                 file="Source/UI/View/ScreenText.hpp"/>
+        </GROUP>
+        <GROUP id="uiguide001" name="Guide">
+          <FILE id="guidebookcpp" name="GuideBook.cpp" compile="1" resource="0"
+                file="Source/UI/Guide/GuideBook.cpp"/>
+          <FILE id="guidebookhpp" name="GuideBook.hpp" compile="0" resource="0"
+                file="Source/UI/Guide/GuideBook.hpp"/>
+          <FILE id="guideexamplecpp" name="GuideExample.cpp" compile="1" resource="0"
+                file="Source/UI/Guide/GuideExample.cpp"/>
+          <FILE id="guideexamplehpp" name="GuideExample.hpp" compile="0" resource="0"
+                file="Source/UI/Guide/GuideExample.hpp"/>
+          <FILE id="guideoverlaycpp" name="GuideOverlay.cpp" compile="1" resource="0"
+                file="Source/UI/Guide/GuideOverlay.cpp"/>
+          <FILE id="guideoverlayhpp" name="GuideOverlay.hpp" compile="0" resource="0"
+                file="Source/UI/Guide/GuideOverlay.hpp"/>
         </GROUP>
         <GROUP id="uiscreens01" name="Screens">
           <FILE id="catalogscreenscpp" name="CatalogScreens.cpp" compile="1"

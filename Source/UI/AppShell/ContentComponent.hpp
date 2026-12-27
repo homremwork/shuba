@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Domain/Domain.hpp"
+#include "UI/View/GuideTarget.hpp"
+
 #include "UI/View/Primitives/ChoiceList.hpp"
 #include "UI/View/Primitives/Field.hpp"
 #include "UI/View/Primitives/Forms.hpp"
@@ -22,6 +24,7 @@ public:
 	ContentComponent();
 
 	void clear_rows();
+	void mark_last_row(GuideTarget target);
 	void begin_rebuild() noexcept;
 	void end_rebuild();
 

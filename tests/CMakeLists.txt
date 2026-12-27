@@ -43,6 +43,7 @@ add_executable(shuba_headless_tests
 	CatalogViewTests.cpp
 	DetailViewTests.cpp
 	PhotoViewerTests.cpp
+	GuideTests.cpp
 	FormViewTests.cpp
 	B24FatalStartupRecoveryTests.cpp
 	B25AndroidPreviousExitTests.cpp
@@ -93,6 +94,13 @@ if(SHUBA_ENABLE_ASAN)
 endif()
 
 if(SHUBA_ENABLE_REAL_JPEG_XL_CODEC_TESTS)
+	# Exercise the complete shell with isolated local paths. The production
+	# worker factory references the real codec even when a test uses a fake.
+	target_sources(shuba_headless_tests PRIVATE
+		ShellIntegrationTests.cpp
+		../Source/Platform/JuceAndroidServices.cpp)
+	target_link_libraries(shuba_headless_tests PRIVATE shuba_jpeg_xl_codec)
+
 	add_executable(shuba_jpeg_xl_codec_tests
 		R05JpegXlCodecTests.cpp)
 	target_compile_features(shuba_jpeg_xl_codec_tests PRIVATE cxx_std_23)

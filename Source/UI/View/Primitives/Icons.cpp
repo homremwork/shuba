@@ -42,6 +42,13 @@ void trace_symbol(juce::Path& path, juce::Path& solid, Icon icon) {
 			break;
 		case Icon::None:
 			break;
+		case Icon::Help:
+			path.addEllipse(2.5f, 2.5f, 19, 19);
+			path.startNewSubPath(9, 9);
+			path.cubicTo(9.3f, 5.6f, 15.2f, 5.7f, 15.2f, 9.1f);
+			path.cubicTo(15.2f, 11.3f, 12, 11.3f, 12, 13.3f);
+			dot(12, 16.9f, 1.1f);
+			break;
 		case Icon::Catalog:
 			for (float x : {3.0f, 13.5f})
 				for (float y : {3.0f, 13.5f})

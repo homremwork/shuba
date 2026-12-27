@@ -32,6 +32,7 @@
 
 namespace shuba::ui {
 class ContentComponent;
+class GuideOverlay;
 class PreviewScheduler;
 class EditCoordinator;
 
@@ -98,19 +99,9 @@ public:
 private:
 	void refresh_all();
 	void clear_controlled_startup_attempt_marker();
+	void show_guide(bool directory);
 	void refresh_controls();
 	void refresh_content();
-	void build_catalog_content();
-	void build_filter_panel();
-	void build_storages_content();
-	void build_item_detail_content();
-	void build_storage_detail_content();
-	void build_item_form_content();
-	void build_storage_form_content();
-	void build_photo_viewer_content();
-	void build_backup_recovery_content();
-	void build_add_content();
-	void build_more_content();
 	void select_root(RootDestination destination_value);
 	void open_item_detail(core::StableIdentifier item_id);
 	void open_storage_detail(core::StableIdentifier storage_id);
@@ -227,5 +218,7 @@ private:
 	juce::Viewport viewport;
 	FormEditors editors;
 	std::unique_ptr<ContentComponent> content;
+	std::unique_ptr<GuideOverlay> guide;
+	int scroll_before_guide{};
 };
 }	 // namespace shuba::ui

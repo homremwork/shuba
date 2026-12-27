@@ -1,9 +1,12 @@
 #include "UI/AppShell/Component.hpp"
 #include "Platform/JpegXlPhotoCodec.hpp"
+#include "UI/AppShell/ContentComponent.hpp"
 #include "UI/AppShell/EditCoordinator.hpp"
 #include "UI/AppShell/PreviewScheduler.hpp"
 #include "UI/AppShell/RouteCoordinator.hpp"
-#include "UI/AppShell/ContentComponent.hpp"
+#include "UI/Guide/GuideBook.hpp"
+#include "UI/Guide/GuideExample.hpp"
+#include "UI/Guide/GuideOverlay.hpp"
 #include "UI/View/Primitives/Palette.hpp"
 #include "UI/View/SafeArea.hpp"
 #include "UI/View/ScreenText.hpp"
@@ -139,6 +142,7 @@ Component::Component(CatalogSessionState session_state,
 		refresh_content();
 	},
 			.back		 = [this] { (void)handle_system_back(); },
+			.guide		 = [this] { show_guide(false); },
 			.form_cancel = [this] { (void)handle_system_back(); },
 			.form_save =
 				[this] {
@@ -305,7 +309,8 @@ Component::Component(CatalogSessionState session_state,
 				.select_root = [this](RootDestination destination_value) {
 					select_root(destination_value);
 				},
-				.open_item_detail = [this](core::StableIdentifier item_id) {
+				.show_guides = [this] {show_guide(true);},
+                .open_item_detail = [this](core::StableIdentifier item_id) {
 					open_item_detail(std::move(item_id));
 				},
 				.open_storage_detail =
@@ -434,6 +439,8 @@ Component::Component(CatalogSessionState session_state,
 
 	refresh_all();
 	clear_controlled_startup_attempt_marker();
+	if (show_first_run_guide(session))
+		show_guide(false);
 }
 
 Component::~Component() {
@@ -451,13 +458,44 @@ Component::~Component() {
 	setLookAndFeel(nullptr);
 }
 
+void Component::show_guide(bool directory) {
+	if (!chrome || shell_operation.active() || route.reviewing_discard
+		|| (guide && guide->isVisible()))
+		return;
+
+	if (!guide) {
+		guide = std::make_unique<GuideOverlay>(
+			localization,
+			GuideOverlay::Callbacks{.locate = [this](GuideTarget target) {
+			return reveal_guide_target(*chrome, viewport, target);
+		}, .dismissed = [this] {
+			viewport.setViewPosition(0, scroll_before_guide);
+			chrome->setAccessible(true);
+			viewport.setAccessible(true);
+			if (isShowing())
+				grabKeyboardFocus();
+		}});
+		addChildComponent(*guide);
+	}
+	scroll_before_guide = viewport.getViewPositionY();
+	if (isShowing())
+		grabKeyboardFocus();
+	chrome->setAccessible(false);
+	viewport.setAccessible(false);
+	guide->layout(getLocalBounds(),
+				  fullscreen_safe_content_bounds(*this).reduced(10));
+	guide->open(guide_page(session, route, catalog_filter_state, item_form,
+						   storage_form, photo_display, backup),
+				directory);
+}
+
 void Component::paint(juce::Graphics& graphics) {
 	graphics.fillAll(background_colour());
 }
 
 void Component::resized() {
-	juce::Rectangle<int> bounds =
-		fullscreen_safe_content_bounds(*this).reduced(10);
+	const auto safe = fullscreen_safe_content_bounds(*this).reduced(10);
+	auto bounds		= safe;
 	if (chrome != nullptr) {
 		chrome->setBounds(getLocalBounds());
 		bounds = chrome->layout_shell(bounds);
@@ -473,9 +511,13 @@ void Component::resized() {
 		content->set_viewport_height_hint(bounds.getHeight());
 		content->setSize(viewport.getWidth(), content->getHeight());
 	}
+	if (guide)
+		guide->layout(getLocalBounds(), safe);
 }
 
 bool Component::handle_system_back() {
+	if (guide && guide->handle_back())
+		return true;
 	if (route_coordinator == nullptr)
 		return false;
 
@@ -529,61 +571,6 @@ void Component::handle_application_suspended() {
 void Component::handle_application_resumed() {
 	if (preview_scheduler != nullptr)
 		schedule_content_refresh();
-}
-
-void Component::build_catalog_content() {
-	if (screen_renderer != nullptr)
-		screen_renderer->build_catalog_content();
-}
-
-void Component::build_filter_panel() {
-	if (screen_renderer != nullptr)
-		screen_renderer->build_filter_panel();
-}
-
-void Component::build_storages_content() {
-	if (screen_renderer != nullptr)
-		screen_renderer->build_storages_content();
-}
-
-void Component::build_item_detail_content() {
-	if (screen_renderer != nullptr)
-		screen_renderer->build_item_detail_content();
-}
-
-void Component::build_storage_detail_content() {
-	if (screen_renderer != nullptr)
-		screen_renderer->build_storage_detail_content();
-}
-
-void Component::build_item_form_content() {
-	if (screen_renderer != nullptr)
-		screen_renderer->build_item_form_content();
-}
-
-void Component::build_storage_form_content() {
-	if (screen_renderer != nullptr)
-		screen_renderer->build_storage_form_content();
-}
-
-void Component::build_photo_viewer_content() {
-	if (screen_renderer != nullptr)
-		screen_renderer->build_photo_viewer_content();
-}
-
-void Component::build_backup_recovery_content() {
-	if (screen_renderer != nullptr)
-		screen_renderer->build_backup_recovery_content();
-}
-
-void Component::build_add_content() {
-	if (screen_renderer != nullptr)
-		screen_renderer->build_add_content();
-}
-
-void Component::build_more_content() {
-	if (screen_renderer != nullptr)
-		screen_renderer->build_more_content();
 }
 
 void Component::select_root(RootDestination destination_value) {
@@ -735,9 +722,15 @@ void Component::close_catalog_filters() {
 }
 
 void Component::release_catalog_search_focus() {
-	if (chrome != nullptr)
+	// A delayed focus release can arrive after opening a guide or switching
+	// screens. Do not steal focus from the new layer or an editor.
+	if (route.destination != RootDestination::Catalog
+		|| (guide && guide->isVisible()))
+		return;
+	if (chrome)
 		chrome->release_catalog_search_focus();
-	grabKeyboardFocus();
+	if (isShowing())
+		grabKeyboardFocus();
 }
 
 void Component::schedule_catalog_search_focus_release() {
@@ -960,62 +953,10 @@ void Component::clear_controlled_startup_attempt_marker() {
 void Component::refresh_controls() {
 	if (edit_coordinator)
 		edit_coordinator->refresh_save_warning();
-	juce::String title;
-	switch (route.destination) {
-		case RootDestination::Catalog:
-			title = juce_text(
-				localization.text(localization::MessageId::NavigationCatalog));
-			break;
-		case RootDestination::Storages:
-			title = juce_text(
-				localization.text(localization::MessageId::NavigationStorages));
-			break;
-		case RootDestination::Add:
-			title = juce_text(
-				localization.text(localization::MessageId::NavigationAdd));
-			break;
-		case RootDestination::More:
-			title = juce_text(
-				localization.text(localization::MessageId::NavigationMore));
-			break;
-		case RootDestination::ItemDetail:
-			title = juce_text(
-				localization.text(localization::MessageId::TitleItemDetail));
-			break;
-		case RootDestination::StorageDetail:
-			title = juce_text(
-				localization.text(localization::MessageId::TitleStorageDetail));
-			break;
-		case RootDestination::ItemForm:
-			title = juce_text(localization.text(
-				item_form.mode == FormMode::Create
-					? localization::MessageId::TitleAddItem
-					: localization::MessageId::TitleEditItem));
-			break;
-		case RootDestination::StorageForm:
-			title = juce_text(localization.text(
-				storage_form.mode == FormMode::Create
-					? localization::MessageId::TitleAddStorage
-					: localization::MessageId::TitleEditStorage));
-			break;
-		case RootDestination::PhotoViewer:
-			title = juce_text(
-				localization.text(localization::MessageId::TitlePhotoViewer));
-			break;
-		case RootDestination::BackupRecovery:
-			title = juce_text(localization.text(
-				session.fatal()
-					? localization::MessageId::TitleFatalRecovery
-					: localization::MessageId::TitleBackupRecovery));
-			break;
-	}
-	if (session.fatal()) {
+	if (session.fatal())
 		route.destination = RootDestination::BackupRecovery;
-		title			  = juce_text(
-			localization.text(localization::MessageId::TitleFatalRecovery));
-	}
 
-	if (chrome != nullptr) {
+	if (chrome != nullptr && screen_renderer != nullptr) {
 		const juce::String draft_result_count =
 			catalog_filter_state.panel_visible
 				? catalog_draft_result_count_text()
@@ -1024,7 +965,7 @@ void Component::refresh_controls() {
 			.destination				= route.destination,
 			.item_form_mode				= item_form.mode,
 			.storage_form_mode			= storage_form.mode,
-			.title						= title,
+			.title						= screen_renderer->screen_title(),
 			.demo_catalog_active		= session.demo_catalog_active,
 			.catalog_draft_result_count = draft_result_count,
 			.session_fatal				= session.fatal(),
@@ -1066,7 +1007,8 @@ void Component::refresh_content() {
 						RootDestination::Catalog));
 		};
 	} else if (!session.ready_for_browsing() && session.fatal()) {
-		build_backup_recovery_content();
+		if (screen_renderer)
+			screen_renderer->build_screen();
 	} else if (!session.ready_for_browsing()) {
 		content->add_label(
 			"Catalog could not be loaded and app-private paths are "
@@ -1103,38 +1045,8 @@ void Component::refresh_content() {
 				juce_text(core_diagnostic_summary(feedback.backup_diagnostics)),
 				76, warning_panel_colour(), true);
 		}
-		switch (route.destination) {
-			case RootDestination::Catalog:
-				build_catalog_content();
-				break;
-			case RootDestination::Storages:
-				build_storages_content();
-				break;
-			case RootDestination::ItemDetail:
-				build_item_detail_content();
-				break;
-			case RootDestination::StorageDetail:
-				build_storage_detail_content();
-				break;
-			case RootDestination::ItemForm:
-				build_item_form_content();
-				break;
-			case RootDestination::StorageForm:
-				build_storage_form_content();
-				break;
-			case RootDestination::Add:
-				build_add_content();
-				break;
-			case RootDestination::More:
-				build_more_content();
-				break;
-			case RootDestination::PhotoViewer:
-				build_photo_viewer_content();
-				break;
-			case RootDestination::BackupRecovery:
-				build_backup_recovery_content();
-				break;
-		}
+		if (screen_renderer)
+			screen_renderer->build_screen();
 	}
 	content->end_rebuild();
 	if (!route.reviewing_discard
@@ -1142,6 +1054,8 @@ void Component::refresh_content() {
 		viewport.setViewPosition(0, 0);
 	else if (scroll_to)
 		viewport.setViewPosition(0, *scroll_to);
+	if (guide)
+		guide->refresh_target();
 }
 
 }	 // namespace shuba::ui

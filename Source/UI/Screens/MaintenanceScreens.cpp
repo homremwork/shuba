@@ -26,10 +26,12 @@ void ScreenRenderer::build_add_content() {
 		70, panel_colour(), true);
 	juce::Button& item = content->add_button(
 		localization.text(localization::MessageId::TitleAddItem), 52);
+	mark_guide_target(item, GuideTarget::NewItem);
 	item.onClick = [this] { open_new_item_form(std::nullopt); };
 	item.setEnabled(mutation_allowed);
 	juce::Button& storage = content->add_button(
 		localization.text(localization::MessageId::TitleAddStorage), 52);
+	mark_guide_target(storage, GuideTarget::NewStorage);
 	storage.onClick = [this] { open_new_storage_form(std::nullopt); };
 	storage.setEnabled(mutation_allowed);
 }
@@ -75,14 +77,17 @@ void ScreenRenderer::build_backup_recovery_content() {
 	juce::Button& backup_button = content->add_button(
 		localization.text(localization::MessageId::BackupExportButton), 46);
 	backup_button.setEnabled(!session.fatal() && mutation_allowed);
+	mark_guide_target(backup_button, GuideTarget::Export);
 	backup_button.onClick	 = [this] { request_export_backup(); };
 	juce::Button& diagnostic = content->add_button(
 		localization.text(localization::MessageId::DiagnosticExportButton), 46);
 	diagnostic.setEnabled(session.paths.has_value() && mutation_allowed);
+	mark_guide_target(diagnostic, GuideTarget::Diagnostics);
 	diagnostic.onClick	 = [this] { request_export_diagnostic_archive(); };
 	juce::Button& import = content->add_button(
 		localization.text(localization::MessageId::ImportBackupButton), 46);
 	import.setEnabled(session.paths.has_value() && mutation_allowed);
+	mark_guide_target(import, GuideTarget::Import);
 	import.onClick = [this] { request_import_backup(); };
 	if (contains_action(summary.safe_actions,
 						RecoveryAction::RetryNormalLaunch)) {
@@ -92,6 +97,7 @@ void ScreenRenderer::build_backup_recovery_content() {
 		juce::Button& retry = content->add_button(
 			localization.text(localization::MessageId::RetryNormalLaunchButton),
 			46);
+		mark_guide_target(retry, GuideTarget::Retry);
 		retry.onClick = [this] { retry_normal_startup(); };
 		retry.setEnabled(mutation_allowed);
 	}
@@ -101,6 +107,7 @@ void ScreenRenderer::build_backup_recovery_content() {
 			juce_text(import_validation_summary(
 				backup.pending_import_staging->validation, localization)),
 			76, surface_colour(), true);
+		content->mark_last_row(GuideTarget::Review);
 		if (backup.pending_import_staging->validation
 				.explicit_warning_required()) {
 			content->add_label(
@@ -120,10 +127,12 @@ void ScreenRenderer::build_backup_recovery_content() {
 				: localization.text(localization::MessageId::
 										ConfirmValidatedBackupReplacement),
 			48);
+		mark_guide_target(confirm, GuideTarget::Replace);
 		confirm.onClick = [this] { confirm_staged_backup_import(); };
 		confirm.setEnabled(mutation_allowed);
 		juce::Button& clear = content->add_button(
 			localization.text(localization::MessageId::CancelStagedImport), 42);
+		mark_guide_target(clear, GuideTarget::CancelImport);
 		clear.onClick = [this] {
 			backup.pending_import_staging.reset();
 			backup.pending_import_degraded_acknowledged = false;
@@ -147,6 +156,7 @@ void ScreenRenderer::build_backup_recovery_content() {
 			details += summary.technical_details[index];
 		}
 		content->add_label(juce_text(details), 124, panel_colour());
+		content->mark_last_row(GuideTarget::Report);
 	}
 }
 
@@ -155,8 +165,14 @@ void ScreenRenderer::build_more_content() {
 	content->add_label(
 		juce_text(localization.text(localization::MessageId::MoreDescription)),
 		82, panel_colour(), true);
+	auto& guides = content->add_button(
+		juce_text(localization.text(localization::MessageId::GuideIndex)), 52,
+		Icon::Help);
+	guides.setEnabled(mutation_allowed);
+	guides.onClick			  = show_guides_handler;
 	juce::Button& maintenance = content->add_button(
 		localization.text(localization::MessageId::MoreOpenRecovery), 52);
+	mark_guide_target(maintenance, GuideTarget::Recovery);
 	maintenance.onClick = [this] {
 		select_root(RootDestination::BackupRecovery);
 	};

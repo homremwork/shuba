@@ -73,6 +73,7 @@ void ScreenRenderer::add_identity_fields(domain::PhotoOwnerType owner) {
 		 .error =
 			 errors.name ? text(Message::FormsNameRequired) : juce::String{},
 		 .dismiss_error = [&errors] { errors.name = false; }});
+	content->mark_last_row(GuideTarget::Name);
 	content->add_field(
 		{.editor		= classifier,
 		 .label			= text(item ? Message::FormsItemCategory
@@ -85,6 +86,7 @@ void ScreenRenderer::add_identity_fields(domain::PhotoOwnerType owner) {
 										  : Message::FormsTypeRequired)
 							  : juce::String{},
 		 .dismiss_error = [&errors] { errors.classification = false; }});
+	content->mark_last_row(GuideTarget::Classification);
 	if (item ? session.repository.items.empty()
 			 : session.repository.storages.empty())
 		return;
@@ -153,6 +155,7 @@ void ScreenRenderer::add_storage_selector(domain::PhotoOwnerType owner) {
 	auto& button = content->add_button(label, selected ? 62 : 52,
 									   expanded ? Icon::Up : Icon::Storage);
 	button.setEnabled(enabled);
+	mark_guide_target(button, GuideTarget::AssignStorage);
 	button.onClick = [this, &expanded] {
 		expanded = !expanded;
 		refresh_all();
@@ -226,6 +229,7 @@ void ScreenRenderer::add_tag_fields(domain::PhotoOwnerType owner) {
 		refresh_all();
 	}}
 							: std::function<void()>{}});
+	content->mark_last_row(GuideTarget::Tags);
 	editors.invalid_tag_key = nullptr;
 	for (std::size_t index = 0; index < tags.size(); ++index) {
 		const bool invalid = errors.tag == index;
@@ -356,12 +360,14 @@ void ScreenRenderer::build_item_form_content() {
 	}
 	add_choices(*content, text(Message::FormsItemStatus), std::move(statuses),
 				2);
+	content->mark_last_row(GuideTarget::Status);
 	add_listing_and_finance_fields();
 	add_tag_fields(Owner::Item);
 	content->add_field({.editor	   = editors.item_notes_editor,
 						.label	   = text(Message::FormsNotes),
 						.multiline = true,
 						.enabled   = enabled});
+	content->mark_last_row(GuideTarget::Notes);
 }
 
 void ScreenRenderer::build_storage_form_content() {
@@ -387,6 +393,7 @@ void ScreenRenderer::build_storage_form_content() {
 						.label		 = text(Message::FormsStorageLocation),
 						.placeholder = text(Message::FormsLocationExample),
 						.enabled	 = enabled});
+	content->mark_last_row(GuideTarget::Location);
 	add_tag_fields(Owner::Storage);
 	content->add_field({.editor	   = editors.storage_notes_editor,
 						.label	   = text(Message::FormsNotes),
@@ -398,6 +405,7 @@ void ScreenRenderer::build_storage_form_content() {
 			text(Message::FormsArchiveSwitch),
 			storage_form.draft.lifecycle_status == State::Archived, 52);
 		archive.setEnabled(enabled);
+		mark_guide_target(archive, GuideTarget::Archive);
 		archive.onClick = [this] {
 			auto& status = storage_form.draft.lifecycle_status;
 			status =

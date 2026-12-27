@@ -22,6 +22,12 @@ void ContentComponent::end_rebuild() {
 	resized();
 }
 
+void ContentComponent::mark_last_row(GuideTarget target) {
+	jassert(!rows.empty());
+	if (!rows.empty())
+		mark_guide_target(*rows.back().component, target);
+}
+
 void ContentComponent::add_field(FieldModel field) {
 	auto row		 = std::make_unique<FieldComponent>(std::move(field));
 	const int height = row->preferred_height() + 8;

@@ -136,6 +136,12 @@ Fullscreen drawing is retained, but interactive content is constrained by all fo
 
 [`PlatformServices.hpp`](../Source/Platform/PlatformServices.hpp:16) is the contract between core/use-case code and the platform. Its permission model expects app-private storage and picker grants. Broad media-library and camera capabilities are deliberately unsupported by default. Keep Java/Kotlin restricted to unavoidable JUCE/Android glue; business decisions remain in C++.
 
+### Guided workflows
+
+[`GuideBook`](../Source/UI/Guide/GuideBook.cpp) maps the current screen to a chapter and step. Only a successful startup that creates a new, empty catalog opens the tour automatically. Returning users, demo catalogs and recovery sessions keep their normal startup routes. This uses the existing startup result and adds no preferences to the catalog or its backups.
+
+The overlay locates controls by [semantic identifiers](../Source/UI/View/GuideTarget.hpp). The highlighted area consumes touches, including taps over a destructive action. Closing a guide restores the original scroll position. When a control is unavailable, the [example renderer](../Source/UI/Guide/GuideExample.cpp) builds an isolated, in-memory catalog and takes a snapshot of the same screen components used by the app. It has no document pickers, storage paths to user data or operation callbacks. Only the current example image is retained, and closing the guide releases it.
+
 ## Localization
 
 English is compiled fallback; Russian is the tracked production translation. Source-owned message definitions and typed progress definitions enumerate every live translatable identity through [`CatalogDefinition`](../Source/Localization/CatalogDefinition.hpp:1). [`Localization/shuba-ui.pot`](../Localization/shuba-ui.pot) must exactly match that enumeration, and [`Localization/ru.po`](../Localization/ru.po) must provide the exact Russian catalog.

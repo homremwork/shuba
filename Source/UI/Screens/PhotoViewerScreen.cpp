@@ -51,10 +51,13 @@ void ScreenRenderer::build_photo_viewer_content() {
 		   return juce_text(localization.text(message));
 	};
 	const auto button = [&](Message label, Icon icon,
-							std::function<void()> handler) {
+							std::function<void()> handler,
+							std::optional<GuideTarget> target = std::nullopt) {
 		auto& control = content->add_button(text(label), 52, icon);
 		control.setEnabled(enabled);
 		control.onClick = std::move(handler);
+		if (target)
+			mark_guide_target(control, *target);
 	};
 	const auto feedback_message = [&] {
 		if (!feedback.photo_message.empty())
@@ -180,7 +183,7 @@ void ScreenRenderer::build_photo_viewer_content() {
 		content->add_label(text(Message::ViewerDeleteWarning), 64,
 						   warning_panel_colour(), true);
 		button(Message::ViewerKeep, Icon::Back,
-			   [this] { cancel_delete_photo(); });
+			   [this] { cancel_delete_photo(); }, GuideTarget::KeepPhoto);
 		button(Message::ConfirmDelete, Icon::Delete,
 			   [this, id] { confirm_delete_photo(id); });
 		return;
@@ -201,9 +204,10 @@ void ScreenRenderer::build_photo_viewer_content() {
 									  .clock		   = edit_clock},
 					id);
 				apply_photo_edit_result(std::move(result), id);
-			});
-		button(Message::DetailsExportPhoto, Icon::Export,
-			   [this, id] { request_export_photo(id); });
+			}, GuideTarget::SetMain);
+		button(Message::DetailsExportPhoto, Icon::Export, [this, id] {
+			request_export_photo(id);
+		}, GuideTarget::PhotoExport);
 	}
 	button(Message::PhotoAddMore, Icon::Camera,
 		   [this, owner] { request_add_photos(owner); });
@@ -211,11 +215,11 @@ void ScreenRenderer::build_photo_viewer_content() {
 		   photo_display.metadata_expanded ? Icon::Up : Icon::Down, [this] {
 		photo_display.metadata_expanded = !photo_display.metadata_expanded;
 		refresh_content();
-	});
+	}, GuideTarget::PhotoInfo);
 	if (photo_display.metadata_expanded)
 		add_metadata(*content, photo->record, session.repository, localization);
 	button(Message::PhotoDeleteCurrent, Icon::Delete,
-		   [this, id] { request_delete_photo(id); });
+		   [this, id] { request_delete_photo(id); }, GuideTarget::PhotoDelete);
 }
 
 }	 // namespace shuba::ui

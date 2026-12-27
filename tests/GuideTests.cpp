@@ -1,0 +1,331 @@
+#include "ScreenHarness.hpp"
+#include "UI/AppShell/ChromeComponent.hpp"
+#include "UI/Guide/GuideBook.hpp"
+#include "UI/Guide/GuideExample.hpp"
+#include "UI/Guide/GuideOverlay.hpp"
+
+#include <array>
+#include <cstddef>
+#include <set>
+
+namespace {
+using namespace shuba;
+using namespace shuba::ui;
+using Page	   = GuidePage;
+using Topic	   = GuideTopic;
+using Message  = localization::MessageId;
+using Language = localization::Language;
+
+TEST_CASE(
+	"Only the first launch of a new, usable, empty catalog starts the "
+	"walkthrough",
+	"[ui][guide]") {
+	CatalogSessionState session{
+		.source = CatalogSessionStartupSource::InitializedEmptyCatalog,
+		.paths	= platform::AppPrivatePaths{},
+		.initialized_empty_catalog = true,
+		.load_status			   = persistence::CatalogLoadStatus::Normal};
+	REQUIRE(show_first_run_guide(session));
+	SECTION("Returning to an empty catalog does not replay the walkthrough") {
+		session.source = CatalogSessionStartupSource::ExistingCatalog;
+	}
+	SECTION("A demo catalog keeps its existing welcome path") {
+		session.demo_catalog_active = true;
+	}
+	SECTION("Startup recovery takes priority") {
+		session.load_status = persistence::CatalogLoadStatus::Fatal;
+	}
+	SECTION("Warnings take priority") {
+		session.load_status = persistence::CatalogLoadStatus::Degraded;
+	}
+	SECTION("No app-private paths") {
+		session.paths.reset();
+	}
+	SECTION("A populated catalog stays usable") {
+		session.repository.items.push_back(
+			{.record = {.id =
+							core::StableIdentifier::try_create_file_safe("test")
+								.value()}});
+	}
+	CHECK_FALSE(show_first_run_guide(session));
+}
+
+TEST_CASE(
+	"All destinations have contextual help including filters, confirmations "
+	"and recovery",
+	"[ui][guide]") {
+	test_support::ScreenHarness screen;
+	const auto context = [&] {
+		return guide_page(screen.session, screen.route, screen.filters,
+						  screen.item, screen.storage, screen.display,
+						  screen.backup);
+	};
+	using D = RootDestination;
+	for (const auto [destination, expected] :
+		 std::array{std::pair{D::Catalog, Topic::Overview},
+					std::pair{D::Storages, Topic::Organize},
+					std::pair{D::Add, Topic::NewItem},
+					std::pair{D::More, Topic::Backup},
+					std::pair{D::ItemForm, Topic::NewItem},
+					std::pair{D::StorageForm, Topic::NewStorage},
+					std::pair{D::ItemDetail, Topic::Edit},
+					std::pair{D::StorageDetail, Topic::Organize},
+					std::pair{D::PhotoViewer, Topic::Photos},
+					std::pair{D::BackupRecovery, Topic::Backup}}) {
+		screen.route.destination = destination;
+		const auto current		 = guide_entry(context());
+		CHECK(current.topic == expected);
+		const auto& chapter = guide_chapter(current.topic);
+		REQUIRE(current.step < chapter.steps.size());
+		CHECK(same_guide_screen(chapter.steps[current.step].page, context()));
+	}
+	screen.route.destination	 = D::Catalog;
+	screen.filters.panel_visible = true;
+	CHECK(guide_entry(context()).topic == Topic::Find);
+	screen.route.destination = D::ItemForm;
+	screen.item.mode		 = FormMode::Edit;
+	CHECK(guide_entry(context()).topic == Topic::Edit);
+	screen.item.finance_expanded = true;
+	CHECK(guide_entry(context()).topic == Topic::Sell);
+	screen.route.destination = D::StorageForm;
+	screen.storage.mode		 = FormMode::Edit;
+	CHECK(context() == Page::EditStorage);
+	screen.route.destination = D::BackupRecovery;
+	screen.backup.pending_import_staging.emplace();
+	CHECK(context() == Page::Review);
+	screen.backup.pending_import_staging.reset();
+	screen.session.source = CatalogSessionStartupSource::StartupCrashSafeMode;
+	CHECK(context() == Page::SafeMode);
+	CHECK(guide_entry(context()).topic == Topic::Recovery);
+}
+
+TEST_CASE(
+	"Every step resolves a visible control in the actual screen renderer in "
+	"both languages",
+	"[ui][guide]") {
+	juce::ScopedJuceInitialiser_GUI gui;
+	for (const auto language : {Language::English, Language::Russian}) {
+		auto loc = localization::make_localization(
+			language, localization::embedded_russian_catalog());
+		REQUIRE(loc.initialization().active_language == language);
+		std::set<Topic> covered;
+		for (const auto& chapter : guide_chapters()) {
+			CAPTURE(loc.text(chapter.title));
+			CHECK(covered.insert(chapter.topic).second);
+			REQUIRE_FALSE(chapter.steps.empty());
+			for (const auto& step : chapter.steps) {
+				CAPTURE(loc.text(step.title), loc.text(step.body));
+				REQUIRE_FALSE(loc.text(step.title).empty());
+				REQUIRE_FALSE(loc.text(step.body).empty());
+				const auto bounds = language == Language::Russian
+										? juce::Rectangle<int>{0, 0, 320, 568}
+										: juce::Rectangle<int>{0, 0, 392, 730};
+				const auto safe	  = bounds.reduced(10, 18);
+				const auto frame  = make_guide_example(step, loc, bounds, safe);
+				CAPTURE(frame.highlight.toString().toStdString());
+				REQUIRE(frame.image.isValid());
+				CHECK(frame.image.getBounds() == bounds);
+				CHECK(frame.highlight.getWidth() >= 44);
+				CHECK(frame.highlight.getHeight() >= 36);
+				CHECK(safe.contains(frame.highlight));
+			}
+		}
+		CHECK(covered.size() == static_cast<std::size_t>(Topic::Count));
+	}
+}
+
+TEST_CASE("Guide anchors are independent of labels and ignore hidden controls",
+		  "[ui][guide]") {
+	juce::ScopedJuceInitialiser_GUI gui;
+	juce::Component parent;
+	juce::TextButton hidden("Save"), impostor("Save"),
+		real(juce_text("Сохранить"));
+	mark_guide_target(hidden, GuideTarget::Save);
+	mark_guide_target(real, GuideTarget::Save);
+	parent.addChildComponent(hidden);
+	parent.addAndMakeVisible(impostor);
+	parent.addAndMakeVisible(real);
+	CHECK(find_guide_target(parent, GuideTarget::Save) == &real);
+	real.setVisible(false);
+	CHECK_FALSE(find_guide_target(parent, GuideTarget::Save));
+}
+}	 // namespace
+namespace {
+using namespace shuba;
+using namespace shuba::ui;
+
+void press_guide_button(GuideOverlay& overlay, localization::Localization& loc,
+						localization::MessageId id) {
+	const auto text = juce_text(loc.text(id));
+	auto find = [&](auto&& self, juce::Component& parent) -> juce::Button* {
+		for (auto* child : parent.getChildren()) {
+			if (!child->isVisible())
+				continue;
+			if (auto* button = dynamic_cast<juce::Button*>(child);
+				button && button->getButtonText() == text)
+				return button;
+			if (auto* found = self(self, *child))
+				return found;
+		}
+		return nullptr;
+	};
+	CAPTURE(text.toStdString());
+	auto* button = find(find, overlay);
+	REQUIRE(button != nullptr);
+	REQUIRE(button->isEnabled());
+	auto action = button->onClick;
+	REQUIRE(static_cast<bool>(action));
+	action();
+}
+
+TEST_CASE(
+	"A guide highlights only a live matching page and the full layer consumes "
+	"background touches",
+	"[ui][guide]") {
+	test_support::ScreenHarness screen;
+	juce::Component root;
+	root.setSize(360, 680);
+	root.setVisible(true);
+	int dismissals = 0;
+	int lookups	   = 0;
+	GuideOverlay overlay(screen.loc, {.locate = [&](GuideTarget target) {
+		++lookups;
+		if (target == GuideTarget::Help)
+			return juce::Rectangle<int>{290, 12, 44, 48};
+		return juce::Rectangle<int>{};
+	}, .dismissed = [&] { ++dismissals; }});
+	root.addChildComponent(overlay);
+	overlay.layout(root.getLocalBounds(), root.getLocalBounds().reduced(10));
+	CHECK_FALSE(overlay.handle_back());
+	overlay.open(Page::Catalog);
+	REQUIRE(overlay.isVisible());
+	CHECK(lookups == 1);
+	auto layout = overlay.current_layout();
+	CHECK_FALSE(layout.example);
+	CHECK(layout.highlight.contains(310, 36));
+	CHECK(root.getComponentAt(layout.highlight.getCentre()) == &overlay);
+	CHECK(root.getComponentAt(1, 1) == &overlay);
+	press_guide_button(overlay, screen.loc, Message::GuideNext);
+	CHECK(overlay.position() == GuidePosition{Topic::Overview, 1});
+	CHECK(overlay.current_layout().example);
+	press_guide_button(overlay, screen.loc, Message::GuideBack);
+	CHECK(overlay.position() == GuidePosition{Topic::Overview, 0});
+	press_guide_button(overlay, screen.loc, Message::GuideIndex);
+	CHECK(overlay.showing_index());
+	CHECK(overlay.handle_back());
+	CHECK(overlay.isVisible());
+	CHECK_FALSE(overlay.showing_index());
+	press_guide_button(overlay, screen.loc, Message::GuideIndex);
+	const int prior = lookups;
+	press_guide_button(overlay, screen.loc, Message::GuideTopicPhotos);
+	CHECK(overlay.position() == GuidePosition{Topic::Photos, 0});
+	CHECK(overlay.current_layout().example);
+	CHECK(lookups == prior);
+	CHECK(overlay.handle_back());
+	CHECK_FALSE(overlay.isVisible());
+	CHECK_FALSE(overlay.handle_back());
+	CHECK(dismissals == 1);
+	overlay.open(Page::More, true);
+	REQUIRE(overlay.showing_index());
+	press_guide_button(overlay, screen.loc, Message::GuideHere);
+	CHECK(overlay.position() == guide_entry(Page::More));
+	press_guide_button(overlay, screen.loc, Message::GuideClose);
+	CHECK(dismissals == 2);
+	overlay.open(Page::Catalog);
+	overlay.show_step(
+		{Topic::Backup, guide_chapter(Topic::Backup).steps.size() - 1});
+	press_guide_button(overlay, screen.loc, Message::GuideDone);
+	CHECK_FALSE(overlay.isVisible());
+	CHECK(dismissals == 3);
+}
+
+TEST_CASE(
+	"Overlay cards clear the spotlight on narrow, landscape and inset displays",
+	"[ui][guide]") {
+	test_support::ScreenHarness screen(Language::Russian);
+	GuideOverlay overlay(screen.loc, {});
+	juce::Component root;
+	root.addChildComponent(overlay);
+	for (const auto bounds : {juce::Rectangle<int>{0, 0, 320, 568},
+							  juce::Rectangle<int>{0, 0, 676, 338},
+							  juce::Rectangle<int>{0, 0, 390, 844}}) {
+		const auto safe = bounds.withTrimmedTop(24).reduced(10, 12);
+		root.setSize(bounds.getWidth(), bounds.getHeight());
+		overlay.layout(bounds, safe);
+		overlay.open(Page::Other);
+		for (const auto& group : guide_chapters()) {
+			for (std::size_t n = 0; n < group.steps.size(); ++n) {
+				CAPTURE(bounds.toString().toStdString(),
+						screen.loc.text(group.title), n);
+				overlay.show_step({group.topic, n});
+				const auto [card, highlight, example] =
+					overlay.current_layout();
+				CAPTURE(card.toString().toStdString(),
+						highlight.toString().toStdString());
+				CHECK(example);
+				CHECK(safe.contains(card));
+				CHECK(safe.contains(highlight));
+				CHECK(highlight.getWidth() >= 32);
+				CHECK(highlight.getHeight() >= 30);
+				CHECK_FALSE(card.intersects(highlight));
+				std::vector<juce::Rectangle<int>> buttons;
+				for (auto* control : overlay.getChildren()) {
+					if (!control->isVisible())
+						continue;
+					CHECK(card.contains(control->getBounds()));
+					if (dynamic_cast<juce::Button*>(control)) {
+						CHECK(control->getWidth() >= 44);
+						CHECK(control->getHeight() >= 44);
+						for (auto previous : buttons)
+							CHECK_FALSE(
+								previous.intersects(control->getBounds()));
+						buttons.push_back(control->getBounds());
+					} else if (auto* viewport =
+								   dynamic_cast<juce::Viewport*>(control)) {
+						CHECK(viewport->getHeight() >= 50);
+						REQUIRE(viewport->getViewedComponent() != nullptr);
+						CHECK(viewport->getViewedComponent()->getWidth()
+							  <= viewport->getViewWidth());
+						if (bounds.getWidth() == 390)
+							CHECK(viewport->getViewedComponent()->getHeight()
+								  <= viewport->getViewHeight());
+					}
+				}
+				CHECK(buttons.size() == 4);
+			}
+		}
+		overlay.close();
+	}
+}
+
+TEST_CASE(
+	"Revealing a long form row can be undone without losing changes to the "
+	"draft",
+	"[ui][guide]") {
+	test_support::ScreenHarness screen(Language::English, 300);
+	screen.load({});
+	screen.route.destination = RootDestination::ItemForm;
+	screen.editors.item_name_editor.setText("Unsaved winter coat", false);
+	screen.item.finance_expanded = true;
+	screen.draw(&ScreenRenderer::build_item_form_content);
+	ChromeComponent chrome({}, screen.loc);
+	juce::Viewport viewport;
+	viewport.setBounds(10, 65, 300, 440);
+	viewport.setViewedComponent(&screen.content, false);
+	viewport.setViewPosition(0, 35);
+	const auto before = viewport.getViewPositionY();
+	GuideOverlay overlay(screen.loc, {.locate = [&](GuideTarget target) {
+		return reveal_guide_target(chrome, viewport, target);
+	}, .dismissed = [&] { viewport.setViewPosition(0, before); }});
+	overlay.layout({0, 0, 320, 580}, {10, 10, 300, 560});
+	overlay.open(Page::Finance);
+	CHECK(viewport.getViewPositionY() > before);
+	CHECK_FALSE(overlay.current_layout().example);
+	overlay.refresh_target();
+	overlay.close();
+	CHECK(viewport.getViewPositionY() == before);
+	CHECK(screen.editors.item_name_editor.getText() == "Unsaved winter coat");
+	CHECK(screen.item.finance_expanded);
+	viewport.setViewedComponent(nullptr, false);
+}
+}	 // namespace

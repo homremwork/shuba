@@ -25,6 +25,7 @@ public:
 		std::function<void()> catalog_close_filters;
 		std::function<void()> storage_clear;
 		std::function<void()> back;
+		std::function<void()> guide;
 		std::function<void()> form_cancel;
 		std::function<void()> form_save;
 		std::function<void()> select_catalog;
@@ -92,6 +93,7 @@ private:
 	juce::Label catalog_draft_count_label;
 	juce::TextEditor catalog_search_editor;
 	juce::TextEditor storage_search_editor;
+	SymbolButton guide_button{Icon::Help, ButtonStyle::Plain};
 	SymbolButton back_button{Icon::Back, ButtonStyle::Plain};
 	SymbolButton catalog_clear_button{Icon::Close, ButtonStyle::Plain};
 	SymbolButton storage_clear_button{Icon::Close, ButtonStyle::Plain};

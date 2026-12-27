@@ -18,6 +18,12 @@ Shuba — локальное Android-приложение для учёта ли
 
 Если текст документации расходится с исполняемым контрактом или исходным кодом, приоритет у контракта и кода. Семантика продукта находится в [`Source/Domain`](Source/Domain), сценарии каталога — в [`Source/Catalog`](Source/Catalog), хранение данных — в [`Source/Persistence`](Source/Persistence), платформенные границы — в [`Source/Platform`](Source/Platform), а JUCE-интерфейс — в [`Source/UI`](Source/UI).
 
+### Первые шаги
+
+При создании пустого каталога Shuba покажет основные действия. Нажмите **?** вверху экрана, чтобы увидеть подсказки для текущей задачи. В разделе **Ещё → Все инструкции** доступны пошаговые примеры для работы с предметами, хранилищами, поиском, фотографиями, продажами, архивом и резервными копиями.
+
+Во время показа выделенные кнопки не выполняют действий. Метка **Пример** означает, что на экране учебные данные. Нажмите **×** или системную кнопку «Назад», чтобы вернуться к работе. В отладочной сборке с демокаталогом запустите показ через **?**.
+
 ### Карта документации
 
 | Документ | Когда читать |
@@ -65,6 +71,12 @@ Shuba is a local-first Android catalog for people who store, find, and sell pers
 - First-version scope excludes cloud sync, marketplace automation, image classification, SQL, advanced accounting, broad media-library permission, direct camera capture, and a general desktop product.
 
 The executable contract and the code take precedence over prose when they differ. Product semantics live in [`Source/Domain`](Source/Domain), catalog use cases in [`Source/Catalog`](Source/Catalog), persistence in [`Source/Persistence`](Source/Persistence), platform boundaries in [`Source/Platform`](Source/Platform), and the JUCE UI in [`Source/UI`](Source/UI).
+
+### Getting started
+
+Shuba offers a walkthrough when it creates a new, empty catalog. Tap **?** at the top of a screen for help with the current task. Open **More → All guides** to explore items, storages, search, photos, sales, archiving, backups and recovery.
+
+The guide highlights controls without activating them. **Example** marks a screen that uses sample data. Tap **×** or use Android Back to return to your work. In a debug build with the demo catalog, start the walkthrough with **?**.
 
 ### Documentation map
 

@@ -52,6 +52,7 @@ void ScreenRenderer::add_list_heading(juce::String title, std::size_t count,
 		list.sort_expanded = !list.sort_expanded;
 		refresh_content();
 	}});
+	content->mark_last_row(GuideTarget::Sort);
 	if (!list.sort_expanded)
 		return;
 
@@ -145,6 +146,7 @@ void ScreenRenderer::build_catalog_content() {
 		auto& review = content->add_button(
 			juce_text(localization.text(MessageId::CatalogReviewIssues)), 48,
 			Icon::Warning);
+		mark_guide_target(review, GuideTarget::Warning);
 		review.onClick = [this] {
 			select_root(RootDestination::BackupRecovery);
 		};
@@ -226,6 +228,7 @@ void ScreenRenderer::add_item_results(
 		auto card	 = build_item_result_preview_card(result, priority);
 		auto& button = content->add_preview_card(
 			std::move(card.content), localization, preview_result_row_height);
+		mark_guide_target(button, GuideTarget::Record);
 		button.onClick = [this, id = result.record_id] {
 			open_item_detail(id);
 		};
@@ -260,6 +263,7 @@ void ScreenRenderer::build_filter_panel() {
 			juce_text(
 				localization.text(localization::MessageId::CatalogCategories)),
 			std::move(category_actions), 2);
+		content->mark_last_row(GuideTarget::Categories);
 	}
 
 	std::vector<ChipGridComponent::Action> status_actions;
@@ -283,6 +287,7 @@ void ScreenRenderer::build_filter_panel() {
 		juce_text(localization.text(localization::MessageId::CatalogStatus)),
 		std::move(status_actions), 2,
 		ChipGridComponent::preferred_height(5, 2));
+	content->mark_last_row(GuideTarget::Statuses);
 
 	std::vector<ChipGridComponent::Action> storage_actions;
 	storage_actions.reserve(session.search_index.storages.size() + 2U);
@@ -326,6 +331,7 @@ void ScreenRenderer::build_filter_panel() {
 		catalog_filter_state.storage_choices, localization,
 		juce_text(localization.text(localization::MessageId::CatalogStorage)),
 		std::move(storage_actions), 1);
+	content->mark_last_row(GuideTarget::FilterStorage);
 
 	if (catalog_filter_state.draft.storage_id) {
 		auto& nested = content->add_toggle(
@@ -358,6 +364,7 @@ void ScreenRenderer::build_filter_panel() {
 		juce_text(
 			localization.text(localization::MessageId::CatalogPhotoPresence)),
 		std::move(photo_actions), 2, ChipGridComponent::preferred_height(4, 2));
+	content->mark_last_row(GuideTarget::PhotoFilter);
 
 	if (!catalog_filter_state.draft.statuses.empty())
 		return;
@@ -365,6 +372,7 @@ void ScreenRenderer::build_filter_panel() {
 		juce_text(
 			localization.text(localization::MessageId::CatalogIncludeArchived)),
 		catalog_filter_state.draft.include_archived, 50);
+	mark_guide_target(archived, GuideTarget::Archived);
 	archived.onClick = [this] {
 		catalog_filter_state.draft.include_archived =
 			!catalog_filter_state.draft.include_archived;

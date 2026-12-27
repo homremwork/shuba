@@ -1,0 +1,397 @@
+#include "UI/Guide/GuideBook.hpp"
+
+#include <algorithm>
+#include <array>
+
+namespace shuba::ui {
+namespace {
+using Page	  = GuidePage;
+using Target  = GuideTarget;
+using Message = localization::MessageId;
+using Topic	  = GuideTopic;
+
+constexpr std::array overview_steps{
+	GuideStep{Page::Catalog, Target::Help, Message::GuideTitleWelcome,
+			  Message::GuideTextWelcome},
+	GuideStep{Page::Catalog, Target::Add, Message::GuideTitleFirstItem,
+			  Message::GuideTextFirstItem},
+	GuideStep{Page::Catalog, Target::Storages, Message::GuideTitlePlaces,
+			  Message::GuideTextPlaces},
+	GuideStep{Page::Catalog, Target::Search, Message::GuideTitleLookUp,
+			  Message::GuideTextLookUp},
+	GuideStep{Page::Catalog, Target::More, Message::GuideTitlePrivate,
+			  Message::GuideTextPrivate},
+	GuideStep{Page::Catalog, Target::Help, Message::GuideTitleAnytime,
+			  Message::GuideTextAnytime},
+};
+
+constexpr std::array new_item_steps{
+	GuideStep{Page::Catalog, Target::Add, Message::GuideTitleStartItem,
+			  Message::GuideTextStartItem},
+	GuideStep{Page::Add, Target::NewItem, Message::GuideTitleChooseItem,
+			  Message::GuideTextChooseItem},
+	GuideStep{Page::ItemForm, Target::Name, Message::GuideTitleItemName,
+			  Message::GuideTextItemName},
+	GuideStep{Page::ItemForm, Target::Classification,
+			  Message::GuideTitleCategory, Message::GuideTextCategory},
+	GuideStep{Page::ItemForm, Target::AddPhotos,
+			  Message::GuideTitleOptionalPhotos,
+			  Message::GuideTextOptionalPhotos},
+	GuideStep{Page::ItemForm, Target::AssignStorage, Message::GuideTitleLocate,
+			  Message::GuideTextLocate},
+	GuideStep{Page::ItemForm, Target::Status, Message::GuideTitleStatus,
+			  Message::GuideTextStatus},
+	GuideStep{Page::ItemForm, Target::Tags, Message::GuideTitleTags,
+			  Message::GuideTextTags},
+	GuideStep{Page::ItemForm, Target::Save, Message::GuideTitleSaveItem,
+			  Message::GuideTextSaveItem},
+};
+
+constexpr std::array new_storage_steps{
+	GuideStep{Page::Catalog, Target::Add, Message::GuideTitleStartStorage,
+			  Message::GuideTextStartStorage},
+	GuideStep{Page::Add, Target::NewStorage, Message::GuideTitleChooseStorage,
+			  Message::GuideTextChooseStorage},
+	GuideStep{Page::StorageForm, Target::Name, Message::GuideTitleStorageName,
+			  Message::GuideTextStorageName},
+	GuideStep{Page::StorageForm, Target::Classification,
+			  Message::GuideTitleStorageType, Message::GuideTextStorageType},
+	GuideStep{Page::StorageForm, Target::AssignStorage,
+			  Message::GuideTitleParent, Message::GuideTextParent},
+	GuideStep{Page::StorageForm, Target::Location,
+			  Message::GuideTitleStorageHint, Message::GuideTextStorageHint},
+	GuideStep{Page::StorageForm, Target::Save, Message::GuideTitleSaveStorage,
+			  Message::GuideTextSaveStorage},
+};
+
+constexpr std::array find_steps{
+	GuideStep{Page::Catalog, Target::Search, Message::GuideTitleSearch,
+			  Message::GuideTextSearch},
+	GuideStep{Page::Catalog, Target::Sort, Message::GuideTitleSort,
+			  Message::GuideTextSort},
+	GuideStep{Page::Catalog, Target::Filters, Message::GuideTitleOpenFilters,
+			  Message::GuideTextOpenFilters},
+	GuideStep{Page::Filters, Target::Categories,
+			  Message::GuideTitleFilterCategories,
+			  Message::GuideTextFilterCategories},
+	GuideStep{Page::Filters, Target::Statuses,
+			  Message::GuideTitleFilterStatuses,
+			  Message::GuideTextFilterStatuses},
+	GuideStep{Page::Filters, Target::FilterStorage,
+			  Message::GuideTitleFilterPlace, Message::GuideTextFilterPlace},
+	GuideStep{Page::Filters, Target::PhotoFilter,
+			  Message::GuideTitleFilterPhotos, Message::GuideTextFilterPhotos},
+	GuideStep{Page::Filters, Target::Apply, Message::GuideTitleApply,
+			  Message::GuideTextApply},
+};
+
+constexpr std::array organize_steps{
+	GuideStep{Page::Catalog, Target::Storages, Message::GuideTitleOpenPlaces,
+			  Message::GuideTextOpenPlaces},
+	GuideStep{Page::Storages, Target::StorageFilters,
+			  Message::GuideTitleStorageFilters,
+			  Message::GuideTextStorageFilters},
+	GuideStep{Page::Storages, Target::Record, Message::GuideTitleStorageCard,
+			  Message::GuideTextStorageCard},
+	GuideStep{Page::Storage, Target::AddHere, Message::GuideTitleAddHere,
+			  Message::GuideTextAddHere},
+	GuideStep{Page::Storage, Target::AddNested, Message::GuideTitleNest,
+			  Message::GuideTextNest},
+	GuideStep{Page::Storage, Target::Scope, Message::GuideTitleScope,
+			  Message::GuideTextScope},
+	GuideStep{Page::Storage, Target::Edit, Message::GuideTitleMovePlace,
+			  Message::GuideTextMovePlace},
+	GuideStep{Page::ItemForm, Target::AssignStorage,
+			  Message::GuideTitleMoveItem, Message::GuideTextMoveItem},
+};
+
+constexpr std::array edit_steps{
+	GuideStep{Page::Catalog, Target::Record, Message::GuideTitleSelectItem,
+			  Message::GuideTextSelectItem},
+	GuideStep{Page::Item, Target::StorageLink, Message::GuideTitleFollowPlace,
+			  Message::GuideTextFollowPlace},
+	GuideStep{Page::Item, Target::Edit, Message::GuideTitleEditItem,
+			  Message::GuideTextEditItem},
+	GuideStep{Page::EditItem, Target::Tags, Message::GuideTitleEditTags,
+			  Message::GuideTextEditTags},
+	GuideStep{Page::EditItem, Target::Notes, Message::GuideTitleNotes,
+			  Message::GuideTextNotes},
+	GuideStep{Page::EditItem, Target::Cancel, Message::GuideTitleDiscard,
+			  Message::GuideTextDiscard},
+	GuideStep{Page::EditItem, Target::Save, Message::GuideTitleKeepEdits,
+			  Message::GuideTextKeepEdits},
+};
+
+constexpr std::array photos_steps{
+	GuideStep{Page::ItemForm, Target::AddPhotos, Message::GuideTitlePhotoPick,
+			  Message::GuideTextPhotoPick},
+	GuideStep{Page::Pending, Target::Pending, Message::GuideTitlePhotoDraft,
+			  Message::GuideTextPhotoDraft},
+	GuideStep{Page::Item, Target::AddPhotos, Message::GuideTitlePhotoStored,
+			  Message::GuideTextPhotoStored},
+	GuideStep{Page::Item, Target::Carousel, Message::GuideTitlePhotoOpen,
+			  Message::GuideTextPhotoOpen},
+	GuideStep{Page::Viewer, Target::Zoom, Message::GuideTitlePhotoZoom,
+			  Message::GuideTextPhotoZoom},
+	GuideStep{Page::Viewer, Target::Rotate, Message::GuideTitlePhotoRotate,
+			  Message::GuideTextPhotoRotate},
+	GuideStep{Page::Viewer, Target::SetMain, Message::GuideTitlePhotoMain,
+			  Message::GuideTextPhotoMain},
+	GuideStep{Page::Viewer, Target::PhotoExport, Message::GuideTitlePhotoExport,
+			  Message::GuideTextPhotoExport},
+	GuideStep{Page::Viewer, Target::PhotoInfo, Message::GuideTitlePhotoInfo,
+			  Message::GuideTextPhotoInfo},
+	GuideStep{Page::Viewer, Target::PhotoDelete, Message::GuideTitlePhotoDelete,
+			  Message::GuideTextPhotoDelete},
+	GuideStep{Page::DeletePhoto, Target::KeepPhoto,
+			  Message::GuideTitlePhotoKeep, Message::GuideTextPhotoKeep},
+};
+
+constexpr std::array sell_steps{
+	GuideStep{Page::Item, Target::Edit, Message::GuideTitleSaleStart,
+			  Message::GuideTextSaleStart},
+	GuideStep{Page::EditItem, Target::Listing, Message::GuideTitleListing,
+			  Message::GuideTextListing},
+	GuideStep{Page::Listing, Target::ListedDate, Message::GuideTitleListingDate,
+			  Message::GuideTextListingDate},
+	GuideStep{Page::Listing, Target::AskingPrice, Message::GuideTitleAsking,
+			  Message::GuideTextAsking},
+	GuideStep{Page::EditItem, Target::Status, Message::GuideTitleMarkSold,
+			  Message::GuideTextMarkSold},
+	GuideStep{Page::EditItem, Target::Finance, Message::GuideTitleFinance,
+			  Message::GuideTextFinance},
+	GuideStep{Page::Finance, Target::SalePrice, Message::GuideTitleSalePrice,
+			  Message::GuideTextSalePrice},
+	GuideStep{Page::Finance, Target::Profit, Message::GuideTitleProfit,
+			  Message::GuideTextProfit},
+	GuideStep{Page::Finance, Target::Save, Message::GuideTitleSaleSave,
+			  Message::GuideTextSaleSave},
+};
+
+constexpr std::array archive_steps{
+	GuideStep{Page::EditItem, Target::Status, Message::GuideTitleArchiveItem,
+			  Message::GuideTextArchiveItem},
+	GuideStep{Page::EditStorage, Target::Archive,
+			  Message::GuideTitleArchiveStorage,
+			  Message::GuideTextArchiveStorage},
+	GuideStep{Page::Filters, Target::Archived, Message::GuideTitleArchiveFilter,
+			  Message::GuideTextArchiveFilter},
+	GuideStep{Page::Storages, Target::StorageFilters,
+			  Message::GuideTitleArchivePlace, Message::GuideTextArchivePlace},
+	GuideStep{Page::EditItem, Target::Status, Message::GuideTitleArchiveRestore,
+			  Message::GuideTextArchiveRestore},
+};
+
+constexpr std::array backup_steps{
+	GuideStep{Page::Catalog, Target::More, Message::GuideTitleBackupStart,
+			  Message::GuideTextBackupStart},
+	GuideStep{Page::More, Target::Recovery, Message::GuideTitleBackupOpen,
+			  Message::GuideTextBackupOpen},
+	GuideStep{Page::Backup, Target::Export, Message::GuideTitleBackupExport,
+			  Message::GuideTextBackupExport},
+	GuideStep{Page::Backup, Target::Import, Message::GuideTitleBackupImport,
+			  Message::GuideTextBackupImport},
+	GuideStep{Page::Review, Target::Review, Message::GuideTitleBackupReview,
+			  Message::GuideTextBackupReview},
+	GuideStep{Page::Review, Target::CancelImport,
+			  Message::GuideTitleBackupCancel, Message::GuideTextBackupCancel},
+	GuideStep{Page::Review, Target::Replace, Message::GuideTitleBackupReplace,
+			  Message::GuideTextBackupReplace},
+};
+
+constexpr std::array recovery_steps{
+	GuideStep{Page::Warning, Target::Warning, Message::GuideTitleReviewIssue,
+			  Message::GuideTextReviewIssue},
+	GuideStep{Page::Damaged, Target::Report, Message::GuideTitleInspect,
+			  Message::GuideTextInspect},
+	GuideStep{Page::Damaged, Target::Diagnostics,
+			  Message::GuideTitleDiagnostics, Message::GuideTextDiagnostics},
+	GuideStep{Page::SafeMode, Target::Retry, Message::GuideTitleRetry,
+			  Message::GuideTextRetry},
+	GuideStep{Page::Damaged, Target::Import, Message::GuideTitleRecover,
+			  Message::GuideTextRecover},
+};
+
+constexpr std::array chapters{
+	GuideChapter{Topic::Overview, Icon::Catalog, Message::GuideTopicOverview,
+				 overview_steps},
+	GuideChapter{Topic::NewItem, Icon::Item, Message::GuideTopicNewItem,
+				 new_item_steps},
+	GuideChapter{Topic::NewStorage, Icon::Storage,
+				 Message::GuideTopicNewStorage, new_storage_steps},
+	GuideChapter{Topic::Find, Icon::Search, Message::GuideTopicFind,
+				 find_steps},
+	GuideChapter{Topic::Organize, Icon::Location, Message::GuideTopicOrganize,
+				 organize_steps},
+	GuideChapter{Topic::Edit, Icon::Edit, Message::GuideTopicEdit, edit_steps},
+	GuideChapter{Topic::Photos, Icon::Photo, Message::GuideTopicPhotos,
+				 photos_steps},
+	GuideChapter{Topic::Sell, Icon::Tag, Message::GuideTopicSell, sell_steps},
+	GuideChapter{Topic::Archive, Icon::Archive, Message::GuideTopicArchive,
+				 archive_steps},
+	GuideChapter{Topic::Backup, Icon::Backup, Message::GuideTopicBackup,
+				 backup_steps},
+	GuideChapter{Topic::Recovery, Icon::Warning, Message::GuideTopicRecovery,
+				 recovery_steps},
+};
+static_assert(chapters.size() == static_cast<std::size_t>(Topic::Count));
+static_assert([] {
+	for (std::size_t index = 0; index < chapters.size(); ++index)
+		if (chapters[index].steps.empty()
+			|| static_cast<std::size_t>(chapters[index].topic) != index)
+			return false;
+	return true;
+}());
+}	 // namespace
+
+juce::Component* find_guide_target(juce::Component& root, GuideTarget target) {
+	const auto id	= "guide." + juce::String(static_cast<int>(target));
+	const auto find = [&](auto&& self,
+						  juce::Component& current) -> juce::Component* {
+		if (current.getComponentID() == id)
+			return &current;
+		for (auto* child : current.getChildren())
+			if (child->isVisible())
+				if (auto* found = self(self, *child))
+					return found;
+		return nullptr;
+	};
+	return find(find, root);
+}
+
+std::span<const GuideChapter> guide_chapters() {
+	return chapters;
+}
+
+const GuideChapter& guide_chapter(GuideTopic topic) {
+	const auto index = static_cast<std::size_t>(topic);
+	return index < chapters.size() ? chapters[index] : chapters.front();
+}
+
+GuidePosition guide_entry(GuidePage page) {
+	const auto topic = [page] {
+		switch (page) {
+			case Page::Add:
+			case Page::ItemForm:
+				return Topic::NewItem;
+			case Page::StorageForm:
+				return Topic::NewStorage;
+			case Page::EditStorage:
+				return Topic::NewStorage;
+			case Page::Storage:
+			case Page::Storages:
+				return Topic::Organize;
+			case Page::Item:
+			case Page::EditItem:
+				return Topic::Edit;
+			case Page::Filters:
+				return Topic::Find;
+			case Page::Listing:
+			case Page::Finance:
+				return Topic::Sell;
+			case Page::Pending:
+			case Page::Viewer:
+			case Page::DeletePhoto:
+				return Topic::Photos;
+			case Page::More:
+			case Page::Backup:
+			case Page::Review:
+				return Topic::Backup;
+			case Page::Warning:
+			case Page::SafeMode:
+			case Page::Damaged:
+				return Topic::Recovery;
+			case Page::Catalog:
+			case Page::Other:
+				return Topic::Overview;
+		}
+		return Topic::Overview;
+	}();
+	const auto steps = guide_chapter(topic).steps;
+	if (page == Page::EditStorage)
+		page = Page::StorageForm;
+	for (std::size_t index = 0; index < steps.size(); ++index)
+		if (steps[index].page == page)
+			return {topic, index};
+	return {topic, 0};
+}
+
+bool show_first_run_guide(const CatalogSessionState& session) noexcept {
+	return session.source
+			   == CatalogSessionStartupSource::InitializedEmptyCatalog
+		   && session.initialized_empty_catalog && !session.demo_catalog_active
+		   && session.ready_for_browsing() && !session.degraded()
+		   && session.repository.items.empty()
+		   && session.repository.storages.empty();
+}
+
+GuidePage guide_page(const CatalogSessionState& session,
+					 const RouteState& route, const CatalogFilterState& filters,
+					 const ItemFormState& item_form,
+					 const StorageFormState& storage_form,
+					 const PhotoDisplayState& photo_display,
+					 const BackupState& backup) noexcept {
+	if (route.reviewing_discard)
+		return Page::Other;
+	switch (route.destination) {
+		case RootDestination::Catalog:
+			return filters.panel_visible ? Page::Filters : Page::Catalog;
+		case RootDestination::Storages:
+			return Page::Storages;
+		case RootDestination::Add:
+			return Page::Add;
+		case RootDestination::More:
+			return Page::More;
+		case RootDestination::ItemDetail:
+			return Page::Item;
+		case RootDestination::StorageDetail:
+			return Page::Storage;
+		case RootDestination::ItemForm:
+			if (!item_form.pending_photos.empty()
+				&& item_form.photo_deck.staged_selected)
+				return Page::Pending;
+			if (item_form.finance_expanded)
+				return Page::Finance;
+			if (item_form.listing_expanded)
+				return Page::Listing;
+			return item_form.mode == FormMode::Create ? Page::ItemForm
+													  : Page::EditItem;
+		case RootDestination::StorageForm:
+			return storage_form.mode == FormMode::Create ? Page::StorageForm
+														 : Page::EditStorage;
+		case RootDestination::PhotoViewer:
+			return photo_display.pending_delete_photo_id ? Page::DeletePhoto
+														 : Page::Viewer;
+		case RootDestination::BackupRecovery:
+			if (backup.pending_import_staging)
+				return Page::Review;
+			if (session.source
+				== CatalogSessionStartupSource::StartupCrashSafeMode)
+				return Page::SafeMode;
+			return session.degraded() || session.fatal() ? Page::Damaged
+														 : Page::Backup;
+	}
+	return Page::Other;
+}
+
+bool same_guide_screen(GuidePage step, GuidePage live) noexcept {
+	if (step == live)
+		return true;
+	const auto family = [](GuidePage page) {
+		switch (page) {
+			case Page::EditItem:
+			case Page::Pending:
+			case Page::Finance:
+			case Page::Listing:
+				return Page::ItemForm;
+			case Page::EditStorage:
+				return Page::StorageForm;
+			case Page::Warning:
+				return Page::Catalog;
+			default:
+				return page;
+		}
+	};
+	return family(step) == family(live);
+}
+}	 // namespace shuba::ui

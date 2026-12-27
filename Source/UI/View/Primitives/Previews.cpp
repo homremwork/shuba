@@ -1,5 +1,7 @@
 #include "UI/View/Primitives/Previews.hpp"
 
+#include "UI/View/GuideTarget.hpp"
+
 #include "Localization/Facade.hpp"
 #include "UI/View/Primitives/Palette.hpp"
 
@@ -466,6 +468,8 @@ PhotoViewerImageComponent::PhotoViewerImageComponent(
 		setup(next, Message::Next, handlers.select_next);
 	}
 	if (has_tools()) {
+		mark_guide_target(zoom_in, GuideTarget::Zoom);
+		mark_guide_target(rotate_right, GuideTarget::Rotate);
 		setup(rotate_left, Message::PreviewViewerRotateLeft,
 			  [this] { rotate(-1); });
 		setup(rotate_right, Message::PreviewViewerRotateRight,

@@ -1,0 +1,381 @@
+#include "UI/Guide/GuideExample.hpp"
+
+#include "Localization/Facade.hpp"
+#include "UI/AppShell/ChromeComponent.hpp"
+#include "UI/AppShell/ContentComponent.hpp"
+#include "UI/AppShell/ScreenRenderer.hpp"
+#include "UI/View/Primitives/Palette.hpp"
+#include "UI/View/Primitives/Theme.hpp"
+
+#include <algorithm>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <utility>
+
+namespace shuba::ui {
+namespace {
+using Page	  = GuidePage;
+using Message = localization::MessageId;
+
+[[nodiscard]] core::StableIdentifier sample_id(std::string key) {
+	return core::StableIdentifier::try_create_file_safe(std::move(key)).value();
+}
+
+// Small vector drawing for the example jacket. It lives only in memory.
+[[nodiscard]] platform::ImagePixels jacket_pixels() {
+	constexpr int size = 192;
+	juce::Image image(juce::Image::RGB, size, size, true);
+	juce::Graphics g(image);
+	g.fillAll(juce::Colour{0xffe6dfd0});
+	g.setColour(juce::Colour{0xffbaa98b});
+	g.fillEllipse(39, 155, 114, 12);
+	juce::Path jacket;
+	jacket.startNewSubPath(74, 29);
+	for (const auto point : {juce::Point<float>{48, 40},
+							 {17, 116},
+							 {40, 129},
+							 {60, 85},
+							 {55, 154},
+							 {137, 154},
+							 {132, 85},
+							 {152, 129},
+							 {175, 116},
+							 {144, 40},
+							 {118, 29}})
+		jacket.lineTo(point);
+	jacket.closeSubPath();
+	g.setColour(juce::Colour{0xff39618d});
+	g.fillPath(jacket);
+	g.setColour(juce::Colour{0xff234367});
+	g.fillRect(74, 25, 44, 13);
+	g.fillRect(63, 98, 23, 21);
+	g.fillRect(106, 98, 23, 21);
+	g.setColour(juce::Colour{0xff96c2ed});
+	g.drawLine(96, 44, 96, 152, 2);
+	g.drawLine(69, 30, 96, 53, 7);
+	g.drawLine(123, 30, 96, 53, 7);
+	for (int y = 62; y < 145; y += 17)
+		g.fillEllipse(99.0f, static_cast<float>(y), 4.0f, 4.0f);
+	platform::ImagePixels result{.width = size, .height = size};
+	result.bytes.reserve(size * size * 4);
+	const juce::Image::BitmapData pixels(image,
+										 juce::Image::BitmapData::readOnly);
+	for (int y = 0; y < size; ++y)
+		for (int x = 0; x < size; ++x) {
+			const auto c = pixels.getPixelColour(x, y);
+			result.bytes.insert(result.bytes.end(),
+								{c.getRed(), c.getGreen(), c.getBlue(), 255});
+		}
+	return result;
+}
+
+[[nodiscard]] RootDestination destination(Page page) {
+	using D = RootDestination;
+	switch (page) {
+		case Page::Catalog:
+		case Page::Filters:
+		case Page::Warning:
+		case Page::Other:
+			return D::Catalog;
+		case Page::Add:
+			return D::Add;
+		case Page::More:
+			return D::More;
+		case Page::Storages:
+			return D::Storages;
+		case Page::Storage:
+			return D::StorageDetail;
+		case Page::Item:
+			return D::ItemDetail;
+		case Page::ItemForm:
+		case Page::EditItem:
+		case Page::Pending:
+		case Page::Listing:
+		case Page::Finance:
+			return D::ItemForm;
+		case Page::EditStorage:
+		case Page::StorageForm:
+			return D::StorageForm;
+		case Page::Viewer:
+		case Page::DeletePhoto:
+			return D::PhotoViewer;
+		case Page::Backup:
+		case Page::Review:
+		case Page::Damaged:
+		case Page::SafeMode:
+			return D::BackupRecovery;
+	}
+	return D::Catalog;
+}
+
+class ExampleScreen final : public juce::Component {
+public:
+	ExampleScreen(localization::Localization& loc, const GuideStep& step)
+		: localization(loc), chrome({}, loc) {
+		setLookAndFeel(&theme);
+		setOpaque(true);
+		addAndMakeVisible(chrome);
+		viewport.setViewedComponent(&content, false);
+		viewport.setScrollBarsShown(true, false);
+		viewport.setScrollBarThickness(4);
+		addAndMakeVisible(viewport);
+		create_catalog(step.page);
+		configure_page(step);
+	}
+
+	~ExampleScreen() override {
+		viewport.setViewedComponent(nullptr, false);
+		setLookAndFeel(nullptr);
+	}
+
+	void paint(juce::Graphics& graphics) override {
+		graphics.fillAll(background_colour());
+	}
+
+	GuideFrame draw(const GuideStep& step, juce::Rectangle<int> bounds,
+					juce::Rectangle<int> safe, float scale) {
+		setSize(bounds.getWidth(), bounds.getHeight());
+		chrome.setBounds(getLocalBounds());
+		ScreenRenderer renderer({session,
+								 route,
+								 filters,
+								 item,
+								 storage,
+								 feedback,
+								 backup,
+								 display,
+								 cache,
+								 ids,
+								 clock,
+								 operation,
+								 localization,
+								 content,
+								 editors,
+								 {},
+								 {}});
+		chrome.update_model(
+			{.destination		= route.destination,
+			 .item_form_mode	= item.mode,
+			 .storage_form_mode = storage.mode,
+			 .title				= renderer.screen_title(),
+			 .catalog_draft_result_count =
+				 juce_text(localization.result_count(1)),
+			 .session_fatal				   = session.fatal(),
+			 .catalog_filter_panel_visible = filters.panel_visible});
+		viewport.setBounds(chrome.layout_shell(safe));
+		content.set_viewport_height_hint(viewport.getHeight());
+		content.setSize(viewport.getWidth(), 1);
+		content.begin_rebuild();
+		renderer.build_screen();
+		content.end_rebuild();
+		const auto target = reveal_guide_target(chrome, viewport, step.target);
+		return {createComponentSnapshot(getLocalBounds(), true, scale), target};
+	}
+
+private:
+	void create_catalog(Page page) {
+		const auto text = [this](Message id) { return localization.text(id); };
+		session.paths	= platform::AppPrivatePaths{};
+		session.source	= CatalogSessionStartupSource::ExistingCatalog;
+		session.load_status = persistence::CatalogLoadStatus::Normal;
+		if (page == Page::Damaged || page == Page::Warning) {
+			session.load_status = persistence::CatalogLoadStatus::Degraded;
+			session.startup_diagnostics.push_back(
+				{.code	  = "photo_missing",
+				 .message = text(Message::ViewerUnavailable)});
+		} else if (page == Page::SafeMode) {
+			session.source = CatalogSessionStartupSource::StartupCrashSafeMode;
+			session.load_status = persistence::CatalogLoadStatus::Fatal;
+		}
+		// One item, one parent and a child storage are enough to illustrate
+		// paths, moving records, search, sales, archiving and recovery counts.
+		item.draft = {
+			.display_name = text(Message::GuideSampleItem),
+			.category	  = text(Message::GuideSampleCategory),
+			.storage_id	  = wardrobe,
+			.tags		  = {{text(Message::GuideSampleKey),
+							  text(Message::GuideSampleBlue)}},
+			.notes		  = text(Message::GuideSampleNote),
+			.status		  = domain::ItemStatus::Listed,
+			.listing = {.marketplace = text(Message::GuideSampleMarketplace),
+						.listed_on	 = domain::BusinessDate{"2026-03-15"},
+						.price		 = domain::MoneyAmount{85, 0, "USD"}},
+			.acquisition = {.cost = domain::MoneyAmount{30, 0, "USD"}},
+			.finance = {.real_sale_price = domain::MoneyAmount{75, 0, "USD"},
+						.expenses_total	 = domain::MoneyAmount{5, 0, "USD"}}};
+		storage.draft = {.display_name		= text(Message::GuideSampleStorage),
+						 .storage_type		= text(Message::GuideSampleType),
+						 .parent_storage_id = home,
+						 .location = text(Message::GuideSampleLocation)};
+		const auto& d = item.draft;
+		const auto& s = storage.draft;
+		catalog::CatalogRepositoryInput input{
+			.items = {{.record = {.id			= jacket,
+								  .display_name = d.display_name,
+								  .category		= d.category,
+								  .storage_id	= wardrobe,
+								  .tags			= d.tags,
+								  .notes		= d.notes,
+								  .status		= d.status,
+								  .listing		= d.listing}}},
+			.storages =
+				{{.record = {.id		   = home,
+							 .display_name = text(Message::GuideSampleHome),
+							 .storage_type = text(Message::GuideSampleHome)}},
+				 {.record = {.id				= wardrobe,
+							 .display_name		= s.display_name,
+							 .storage_type		= s.storage_type,
+							 .parent_storage_id = home,
+							 .location			= s.location}}},
+			.photos =
+				{{.record = {.id = front, .owner_id = jacket, .is_main = true}},
+				 {.record = {.id			   = detail,
+							 .owner_id		   = jacket,
+							 .sort_order	   = 1,
+							 .width			   = 192,
+							 .height		   = 192,
+							 .encoded_bytes	   = 32000,
+							 .source_mime_type = "image/jpeg"}}},
+			.media = {.readable_photo_media_files = {
+						  "media/photos/guide-front.jxl",
+						  "media/photos/guide-detail.jxl"}}};
+		if (page == Page::Damaged || page == Page::Warning)
+			input.media.readable_photo_media_files.pop_back();
+		session.repository =
+			catalog::build_catalog_repository(std::move(input));
+		session.search_index = catalog::build_search_index(session.repository);
+	}
+
+	void configure_page(const GuideStep& step) {
+		const auto page			  = step.page;
+		route.destination		  = destination(page);
+		route.selected_item_id	  = jacket;
+		route.selected_storage_id = wardrobe;
+		filters.panel_visible	  = page == Page::Filters;
+		if (page == Page::Review) {
+			auto& stage		 = backup.pending_import_staging.emplace();
+			stage.category	 = core::OperationResultCategory::Success;
+			stage.validation = {
+				.load_status	   = persistence::CatalogLoadStatus::Normal,
+				.items_accepted	   = 1,
+				.storages_accepted = 2,
+				.photos_accepted   = 2};
+		}
+		if (page == Page::Catalog || page == Page::Warning || page == Page::Item
+			|| page == Page::Storage) {
+			const auto pixels = jacket_pixels();
+			cache.put(make_internal_photo_preview_identity(front, {96, 96}),
+					  pixels);
+			cache.put(make_internal_photo_preview_identity(front,
+														   detail_preview_size),
+					  pixels);
+		}
+		if (route.destination == RootDestination::ItemForm) {
+			if (page != Page::ItemForm && page != Page::Pending) {
+				item.draft.existing_id = jacket;
+				item.mode			   = FormMode::Edit;
+				cache.put(make_internal_photo_preview_identity(
+							  front, detail_preview_size),
+						  jacket_pixels());
+			} else {
+				item.draft.status = domain::ItemStatus::Draft;
+				item.draft.tags.clear();
+				item.draft.notes.clear();
+			}
+			if (page == Page::Pending) {
+				item.pending_photos.push_back(
+					{.display_name	= "jacket.jpg",
+					 .byte_count	= 172400,
+					 .status		= PendingPhotoStatus::Staged,
+					 .staged_source = platform::ContentSourceDescriptor{},
+					 .staged_path	= "guide-jacket.jpg"});
+				item.photo_deck.staged_selected = true;
+				cache.put(make_staged_photo_preview_identity(
+							  item.pending_photos.front(), detail_preview_size),
+						  jacket_pixels());
+			}
+			if (page == Page::Finance)
+				item.draft.status = domain::ItemStatus::Sold;
+			item.listing_expanded = page == Page::Listing;
+			item.finance_expanded = page == Page::Finance;
+			editors.load_item(item.draft);
+		}
+		if (route.destination == RootDestination::StorageForm) {
+			if (page == Page::EditStorage) {
+				storage.draft.existing_id = wardrobe;
+				storage.mode			  = FormMode::Edit;
+			}
+			editors.load_storage(storage.draft);
+		}
+		if (route.destination == RootDestination::PhotoViewer) {
+			route.selected_photo_owner = domain::PhotoOwner{.id = jacket};
+			route.selected_photo_id	   = detail;
+			display.displayed_photo_id = detail;
+			display.result			   = {
+							.status	  = catalog::PhotoDisplayStatus::Decoded,
+							.category = core::OperationResultCategory::Success,
+							.pixels	  = jacket_pixels()};
+			if (page == Page::DeletePhoto)
+				display.pending_delete_photo_id = detail;
+		}
+	}
+
+	localization::Localization& localization;
+	Theme theme;
+	const core::StableIdentifier jacket	  = sample_id("guide-jacket");
+	const core::StableIdentifier wardrobe = sample_id("guide-wardrobe");
+	const core::StableIdentifier home	  = sample_id("guide-home");
+	const core::StableIdentifier front	  = sample_id("guide-front");
+	const core::StableIdentifier detail	  = sample_id("guide-detail");
+	CatalogSessionState session;
+	RouteState route;
+	CatalogFilterState filters;
+	ItemFormState item;
+	StorageFormState storage;
+	FeedbackState feedback;
+	BackupState backup;
+	PhotoDisplayState display;
+	ImagePreviewCache cache;
+	core::RandomIdentifierSource ids;
+	core::ManualClock clock;
+	OperationState operation;
+	FormEditors editors;
+	ChromeComponent chrome;
+	ContentComponent content;
+	juce::Viewport viewport;
+};
+}	 // namespace
+
+juce::Rectangle<int> reveal_guide_target(ChromeComponent& chrome,
+										 juce::Viewport& viewport,
+										 GuideTarget target) {
+	if (auto* control = find_guide_target(chrome, target))
+		return chrome.getLocalArea(control, control->getLocalBounds())
+			.translated(chrome.getX(), chrome.getY());
+	auto* content = viewport.getViewedComponent();
+	if (!content)
+		return {};
+	auto* control = find_guide_target(*content, target);
+	if (!control)
+		return {};
+	const auto row = content->getLocalArea(control, control->getLocalBounds());
+	const auto window = viewport.getViewArea();
+	if (!window.contains(row))
+		viewport.setViewPosition(0, std::max(0, row.getY() - 10));
+	const auto visible =
+		viewport.getLocalArea(control, control->getLocalBounds())
+			.getIntersection(viewport.getLocalBounds());
+	return visible.translated(viewport.getX(), viewport.getY());
+}
+
+GuideFrame make_guide_example(const GuideStep& step,
+							  localization::Localization& localization,
+							  juce::Rectangle<int> bounds,
+							  juce::Rectangle<int> safe, float scale) {
+	if (bounds.isEmpty() || safe.isEmpty())
+		return {};
+	ExampleScreen sample(localization, step);
+	return sample.draw(step, bounds, safe, std::clamp(scale, 1.0f, 2.0f));
+}
+}	 // namespace shuba::ui

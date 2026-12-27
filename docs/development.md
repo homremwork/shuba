@@ -63,6 +63,12 @@ ctest --preset ci-host
 
 Run focused test names while developing, but do not close changes to shared contracts without the relevant full lane. Test filenames preserve historical block prefixes only as stable names; their present meaning is determined by the test content.
 
+### Verifying a guided workflow
+
+The `[guide]` tests exercise the production renderer in English and Russian. Run them with `build/ci/ci-host/tests/shuba_headless_tests "[guide]"` after building the host preset. The shell integration tests use a fresh temporary catalog, traverse each chapter and compare the files before and after the walkthrough. They run in configurations with the real JPEG XL codec enabled.
+
+When a workflow changes, keep the target on the relevant control, check its instructions in both languages and adjust the example state in [`GuideExample.cpp`](../Source/UI/Guide/GuideExample.cpp) if necessary. Check a narrow portrait screen, a short landscape screen and Back from a form with unsaved edits. Demo builds open the walkthrough from **?** or **More → All guides**.
+
 ## Static analysis and sanitizers
 
 The `shuba_static_checks` target runs the project Cppcheck and Clang-Tidy targets against owned [`Source`](../Source) and [`tests`](../tests) translation units. The analyzer profile deliberately has narrow documented suppressions for third-party/tool limitations; do not add broad suppressions to silence new project findings.

@@ -1,6 +1,7 @@
 #include "UI/AppShell/ChromeComponent.hpp"
 
 #include "Localization/Facade.hpp"
+#include "UI/View/GuideTarget.hpp"
 #include "UI/View/Primitives/Palette.hpp"
 
 #include <algorithm>
@@ -161,6 +162,16 @@ ChromeComponent::ChromeComponent(Callbacks callbacks_value,
 		callbacks.select_storages);
 	add(add_nav_button, Message::NavigationAdd, callbacks.select_add);
 	add(more_nav_button, Message::NavigationMore, callbacks.select_more);
+	add(guide_button, Message::GuideOpen, callbacks.guide);
+	mark_guide_target(guide_button, GuideTarget::Help);
+	mark_guide_target(add_nav_button, GuideTarget::Add);
+	mark_guide_target(more_nav_button, GuideTarget::More);
+	mark_guide_target(storages_nav_button, GuideTarget::Storages);
+	mark_guide_target(catalog_search_editor, GuideTarget::Search);
+	mark_guide_target(catalog_filter_button, GuideTarget::Filters);
+	mark_guide_target(catalog_apply_filters_button, GuideTarget::Apply);
+	mark_guide_target(form_cancel_button, GuideTarget::Cancel);
+	mark_guide_target(form_save_button, GuideTarget::Save);
 	style_primary(catalog_apply_filters_button);
 	style_primary(form_save_button);
 }
@@ -255,6 +266,11 @@ juce::Rectangle<int> ChromeComponent::layout_shell(
 	demo_bounds		  = {};
 
 	auto header = bounds.removeFromTop(compact ? 44 : 52).reduced(5, 0);
+	guide_button.setVisible(!confirm);
+	if (!confirm) {
+		guide_button.setBounds(header.removeFromRight(44));
+		header.removeFromRight(3);
+	}
 	back_button.setVisible(back);
 	if (back) {
 		back_button.setBounds(header.removeFromLeft(44));

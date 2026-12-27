@@ -115,6 +115,7 @@ ScreenRenderer::ScreenRenderer(Dependencies dependencies)
 	, catalog_query_provider(std::move(dependencies.queries.catalog_query))
 	, storage_query_provider(std::move(dependencies.queries.storage_query))
 	, select_root_handler(std::move(dependencies.actions.select_root))
+	, show_guides_handler(std::move(dependencies.actions.show_guides))
 	, open_item_detail_handler(std::move(dependencies.actions.open_item_detail))
 	, open_storage_detail_handler(
 		  std::move(dependencies.actions.open_storage_detail))
@@ -179,6 +180,67 @@ ScreenRenderer::ScreenRenderer(Dependencies dependencies)
 		  std::move(dependencies.actions.request_photo_display))
 	, refresh_all_handler(std::move(dependencies.actions.refresh_all))
 	, refresh_content_handler(std::move(dependencies.actions.refresh_content)) {
+}
+
+juce::String ScreenRenderer::screen_title() const {
+	using M			   = localization::MessageId;
+	using D			   = RootDestination;
+	const auto message = [this] {
+		switch (route.destination) {
+			case D::Catalog:
+				return M::NavigationCatalog;
+			case D::Storages:
+				return M::NavigationStorages;
+			case D::Add:
+				return M::NavigationAdd;
+			case D::More:
+				return M::NavigationMore;
+			case D::ItemDetail:
+				return M::TitleItemDetail;
+			case D::StorageDetail:
+				return M::TitleStorageDetail;
+			case D::ItemForm:
+				return item_form.mode == FormMode::Create ? M::TitleAddItem
+														  : M::TitleEditItem;
+			case D::StorageForm:
+				return storage_form.mode == FormMode::Create
+						   ? M::TitleAddStorage
+						   : M::TitleEditStorage;
+			case D::PhotoViewer:
+				return M::TitlePhotoViewer;
+			case D::BackupRecovery:
+				return session.fatal() ? M::TitleFatalRecovery
+									   : M::TitleBackupRecovery;
+		}
+		return M::NavigationCatalog;
+	}();
+	return juce_text(localization.text(message));
+}
+
+void ScreenRenderer::build_screen() {
+	using D = RootDestination;
+	switch (route.destination) {
+		case D::Catalog:
+			return build_catalog_content();
+		case D::Storages:
+			return build_storages_content();
+		case D::Add:
+			return build_add_content();
+		case D::More:
+			return build_more_content();
+		case D::ItemDetail:
+			return build_item_detail_content();
+		case D::StorageDetail:
+			return build_storage_detail_content();
+		case D::ItemForm:
+			return build_item_form_content();
+		case D::StorageForm:
+			return build_storage_form_content();
+		case D::PhotoViewer:
+			return build_photo_viewer_content();
+		case D::BackupRecovery:
+			return build_backup_recovery_content();
+	}
 }
 
 std::string ScreenRenderer::catalog_query() const {
@@ -561,6 +623,7 @@ void ScreenRenderer::add_photo_management_deck(
 			 juce_text(localization.text(localization::MessageId::PhotoAdd)), 52,
 			 Icon::Camera);
 		add.setEnabled(!shell_operation_state.active());
+		mark_guide_target(add, GuideTarget::AddPhotos);
 		add.onClick = std::move(add_staged_handler);
 		return;
 	}
@@ -665,6 +728,7 @@ void ScreenRenderer::add_photo_management_deck(
 									localization,
 									has_any_photos ? populated_photo_deck_height
 												   : compact_photo_deck_height);
+	content->mark_last_row(GuideTarget::Pending);
 }
 
 std::optional<core::StableIdentifier>
@@ -743,6 +807,7 @@ void ScreenRenderer::add_owner_photos(const domain::PhotoOwner& owner) {
 			std::move(slide), localization, std::move(select),
 			[this, owner, selected] { open_photo_viewer(owner, selected); },
 			height);
+		mark_guide_target(carousel, GuideTarget::Carousel);
 		carousel.setEnabled(enabled);
 		if (usable && !failed) {
 			auto& save = content->add_button(
@@ -754,6 +819,7 @@ void ScreenRenderer::add_owner_photos(const domain::PhotoOwner& owner) {
 	}
 	auto& add = content->add_button(
 		juce_text(localization.text(Message::PhotoAdd)), 52, Icon::Camera);
+	mark_guide_target(add, GuideTarget::AddPhotos);
 	add.onClick = [this, owner] { request_add_photos(owner); };
 	add.setEnabled(enabled);
 }

@@ -61,6 +61,7 @@ public:
 
 	struct Actions final {
 		std::function<void(RootDestination)> select_root;
+		std::function<void()> show_guides;
 		std::function<void(core::StableIdentifier)> open_item_detail;
 		std::function<void(core::StableIdentifier)> open_storage_detail;
 		std::function<void(const domain::PhotoOwner&,
@@ -130,6 +131,8 @@ public:
 
 	explicit ScreenRenderer(Dependencies dependencies);
 
+	[[nodiscard]] juce::String screen_title() const;
+	void build_screen();
 	void build_catalog_content();
 	void build_filter_panel();
 	void build_storages_content();
@@ -291,6 +294,7 @@ private:
 	std::function<std::string()> catalog_query_provider;
 	std::function<std::string()> storage_query_provider;
 	std::function<void(RootDestination)> select_root_handler;
+	std::function<void()> show_guides_handler;
 	std::function<void(core::StableIdentifier)> open_item_detail_handler;
 	std::function<void(core::StableIdentifier)> open_storage_detail_handler;
 	std::function<void(const domain::PhotoOwner&,
