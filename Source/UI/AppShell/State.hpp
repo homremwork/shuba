@@ -171,6 +171,11 @@ struct FeedbackState final {
 	}
 	std::string photo_message;
 	std::vector<core::Diagnostic> photo_diagnostics;
+	void clear_photo() {
+		photo_message.clear();
+		photo_diagnostics.clear();
+	}
+
 	std::string backup_message;
 	std::vector<core::Diagnostic> backup_diagnostics;
 };
@@ -188,6 +193,13 @@ struct PhotoDisplayState final {
 	std::optional<core::StableIdentifier> viewer_transform_photo_id;
 	std::uint64_t display_request_generation{};
 	int viewer_rotation_quarter_turns{};
+
+	// Late callbacks from the previous viewer must not replace the new photo.
+	void reset() {
+		const auto next_generation = display_request_generation + 1;
+		*this					   = {};
+		display_request_generation = next_generation;
+	}
 };
 
 }	 // namespace shuba::ui

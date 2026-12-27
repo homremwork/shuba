@@ -108,9 +108,10 @@ private:
 	void remove_pending_photo(std::vector<PendingPhotoSource>& pending_photos,
 							  ManagedPhotoDeckState& photo_deck,
 							  std::size_t pending_photo_index);
-	void apply_photo_import_result(PhotoImportSessionResult result);
+	void apply_photo_import_result(PhotoImportSessionResult result,
+								   const domain::PhotoOwner& owner);
 	void apply_photo_delete_result(
-		EntityEditResult result,
+		EntityEditResult result, core::StableIdentifier deleted_photo_id,
 		std::optional<core::StableIdentifier> next_photo_id);
 	void refresh_all();
 

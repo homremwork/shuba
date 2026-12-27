@@ -1,7 +1,9 @@
+#include "B02TestSupport.hpp"
 #include "Localization/Facade.hpp"
 #include "Platform/LinuxFakes.hpp"
 #include "UI/AppShell/PhotoCoordinator.hpp"
 #include "UI/CallbackLifetime.hpp"
+#include "UI/Session/CatalogStartupSession.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -173,8 +175,15 @@ public:
 
 	[[nodiscard]] std::unique_ptr<shuba::platform::SourceImageDecodeService>
 	make_source_decode_service() const override {
-		return std::make_unique<
+		auto decoder = std::make_unique<
 			shuba::platform::SyntheticSourceImageDecodeService>();
+		decoder->set_decoded_pixels(
+			{.width				 = 2,
+			 .height			 = 1,
+			 .format			 = shuba::platform::PixelFormat::Rgba8,
+			 .bytes				 = {8, 16, 24, 255, 32, 40, 48, 255},
+			 .source_description = "B29 picker fixture"});
+		return decoder;
 	}
 
 	[[nodiscard]] std::unique_ptr<shuba::platform::InternalPhotoCodec>
@@ -566,5 +575,89 @@ TEST_CASE(
 		REQUIRE_FALSE(harness.operation_gate.is_busy());
 		std::error_code ignored;
 		std::filesystem::remove_all(root, ignored);
+	}
+}
+
+TEST_CASE(
+	"Direct import selects its new photo on both detail routes without "
+	"evicting unrelated previews",
+	"[b29][photo-coordinator][import][details]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	for (bool item : {true, false}) {
+		CAPTURE(item);
+		auto temp =
+			test_support::b02::FakePathProvider::create_under_system_temp(
+				"shuba-direct-import-" + juce::Uuid{}.toString().toStdString());
+		CoordinatorHarness harness;
+		platform::LinuxFakePathProvider paths{temp.root() / "session"};
+		harness.session =
+			ui::load_catalog_session({.path_provider = paths,
+									  .identifiers	 = harness.identifiers,
+									  .clock		 = harness.clock,
+									  .debug_demo_seed_enabled = true});
+		REQUIRE_FALSE(harness.session.fatal());
+		const auto source = temp.root() / "new.jpg";
+		std::ofstream{source, std::ios::binary} << "synthetic photo";
+		const domain::PhotoOwner owner{
+			.type = item ? domain::PhotoOwnerType::Item
+						 : domain::PhotoOwnerType::Storage,
+			.id	  = require_identifier(item ? "item-red-dress"
+											: "storage-wardrobe")};
+		auto& route		  = harness.route;
+		route.destination = item ? ui::RootDestination::ItemDetail
+								 : ui::RootDestination::StorageDetail;
+		if (item)
+			route.selected_item_id = owner.id;
+		else
+			route.selected_storage_id = owner.id;
+		auto dependencies = harness.dependencies();
+		std::size_t global_invalidations{};
+		std::vector<core::StableIdentifier> invalidated;
+		bool done{};
+		dependencies.invalidate_all_previews = [&] { ++global_invalidations; };
+		dependencies.invalidate_internal_photo_preview = [&](const auto& id) {
+			invalidated.push_back(id);
+		};
+		auto& operation					   = harness.shell_operation_state;
+		dependencies.begin_shell_operation = [&](auto type,
+												 std::uint64_t generation) {
+			operation.state		 = ui::ShellOperationState::Running;
+			operation.job_type	 = type;
+			operation.generation = generation;
+		};
+		dependencies.complete_shell_operation = [&] {
+			operation.state = ui::ShellOperationState::Idle;
+			done			= true;
+		};
+		ui::PhotoCoordinator coordinator{std::move(dependencies)};
+		coordinator.request_add_photos(owner);
+		harness.photo_selection.complete_with_sources(
+			{platform::make_local_file_source(source, "new.jpg")});
+		for (int i = 0; !done && i < 1000; ++i)
+			REQUIRE(
+				juce::MessageManager::getInstance()->runDispatchLoopUntil(1));
+		REQUIRE(done);
+		INFO(harness.feedback.photo_message);
+		for (const auto& issue : harness.feedback.photo_diagnostics)
+			UNSCOPED_INFO(issue.code << " " << issue.message);
+		REQUIRE(route.selected_photo_id);
+		const auto selected = *route.selected_photo_id;
+		const auto* photo =
+			catalog::find_photo_envelope(harness.session.repository, selected);
+		REQUIRE(photo);
+		CHECK(domain::owner_of(photo->record) == owner);
+		CHECK(route.selected_photo_owner == owner);
+		CHECK(global_invalidations == 0);
+		invalidated.clear();
+		coordinator.request_delete_photo_confirmation(selected);
+		coordinator.confirm_delete_photo(selected);
+		CHECK(catalog::find_photo_envelope(harness.session.repository, selected)
+			  == nullptr);
+		CHECK(invalidated == std::vector{selected});
+		CHECK(global_invalidations == 0);
+		CHECK(route.selected_photo_owner == owner);
+		CHECK(route.selected_photo_id != selected);
+		CHECK_FALSE(harness.photo_display.pending_delete_photo_id);
 	}
 }

@@ -150,14 +150,15 @@ void PhotoCoordinator::request_add_photos(
 					.photo_codec		 = internal_photo_codec,
 					.owner				 = owner,
 					.sources			 = std::move(*result.value)},
-				[this](OperationRunner::CompletionResult completion) {
+				[this, owner](OperationRunner::CompletionResult completion) {
 			if (shell_operation_state.generation != completion.generation
 				|| shell_operation_state.job_type != completion.job_type) {
 				return;
 			}
 			shell_operation_state.state = ShellOperationState::Applying;
-			apply_photo_import_result(std::get<PhotoImportSessionResult>(
-				std::move(completion.value)));
+			apply_photo_import_result(
+				std::get<PhotoImportSessionResult>(std::move(completion.value)),
+				owner);
 			complete_shell_operation();
 		});
 		if (!submission.accepted) {
@@ -422,7 +423,8 @@ void PhotoCoordinator::confirm_delete_photo(
 												  .identifiers = identifiers,
 												  .clock	   = clock},
 								photo_id);
-	apply_photo_delete_result(std::move(result), std::move(next_photo_id));
+	apply_photo_delete_result(std::move(result), photo_id,
+							  std::move(next_photo_id));
 }
 
 void PhotoCoordinator::apply_pending_photo_staging_result(
@@ -476,28 +478,21 @@ void PhotoCoordinator::complete_shell_operation() {
 }
 
 void PhotoCoordinator::apply_photo_import_result(
-	PhotoImportSessionResult result) {
-	feedback.photo_diagnostics.clear();
-	for (const EntityEditDiagnostic& diagnostic : result.diagnostics) {
-		feedback.photo_diagnostics.push_back(core::Diagnostic{
-			.severity		   = diagnostic.severity,
-			.code			   = diagnostic.code,
-			.message		   = diagnostic.message,
-			.technical_details = diagnostic.technical_details});
-	}
+	PhotoImportSessionResult result, const domain::PhotoOwner& owner) {
+	copy_entity_diagnostics_to_photo_feedback(feedback, result.diagnostics);
 	if (result.succeeded()) {
 		session = std::move(result.session);
-		if (invalidate_all_previews_handler)
-			invalidate_all_previews_handler();
-		else
-			preview_cache.clear();
 		feedback.photo_message = localization.photo_import_completed(
 			localization::PhotoImportCompletion{
 				.imported_count = result.summary.success_count,
 				.failed_count	= result.summary.failure_count});
-		if (!result.imported_photo_ids.empty())
-			route.selected_photo_id = result.imported_photo_ids.front();
-		photo_display.displayed_photo_id.reset();
+		if (!result.imported_photo_ids.empty()) {
+			// Imports always use new media identities. Existing previews are
+			// still valid, including the previous main photo.
+			route.selected_photo_owner = owner;
+			route.selected_photo_id	   = result.imported_photo_ids.front();
+			photo_display.reset();
+		}
 	} else if (result.was_user_cancelled()) {
 		feedback.photo_message = localization.photo_workflow_text(
 			localization::PhotoWorkflowMessageId::ImportCancelled);
@@ -533,7 +528,7 @@ void PhotoCoordinator::apply_photo_edit_result(
 }
 
 void PhotoCoordinator::apply_photo_delete_result(
-	EntityEditResult result,
+	EntityEditResult result, core::StableIdentifier deleted_photo_id,
 	std::optional<core::StableIdentifier> next_photo_id) {
 	copy_entity_diagnostics_to_photo_feedback(feedback, result.diagnostics);
 	if (result.failed()) {
@@ -544,13 +539,11 @@ void PhotoCoordinator::apply_photo_delete_result(
 	}
 
 	session = std::move(result.session);
-	if (invalidate_all_previews_handler)
-		invalidate_all_previews_handler();
+	if (invalidate_internal_photo_preview_handler)
+		invalidate_internal_photo_preview_handler(deleted_photo_id);
 	else
-		preview_cache.clear();
-	photo_display.pending_delete_photo_id.reset();
-	photo_display.displayed_photo_id.reset();
-	photo_display.result	= catalog::PhotoDisplayResult{};
+		preview_cache.remove_internal_photo(deleted_photo_id);
+	photo_display.reset();
 	route.selected_photo_id = std::move(next_photo_id);
 	feedback.photo_message =
 		localization.photo_deletion_outcome(localization::PhotoDeletionOutcome{

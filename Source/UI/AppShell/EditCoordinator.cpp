@@ -486,6 +486,7 @@ bool EditCoordinator::report_save_issue(const EntityEditResult& result) {
 }
 
 void EditCoordinator::reset_item_form() {
+	feedback.clear_photo();
 	if (cleanup_item_pending_photos_handler)
 		cleanup_item_pending_photos_handler();
 	feedback.clear_edit();
@@ -494,6 +495,7 @@ void EditCoordinator::reset_item_form() {
 }
 
 void EditCoordinator::reset_storage_form() {
+	feedback.clear_photo();
 	if (cleanup_storage_pending_photos_handler)
 		cleanup_storage_pending_photos_handler();
 	feedback.clear_edit();

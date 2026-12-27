@@ -487,3 +487,41 @@ TEST_CASE(
 		CHECK(history.transition(route, false, 75) == 0);
 	}
 }
+
+TEST_CASE(
+	"Leaving a form returns to the same owner's selected photo and clears "
+	"form-only feedback",
+	"[b30][ui][back][photos]") {
+	using namespace shuba;
+	using ui::RootDestination;
+	for (bool item : {true, false}) {
+		RouteCoordinatorFixture fixture;
+		const auto id		= make_identifier("owner");
+		const auto selected = make_identifier("viewed");
+		const domain::PhotoOwner owner{
+			.type = item ? domain::PhotoOwnerType::Item
+						 : domain::PhotoOwnerType::Storage,
+			.id	  = id};
+		const auto target =
+			item ? RootDestination::ItemDetail : RootDestination::StorageDetail;
+		if (item)
+			fixture.coordinator.open_item_detail(id);
+		else
+			fixture.coordinator.open_storage_detail(id);
+		fixture.route.selected_photo_owner = owner;
+		fixture.route.selected_photo_id	   = selected;
+		fixture.route.destination =
+			item ? RootDestination::ItemForm : RootDestination::StorageForm;
+		fixture.route.form_return_destination = target;
+		fixture.feedback.photo_message		  = "Temporary photo removed";
+		fixture.coordinator.return_from_form(target);
+		CHECK(fixture.route.selected_photo_owner == owner);
+		CHECK(fixture.route.selected_photo_id == selected);
+		CHECK(fixture.feedback.photo_message.empty());
+		fixture.feedback.photo_message = "Saved JPEG";
+		fixture.coordinator.open_item_detail(make_identifier("different"));
+		CHECK_FALSE(fixture.route.selected_photo_owner);
+		CHECK_FALSE(fixture.route.selected_photo_id);
+		CHECK(fixture.feedback.photo_message.empty());
+	}
+}

@@ -145,6 +145,7 @@ RouteCoordinator::RouteCoordinator(Dependencies dependencies)
 
 void RouteCoordinator::select_root(RootDestination destination_value) {
 	feedback.clear_edit();
+	feedback.clear_photo();
 	const RootDestination previous_destination = route.destination;
 	if (destination_value == RootDestination::BackupRecovery
 		&& previous_destination != destination_value)
@@ -164,6 +165,7 @@ void RouteCoordinator::select_root(RootDestination destination_value) {
 void RouteCoordinator::open_item_detail(
 	core::StableIdentifier item_id) {
 	feedback.clear_edit();
+	feedback.clear_photo();
 	if (const std::optional<RouteLocation> location =
 			current_location())
 		route.remember_location(*location);
@@ -177,6 +179,7 @@ void RouteCoordinator::open_item_detail(
 void RouteCoordinator::open_storage_detail(
 	core::StableIdentifier storage_id) {
 	feedback.clear_edit();
+	feedback.clear_photo();
 	if (const std::optional<RouteLocation> location =
 			current_location())
 		route.remember_location(*location);
@@ -192,6 +195,7 @@ void RouteCoordinator::open_photo_viewer(
 	const domain::PhotoOwner& owner,
 	const std::optional<core::StableIdentifier>& requested_photo_id) {
 	feedback.clear_edit();
+	feedback.clear_photo();
 	route.selected_photo_owner = owner;
 	route.selected_photo_id =
 		requested_photo_id.has_value()
@@ -201,24 +205,19 @@ void RouteCoordinator::open_photo_viewer(
 		route.selected_item_id = owner.id;
 	else
 		route.selected_storage_id = owner.id;
-	feedback.photo_message.clear();
-	feedback.photo_diagnostics.clear();
-	photo_display.pending_delete_photo_id.reset();
-	photo_display.displayed_photo_id.reset();
-	photo_display.requested_display_photo_id.reset();
-	++photo_display.display_request_generation;
-	photo_display.viewer_transform_photo_id.reset();
-	photo_display.viewer_rotation_quarter_turns = 0;
-	photo_display.result						= catalog::PhotoDisplayResult{};
-	route.destination							= RootDestination::PhotoViewer;
+	photo_display.reset();
+	route.destination = RootDestination::PhotoViewer;
 	refresh_all();
 }
 
 void RouteCoordinator::return_from_form(
 	RootDestination destination_value) {
 	feedback.clear_edit();
+	feedback.clear_photo();
 	const RootDestination previous_destination = route.destination;
 	leave_current_form_if_needed(destination_value);
+	if (feedback.photo_diagnostics.empty())
+		feedback.clear_photo();
 	route.destination = destination_value;
 	reset_transient_state_for_destination(
 		destination_value, destination_value != previous_destination);
@@ -257,12 +256,7 @@ bool RouteCoordinator::handle_system_back(
 				route.selected_storage_id = route.selected_photo_owner->id;
 				route.destination		  = RootDestination::StorageDetail;
 			}
-			// Keep the viewer selection in the owner carousel.
-			const auto owner	 = route.selected_photo_owner;
-			const auto selection = route.selected_photo_id;
-			clear_photo_viewer_state();
-			route.selected_photo_owner = owner;
-			route.selected_photo_id	   = selection;
+			photo_display.reset();
 			refresh_all();
 			return true;
 		}
@@ -365,6 +359,7 @@ void RouteState::finish_form_save(
 
 void RouteCoordinator::restore_contextual_return_location() {
 	feedback.clear_edit();
+	feedback.clear_photo();
 	const RouteLocation location =
 		route.contextual_return_locations.back();
 	route.contextual_return_locations.pop_back();
@@ -386,13 +381,7 @@ void RouteCoordinator::apply_location(
 void RouteCoordinator::clear_photo_viewer_state() {
 	route.selected_photo_owner.reset();
 	route.selected_photo_id.reset();
-	photo_display.displayed_photo_id.reset();
-	photo_display.requested_display_photo_id.reset();
-	++photo_display.display_request_generation;
-	photo_display.viewer_transform_photo_id.reset();
-	photo_display.viewer_rotation_quarter_turns = 0;
-	photo_display.result						= catalog::PhotoDisplayResult{};
-	photo_display.pending_delete_photo_id.reset();
+	photo_display.reset();
 }
 
 void RouteCoordinator::reset_transient_state_for_destination(
@@ -414,7 +403,10 @@ void RouteCoordinator::reset_transient_state_for_destination(
 					== domain::PhotoOwnerType::Storage)) {
 		route.selected_storage_id.reset();
 	}
-	if (route.destination != RootDestination::PhotoViewer)
+	if (route.destination == RootDestination::ItemDetail
+		|| route.destination == RootDestination::StorageDetail)
+		photo_display.reset();
+	else if (route.destination != RootDestination::PhotoViewer)
 		clear_photo_viewer_state();
 	if (destination_changed)
 		photo_display.pending_delete_photo_id.reset();
