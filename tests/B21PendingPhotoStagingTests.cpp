@@ -1,13 +1,13 @@
 #include "Persistence/MetadataSchema.hpp"
 #include "Platform/JuceHashing.hpp"
 #include "Platform/LinuxFakes.hpp"
+#include "TemporaryDirectory.hpp"
 #include "UI/Session/CatalogStartupSession.hpp"
 #include "UI/Session/EntityEditSession.hpp"
 #include "UI/Session/PhotoSession.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -15,7 +15,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -27,40 +26,7 @@ namespace {
 	return *identifier;
 }
 
-class TemporaryDirectory final {
-public:
-	explicit TemporaryDirectory(std::string leaf_prefix)
-		: root_path(std::filesystem::temp_directory_path()
-					/ (std::move(leaf_prefix) + "-"
-					   + std::to_string(std::chrono::steady_clock::now()
-											.time_since_epoch()
-											.count()))) {
-		reset();
-	}
-
-	TemporaryDirectory(const TemporaryDirectory&)			 = delete;
-	TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
-
-	~TemporaryDirectory() {
-		std::error_code ignored;
-		std::filesystem::remove_all(root_path, ignored);
-	}
-
-	[[nodiscard]] const std::filesystem::path& path() const noexcept {
-		return root_path;
-	}
-
-private:
-	void reset() {
-		if (!root_path.filename().string().starts_with("shuba-b21-"))
-			throw std::logic_error{"unsafe B21 temporary directory name"};
-
-		std::filesystem::remove_all(root_path);
-		std::filesystem::create_directories(root_path);
-	}
-
-	std::filesystem::path root_path;
-};
+using shuba::test_support::TemporaryDirectory;
 
 void write_text(const std::filesystem::path& path, std::string_view text) {
 	std::filesystem::create_directories(path.parent_path());

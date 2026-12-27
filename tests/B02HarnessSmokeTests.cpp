@@ -131,6 +131,37 @@ TEST_CASE("FakePathProvider creates isolated app-private style test roots",
 	REQUIRE(fs::exists(paths.media_root()));
 }
 
+TEST_CASE("Concurrent fixtures with the same label own different directories",
+		  "[b02][isolation]") {
+	namespace fs = std::filesystem;
+	using namespace shuba::test_support;
+	const TemporaryDirectory first("shuba-same-label");
+	const auto marker = first.path() / "marker";
+	std::ofstream{marker} << "keep";
+	fs::path second_path;
+	{
+		const TemporaryDirectory second("shuba-same-label");
+		second_path = second.path();
+		CHECK(first.path() != second_path);
+		REQUIRE(fs::exists(marker));
+		CHECK_FALSE(fs::exists(second_path / "marker"));
+	}
+	CHECK_FALSE(fs::exists(second_path));
+	CHECK(fs::exists(marker));
+	auto left =
+		b02::FakePathProvider::create_under_system_temp("shuba-same-label");
+	auto right =
+		b02::FakePathProvider::create_under_system_temp("shuba-same-label");
+	REQUIRE(left.root() != right.root());
+	std::ofstream{left.root() / "first"} << "keep";
+	right.reset();
+	CHECK(fs::exists(left.root() / "first"));
+	CHECK(fs::exists(marker));
+	REQUIRE_THROWS_AS(reserve_test_directory("shuba-test/../other"),
+					  std::invalid_argument);
+	REQUIRE_THROWS_AS(reserve_test_directory("other"), std::invalid_argument);
+}
+
 TEST_CASE(
 	"FakePlatformShell provides narrow scripted platform seam placeholders",
 	"[b02][platform-shell]") {

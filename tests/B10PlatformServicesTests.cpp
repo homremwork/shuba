@@ -3,6 +3,7 @@
 #include "Platform/ContentTransfer.hpp"
 #include "Platform/JuceAndroidServices.hpp"
 #include "Platform/LinuxFakes.hpp"
+#include "TemporaryDirectory.hpp"
 
 #include <catch2/generators/catch_generators.hpp>
 
@@ -15,40 +16,10 @@
 #include <optional>
 #include <span>
 #include <string>
-#include <system_error>
 #include <vector>
 
 namespace {
-class TemporaryDirectory final {
-public:
-	explicit TemporaryDirectory(std::string leaf_prefix)
-		: path_value(std::filesystem::temp_directory_path()
-					 / (std::move(leaf_prefix) + "-"
-						+ std::to_string(std::chrono::steady_clock::now()
-											 .time_since_epoch()
-											 .count()))) {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-		std::filesystem::create_directories(path_value);
-	}
-
-	TemporaryDirectory(const TemporaryDirectory&)				 = delete;
-	TemporaryDirectory& operator=(const TemporaryDirectory&)	 = delete;
-	TemporaryDirectory(TemporaryDirectory&&) noexcept			 = delete;
-	TemporaryDirectory& operator=(TemporaryDirectory&&) noexcept = delete;
-
-	~TemporaryDirectory() {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-	}
-
-	[[nodiscard]] const std::filesystem::path& path() const noexcept {
-		return path_value;
-	}
-
-private:
-	std::filesystem::path path_value;
-};
+using shuba::test_support::TemporaryDirectory;
 
 [[nodiscard]] shuba::core::OperationIdentifier operation_id(
 	std::string value = "operation-001") {

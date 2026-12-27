@@ -1,4 +1,5 @@
 #include "Platform/LinuxFakes.hpp"
+#include "TemporaryDirectory.hpp"
 #include "UI/Session/CatalogStartupSession.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -8,38 +9,9 @@
 #include <fstream>
 #include <optional>
 #include <string>
-#include <system_error>
 
 namespace {
-class TemporaryDirectory final {
-public:
-	explicit TemporaryDirectory(std::string leaf_name)
-		: root(std::filesystem::temp_directory_path() / std::move(leaf_name)) {
-		reset();
-	}
-
-	TemporaryDirectory(const TemporaryDirectory&)			 = delete;
-	TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
-
-	~TemporaryDirectory() {
-		std::error_code error;
-		std::filesystem::remove_all(root, error);
-	}
-
-	void reset() {
-		std::error_code error;
-		std::filesystem::remove_all(root, error);
-		std::filesystem::create_directories(root, error);
-		REQUIRE(!error);
-	}
-
-	[[nodiscard]] const std::filesystem::path& path() const noexcept {
-		return root;
-	}
-
-private:
-	std::filesystem::path root;
-};
+using shuba::test_support::TemporaryDirectory;
 
 [[nodiscard]] shuba::ui::CatalogSessionState load_session(
 	shuba::platform::LinuxFakePathProvider& path_provider,

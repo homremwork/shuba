@@ -1,5 +1,6 @@
 #include "Localization/Facade.hpp"
 #include "Platform/LinuxFakes.hpp"
+#include "TemporaryDirectory.hpp"
 #include "UI/AppShell/EditCoordinator.hpp"
 #include "UI/AppShell/ScreenRenderer.hpp"
 #include "UI/Session/CatalogStartupSession.hpp"
@@ -19,34 +20,12 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 
 namespace {
 using namespace std::chrono_literals;
 
-class TemporaryDirectory final {
-public:
-	explicit TemporaryDirectory(std::string leaf_name)
-		: path_value(std::filesystem::temp_directory_path()
-					 / std::move(leaf_name)) {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-		std::filesystem::create_directories(path_value);
-	}
-
-	~TemporaryDirectory() {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-	}
-
-	[[nodiscard]] const std::filesystem::path& path() const noexcept {
-		return path_value;
-	}
-
-private:
-	std::filesystem::path path_value;
-};
+using shuba::test_support::TemporaryDirectory;
 
 class BlockingPoint final {
 public:

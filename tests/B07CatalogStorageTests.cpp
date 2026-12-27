@@ -1,10 +1,10 @@
 #include "Persistence/CatalogStorage.hpp"
 #include "Persistence/JsonlCatalog.hpp"
+#include "TemporaryDirectory.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -12,46 +12,11 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
 namespace {
-class TemporaryDirectory final {
-public:
-	explicit TemporaryDirectory(std::string leaf_name)
-		: root_path(std::filesystem::temp_directory_path()
-					/ std::move(leaf_name)) {
-		reset();
-	}
-
-	TemporaryDirectory(const TemporaryDirectory&)			 = delete;
-	TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
-
-	~TemporaryDirectory() {
-		auto ignored = std::error_code{};
-		std::filesystem::remove_all(root_path, ignored);
-	}
-
-	[[nodiscard]] const std::filesystem::path& root() const noexcept {
-		return root_path;
-	}
-
-	[[nodiscard]] std::filesystem::path app_private_root() const {
-		return root_path / "app-private";
-	}
-
-private:
-	void reset() {
-		if (!root_path.filename().string().starts_with("shuba-b07-"))
-			throw std::logic_error{"unsafe B07 temporary directory name"};
-
-		std::filesystem::remove_all(root_path);
-		std::filesystem::create_directories(root_path);
-	}
-
-	std::filesystem::path root_path;
-};
+using shuba::test_support::TemporaryDirectory;
 
 [[nodiscard]] shuba::core::StableIdentifier make_id(std::string text) {
 	auto identifier =
@@ -587,7 +552,7 @@ TEST_CASE(
 	const auto root = temp.app_private_root();
 	const auto data = root / "data";
 	const auto path = data / "plain.jsonl";
-	const auto kept = temp.root() / "kept";
+	const auto kept = temp.path() / "kept";
 	write_text(kept, "external");
 	write_text(path, "");
 	CHECK(read_catalog_text(root, path) == std::string{});
@@ -603,8 +568,8 @@ TEST_CASE(
 	CHECK_FALSE(read_catalog_text(root, root / "shortcut"));
 	fs::create_directory_symlink(data, root / "alias");
 	CHECK_FALSE(read_catalog_text(root, root / "alias/plain.jsonl"));
-	fs::create_directory_symlink(root, temp.root() / "mirror");
-	CHECK_FALSE(read_catalog_text(temp.root() / "mirror",
-								  temp.root() / "mirror/data/plain.jsonl"));
+	fs::create_directory_symlink(root, temp.path() / "mirror");
+	CHECK_FALSE(read_catalog_text(temp.path() / "mirror",
+								  temp.path() / "mirror/data/plain.jsonl"));
 	CHECK(read_text(kept) == "external");
 }
