@@ -40,10 +40,20 @@ struct ManagedPhotoDeckState final {
 	std::optional<std::size_t> staged_main_index;
 };
 
+struct StorageDetailState final {
+	bool include_nested{true};
+	std::size_t visible_items{24U};
+	friend bool operator==(const StorageDetailState&,
+						   const StorageDetailState&) = default;
+};
+
 struct RouteLocation final {
 	RootDestination destination{RootDestination::Catalog};
 	std::optional<core::StableIdentifier> selected_item_id;
 	std::optional<core::StableIdentifier> selected_storage_id;
+	std::optional<domain::PhotoOwner> selected_photo_owner;
+	std::optional<core::StableIdentifier> selected_photo_id;
+	StorageDetailState storage_detail;
 
 	friend bool operator==(const RouteLocation&,
 						   const RouteLocation&) = default;
@@ -59,6 +69,14 @@ struct RouteState final {
 	std::optional<core::StableIdentifier> selected_photo_id;
 	std::optional<RootDestination> form_return_destination;
 	std::vector<RouteLocation> contextual_return_locations;
+	StorageDetailState storage_detail;
+	RootDestination recovery_origin{RootDestination::More};
+
+	void remember_location(const RouteLocation& location);
+	void finish_form_save(
+		const std::optional<core::StableIdentifier>& record_id, FormMode mode,
+		const std::optional<core::StableIdentifier>& imported_photo_id =
+			std::nullopt);
 };
 
 struct ResultListState final {
@@ -123,7 +141,4 @@ struct PhotoDisplayState final {
 	int viewer_rotation_quarter_turns{};
 };
 
-struct StorageDetailState final {
-	bool include_nested{true};
-};
 }	 // namespace shuba::ui

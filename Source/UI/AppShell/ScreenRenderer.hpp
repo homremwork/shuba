@@ -115,7 +115,6 @@ public:
 		FeedbackState& feedback;
 		BackupState& backup;
 		PhotoDisplayState& photo_display;
-		StorageDetailState& storage_detail;
 		ImagePreviewCache& preview_cache;
 		core::IdentifierSource& edit_identifiers;
 		core::Clock& edit_clock;
@@ -281,7 +280,6 @@ private:
 	FeedbackState& feedback;
 	BackupState& backup;
 	PhotoDisplayState& photo_display;
-	StorageDetailState& storage_detail;
 	ImagePreviewCache& preview_cache;
 	core::IdentifierSource& edit_identifiers;
 	core::Clock& edit_clock;

@@ -51,7 +51,6 @@ struct RouteCoordinatorFixture final {
 	shuba::ui::BackupState backup;
 	shuba::ui::FeedbackState feedback;
 	shuba::ui::PhotoDisplayState photo_display;
-	shuba::ui::StorageDetailState storage_detail;
 	std::uint32_t refresh_count{};
 	std::uint32_t item_cleanup_count{};
 	std::uint32_t storage_cleanup_count{};
@@ -62,7 +61,6 @@ struct RouteCoordinatorFixture final {
 			.backup						 = backup,
 			.feedback					 = feedback,
 			.photo_display				 = photo_display,
-			.storage_detail				 = storage_detail,
 			.cleanup_item_pending_photos = [this] { ++item_cleanup_count; },
 			.cleanup_storage_pending_photos =
 				[this] { ++storage_cleanup_count; },
@@ -183,9 +181,8 @@ TEST_CASE(
 
 		shuba::ui::BackNavigationState recovery =
 			make_state(shuba::ui::RootDestination::BackupRecovery);
-		require_action(
-			shuba::ui::decide_back_navigation(recovery),
-			shuba::ui::BackAction::ReturnBackupRecoveryToMore);
+		require_action(shuba::ui::decide_back_navigation(recovery),
+					   shuba::ui::BackAction::ReturnFromBackupRecovery);
 		recovery.staged_import_confirmation_pending = true;
 		REQUIRE_FALSE(
 			shuba::ui::decide_back_navigation(recovery).consumed());
@@ -310,4 +307,135 @@ TEST_CASE("B30 application back delegate preserves handler consumption",
 	delegate.set_handler(&unhandled);
 	REQUIRE_FALSE(delegate.handle_system_back());
 	REQUIRE(unhandled.calls == 1U);
+}
+
+TEST_CASE(
+	"B30 scroll positions survive detail, filters and transient refreshes "
+	"independently",
+	"[b30][back-navigation][scroll]") {
+	using namespace shuba::ui;
+	ScreenScrollHistory history;
+	RouteState route;
+	CHECK(history.transition(route, false, 0) == 0);
+	CHECK_FALSE(history.transition(route, false, 362));
+	CHECK(history.transition(route, true, 362) == 0);
+	CHECK_FALSE(history.transition(route, true, 74));
+	CHECK(history.transition(route, false, 74) == 362);
+	route.destination = RootDestination::Storages;
+	CHECK(history.transition(route, false, 674) == 0);
+	route.destination		  = RootDestination::StorageDetail;
+	route.selected_storage_id = make_identifier("parent");
+	CHECK(history.transition(route, false, 271) == 0);
+	route.selected_storage_id = make_identifier("child");
+	CHECK(history.transition(route, false, 193) == 0);
+	route.destination = RootDestination::ItemForm;
+	CHECK(history.transition(route, false, 247) == 0);
+	route.destination = RootDestination::StorageDetail;
+	CHECK(history.transition(route, false, 536) == 247);
+	route.selected_storage_id = make_identifier("parent");
+	CHECK(history.transition(route, false, 247) == 193);
+	route.destination = RootDestination::Storages;
+	CHECK(history.transition(route, false, 193) == 271);
+	history.forget(RootDestination::Storages);
+	CHECK(history.transition(route, false, 271) == 0);
+	route.destination = RootDestination::Catalog;
+	CHECK(history.transition(route, false, 0) == 674);
+}
+
+TEST_CASE("B30 long detail history retains both list scroll anchors",
+		  "[b30][back-navigation][scroll]") {
+	using namespace shuba::ui;
+	ScreenScrollHistory history;
+	RouteState route;
+	REQUIRE(history.transition(route, false, 0) == 0);
+	route.destination = RootDestination::Storages;
+	REQUIRE(history.transition(route, false, 805) == 0);
+	route.destination = RootDestination::ItemDetail;
+	for (std::size_t n = 0;
+		 n < RouteState::maximum_contextual_return_locations + 15U; ++n) {
+		route.selected_item_id = make_identifier("record-" + std::to_string(n));
+		REQUIRE(history.transition(route, false, n == 0 ? 240 : 12) == 0);
+	}
+	route.destination = RootDestination::Storages;
+	CHECK(history.transition(route, false, 0) == 240);
+	route.destination = RootDestination::Catalog;
+	CHECK(history.transition(route, false, 240) == 805);
+}
+
+TEST_CASE(
+	"B30 selected media and storage scope follow their owner through Back",
+	"[b30][back-navigation]") {
+	using namespace shuba::ui;
+	RouteCoordinatorFixture fixture;
+	const auto parent = make_identifier("parent");
+	const auto photo  = make_identifier("box-cover");
+	const shuba::domain::PhotoOwner owner{
+		.type = shuba::domain::PhotoOwnerType::Storage, .id = parent};
+	fixture.coordinator.open_storage_detail(parent);
+	fixture.route.storage_detail.include_nested = false;
+	fixture.route.storage_detail.visible_items	= 72;
+	fixture.coordinator.open_photo_viewer(owner, photo);
+	REQUIRE(fixture.coordinator.handle_system_back(
+		{.action = BackAction::ReturnPhotoViewerToOwner}));
+	REQUIRE(fixture.route.selected_photo_owner == owner);
+	REQUIRE(fixture.route.selected_photo_id == photo);
+	fixture.coordinator.open_storage_detail(make_identifier("child"));
+	CHECK(fixture.route.storage_detail.include_nested);
+	CHECK_FALSE(fixture.route.selected_photo_id);
+	REQUIRE(restore_contextual_location(fixture));
+	CHECK(fixture.route.selected_photo_owner == owner);
+	CHECK(fixture.route.selected_photo_id == photo);
+	CHECK_FALSE(fixture.route.storage_detail.include_nested);
+	CHECK(fixture.route.storage_detail.visible_items == 72);
+}
+
+TEST_CASE(
+	"B30 saving a new record adds its origin once and editing keeps that "
+	"origin",
+	"[b30][back-navigation]") {
+	using namespace shuba::ui;
+	RouteCoordinatorFixture fixture;
+	const auto parent = make_identifier("parent");
+	const auto item	  = make_identifier("sweater");
+	const auto photo  = make_identifier("photo");
+	const auto other  = make_identifier("box-photo");
+	fixture.coordinator.open_storage_detail(parent);
+	fixture.route.storage_detail.include_nested = false;
+	fixture.route.selected_photo_owner			= shuba::domain::PhotoOwner{
+				 .type = shuba::domain::PhotoOwnerType::Storage, .id = parent};
+	fixture.route.selected_photo_id		  = other;
+	fixture.route.form_return_destination = RootDestination::StorageDetail;
+	fixture.route.destination			  = RootDestination::ItemForm;
+	fixture.route.finish_form_save(item, FormMode::Create, photo);
+	REQUIRE(fixture.route.destination == RootDestination::ItemDetail);
+	CHECK(fixture.route.selected_item_id == item);
+	CHECK(fixture.route.selected_photo_id == photo);
+	REQUIRE(fixture.route.selected_photo_owner);
+	CHECK(fixture.route.selected_photo_owner->id == item);
+	REQUIRE(fixture.route.contextual_return_locations.size() == 2);
+	fixture.route.form_return_destination = RootDestination::ItemDetail;
+	fixture.route.destination			  = RootDestination::ItemForm;
+	fixture.route.finish_form_save(item, FormMode::Edit);
+	CHECK(fixture.route.contextual_return_locations.size() == 2);
+	REQUIRE(restore_contextual_location(fixture));
+	CHECK(fixture.route.selected_storage_id == parent);
+	CHECK(fixture.route.selected_photo_id == other);
+	CHECK_FALSE(fixture.route.storage_detail.include_nested);
+	REQUIRE(restore_contextual_location(fixture));
+	CHECK(fixture.route.destination == RootDestination::Catalog);
+}
+
+TEST_CASE("B30 a warning link returns to its source after recovery review",
+		  "[b30][back-navigation]") {
+	using namespace shuba::ui;
+	RouteCoordinatorFixture fixture;
+	for (auto root : {RootDestination::Catalog, RootDestination::More,
+					  RootDestination::Storages}) {
+		fixture.coordinator.select_root(root);
+		fixture.coordinator.select_root(RootDestination::BackupRecovery);
+		fixture.coordinator.select_root(RootDestination::BackupRecovery);
+		REQUIRE(fixture.coordinator.handle_system_back(
+			{.action = BackAction::ReturnFromBackupRecovery}));
+		CHECK(fixture.route.destination == root);
+	}
 }

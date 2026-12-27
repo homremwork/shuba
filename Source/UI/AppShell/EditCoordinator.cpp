@@ -60,9 +60,7 @@ void EditCoordinator::open_new_item_form(
 	reset_item_form();
 	item_form.mode				  = FormMode::Create;
 	item_form.draft.storage_id	  = std::move(storage_id);
-	route.form_return_destination = route.selected_storage_id
-										? RootDestination::StorageDetail
-										: RootDestination::Add;
+	route.form_return_destination = route.destination;
 	route.destination			  = RootDestination::ItemForm;
 	if (refresh_all_handler)
 		refresh_all_handler();
@@ -88,9 +86,7 @@ void EditCoordinator::open_new_storage_form(
 	reset_storage_form();
 	storage_form.mode					 = FormMode::Create;
 	storage_form.draft.parent_storage_id = std::move(parent_id);
-	route.form_return_destination		 = route.selected_storage_id
-											   ? RootDestination::StorageDetail
-											   : RootDestination::Add;
+	route.form_return_destination		 = route.destination;
 	route.destination					 = RootDestination::StorageForm;
 	if (refresh_all_handler)
 		refresh_all_handler();
@@ -320,17 +316,13 @@ void EditCoordinator::apply_entity_edit_result(
 		invalidate_all_previews_handler();
 	feedback.edit_message = result.metadata_changed ? "Saved." : "No changes.";
 	feedback.edit_diagnostics.clear();
-	if (completed_destination == RootDestination::ItemForm && saved_item_id) {
-		route.selected_item_id = *saved_item_id;
-		route.destination	   = RootDestination::ItemDetail;
-	} else if (completed_destination == RootDestination::StorageForm
-			   && saved_storage_id) {
-		route.selected_storage_id = *saved_storage_id;
-		route.destination		  = RootDestination::StorageDetail;
-	} else {
+	if (completed_destination == RootDestination::ItemForm)
+		route.finish_form_save(saved_item_id, item_form.mode);
+	else if (completed_destination == RootDestination::StorageForm)
+		route.finish_form_save(saved_storage_id, storage_form.mode);
+	else
 		route.destination =
 			route.form_return_destination.value_or(RootDestination::Catalog);
-	}
 	if (refresh_all_handler)
 		refresh_all_handler();
 }
@@ -469,6 +461,7 @@ void EditCoordinator::apply_item_save_with_pending_photos_result(
 		return;
 	}
 
+	std::optional<core::StableIdentifier> imported_photo_id;
 	feedback.photo_diagnostics.clear();
 	if (result.import_attempted) {
 		append_entity_diagnostics_to_core_feedback(
@@ -508,10 +501,9 @@ void EditCoordinator::apply_item_save_with_pending_photos_result(
 				.cleanup_state	  = cleanup_state,
 				.main_photo_state = main_photo_state});
 		if (result.main_selected_photo_id.has_value())
-			route.selected_photo_id = result.main_selected_photo_id;
+			imported_photo_id = result.main_selected_photo_id;
 		else if (!result.import_result.imported_photo_ids.empty())
-			route.selected_photo_id =
-				result.import_result.imported_photo_ids.front();
+			imported_photo_id = result.import_result.imported_photo_ids.front();
 	} else if (!item_form.pending_photos.empty()) {
 		feedback.photo_message = localization.pending_save_photo_outcome(
 			localization::PendingSavePhotoOutcome{
@@ -525,13 +517,8 @@ void EditCoordinator::apply_item_save_with_pending_photos_result(
 	feedback.edit_message =
 		result.save_result.metadata_changed ? "Saved." : "No changes.";
 	feedback.edit_diagnostics.clear();
-	if (item_form.draft.existing_id) {
-		route.selected_item_id = *item_form.draft.existing_id;
-		route.destination	   = RootDestination::ItemDetail;
-	} else {
-		route.destination =
-			route.form_return_destination.value_or(RootDestination::Catalog);
-	}
+	route.finish_form_save(item_form.draft.existing_id, item_form.mode,
+						   imported_photo_id);
 	if (refresh_all_handler)
 		refresh_all_handler();
 }
@@ -557,6 +544,7 @@ void EditCoordinator::apply_storage_save_with_pending_photos_result(
 		return;
 	}
 
+	std::optional<core::StableIdentifier> imported_photo_id;
 	feedback.photo_diagnostics.clear();
 	if (result.import_attempted) {
 		append_entity_diagnostics_to_core_feedback(
@@ -596,10 +584,9 @@ void EditCoordinator::apply_storage_save_with_pending_photos_result(
 				.cleanup_state	= cleanup_state,
 				.main_photo_state = main_photo_state});
 		if (result.main_selected_photo_id.has_value())
-			route.selected_photo_id = result.main_selected_photo_id;
+			imported_photo_id = result.main_selected_photo_id;
 		else if (!result.import_result.imported_photo_ids.empty())
-			route.selected_photo_id =
-				result.import_result.imported_photo_ids.front();
+			imported_photo_id = result.import_result.imported_photo_ids.front();
 	} else if (!storage_form.pending_photos.empty()) {
 		feedback.photo_message = localization.pending_save_photo_outcome(
 			localization::PendingSavePhotoOutcome{
@@ -613,13 +600,8 @@ void EditCoordinator::apply_storage_save_with_pending_photos_result(
 	feedback.edit_message =
 		result.save_result.metadata_changed ? "Saved." : "No changes.";
 	feedback.edit_diagnostics.clear();
-	if (storage_form.draft.existing_id) {
-		route.selected_storage_id = *storage_form.draft.existing_id;
-		route.destination		  = RootDestination::StorageDetail;
-	} else {
-		route.destination =
-			route.form_return_destination.value_or(RootDestination::Catalog);
-	}
+	route.finish_form_save(storage_form.draft.existing_id, storage_form.mode,
+						   imported_photo_id);
 	if (refresh_all_handler)
 		refresh_all_handler();
 }

@@ -226,6 +226,24 @@ void Component::request_import_backup() {
 	}
 }
 
+void Component::reset_catalog_navigation() {
+	invalidate_all_previews();
+	route				 = RouteState{};
+	catalog_filter_state = CatalogFilterState{};
+	scroll_history		 = {};
+	chrome->clear_catalog_query_without_notification();
+	chrome->clear_storage_query_without_notification();
+	item_form	  = ItemFormState{};
+	storage_form  = StorageFormState{};
+	photo_display = PhotoDisplayState{};
+	feedback.photo_message.clear();
+	feedback.photo_diagnostics.clear();
+	feedback.edit_message.clear();
+	feedback.edit_diagnostics.clear();
+	editors.load_item(item_form.draft);
+	editors.load_storage(storage_form.draft);
+}
+
 void Component::retry_normal_startup() {
 	if (shell_operation.active())
 		return;
@@ -252,17 +270,7 @@ void Component::retry_normal_startup() {
 			.android_previous_exit_service = &android_previous_exit_service});
 
 	session = std::move(retry_session);
-	invalidate_all_previews();
-	route				 = RouteState{};
-	catalog_filter_state = CatalogFilterState{};
-	storage_detail		 = StorageDetailState{};
-	item_form			 = ItemFormState{};
-	storage_form		 = StorageFormState{};
-	photo_display		 = PhotoDisplayState{};
-	feedback.photo_message.clear();
-	feedback.photo_diagnostics.clear();
-	feedback.edit_message.clear();
-	feedback.edit_diagnostics.clear();
+	reset_catalog_navigation();
 	feedback.backup_message = localization.text(
 		session.fatal()
 			? localization::MessageId::RetryNormalStartupReachedRecovery
@@ -380,7 +388,7 @@ void Component::apply_backup_import_replacement_result(
 	feedback.backup_diagnostics = std::move(result.diagnostics);
 	if (result.succeeded()) {
 		session = std::move(result.session);
-		preview_cache.clear();
+		reset_catalog_navigation();
 		backup.pending_import_staging.reset();
 		backup.pending_import_degraded_acknowledged = false;
 		feedback.backup_message =
@@ -390,7 +398,7 @@ void Component::apply_backup_import_replacement_result(
 			localization::MessageId::BackupImportReplacementCancelled);
 	} else if (result.fatal_recovery_required) {
 		session = std::move(result.session);
-		preview_cache.clear();
+		reset_catalog_navigation();
 		backup.pending_import_staging.reset();
 		feedback.backup_message = localization.text(
 			localization::MessageId::FatalReplacementRecoveryRequired);

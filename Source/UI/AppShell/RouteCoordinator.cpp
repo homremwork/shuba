@@ -3,9 +3,63 @@
 #include "UI/Session/PhotoSession.hpp"
 #include "UI/View/ScreenText.hpp"
 
+#include <algorithm>
 #include <utility>
 
 namespace shuba::ui {
+std::optional<int> ScreenScrollHistory::transition(const RouteState& route,
+												   bool filtering,
+												   int previous_y) {
+	const Key next{
+		.destination = route.destination,
+		.record		 = route.destination == RootDestination::ItemDetail
+						   ? route.selected_item_id
+					   : route.destination == RootDestination::StorageDetail
+						   ? route.selected_storage_id
+						   : std::nullopt,
+		.filtering =
+			route.destination == RootDestination::Catalog && filtering};
+	if (current == next)
+		return std::nullopt;
+	const auto remember = [](const Key& key) {
+		return !key.filtering
+			   && (key.destination == RootDestination::Catalog
+				   || key.destination == RootDestination::Storages
+				   || key.destination == RootDestination::StorageDetail
+				   || key.destination == RootDestination::ItemDetail);
+	};
+	if (current && remember(*current)) {
+		std::erase_if(positions, [this](const Entry& entry) {
+			return entry.key == *current;
+		});
+		positions.push_back({*current, std::max(0, previous_y)});
+		if (positions.size()
+			> RouteState::maximum_contextual_return_locations + 2U) {
+			// Retain the two list tabs even when a long trip through nested
+			// storage exhausts the bounded detail history.
+			const auto oldest =
+				std::ranges::find_if(positions, [](const Entry& entry) {
+				return entry.key.destination == RootDestination::ItemDetail
+					   || entry.key.destination
+							  == RootDestination::StorageDetail;
+			});
+			if (oldest != positions.end())
+				positions.erase(oldest);
+		}
+	}
+	current			 = next;
+	const auto saved = std::ranges::find(positions, next, &Entry::key);
+	return saved == positions.end() ? 0 : saved->offset;
+}
+
+void ScreenScrollHistory::forget(RootDestination destination) {
+	if (current && current->destination == destination)
+		current.reset();
+	std::erase_if(positions, [destination](const Entry& entry) {
+		return entry.key.destination == destination;
+	});
+}
+
 bool BackDecision::consumed() const noexcept {
 	return action != BackAction::Unhandled;
 }
@@ -48,8 +102,8 @@ BackDecision decide_back_navigation(
 		case RootDestination::BackupRecovery:
 			return state.staged_import_confirmation_pending
 					   ? BackDecision{}
-					   : BackDecision{.action = BackAction::
-												  ReturnBackupRecoveryToMore};
+					   : BackDecision{.action =
+										  BackAction::ReturnFromBackupRecovery};
 		case RootDestination::Catalog:
 			return {};
 		case RootDestination::Storages:
@@ -68,7 +122,6 @@ RouteCoordinator::RouteCoordinator(Dependencies dependencies)
 	, backup(dependencies.backup)
 	, feedback(dependencies.feedback)
 	, photo_display(dependencies.photo_display)
-	, storage_detail(dependencies.storage_detail)
 	, cleanup_item_pending_photos_handler(
 		  std::move(dependencies.cleanup_item_pending_photos))
 	, cleanup_storage_pending_photos_handler(
@@ -77,6 +130,13 @@ RouteCoordinator::RouteCoordinator(Dependencies dependencies)
 
 void RouteCoordinator::select_root(RootDestination destination_value) {
 	const RootDestination previous_destination = route.destination;
+	if (destination_value == RootDestination::BackupRecovery
+		&& previous_destination != destination_value)
+		route.recovery_origin =
+			previous_destination == RootDestination::Catalog
+					|| previous_destination == RootDestination::Storages
+				? previous_destination
+				: RootDestination::More;
 	leave_current_form_if_needed(destination_value);
 	route.contextual_return_locations.clear();
 	route.destination = destination_value;
@@ -89,7 +149,9 @@ void RouteCoordinator::open_item_detail(
 	core::StableIdentifier item_id) {
 	if (const std::optional<RouteLocation> location =
 			current_location())
-		push_contextual_return_location(*location);
+		route.remember_location(*location);
+	clear_photo_viewer_state();
+	route.selected_storage_id.reset();
 	route.selected_item_id = std::move(item_id);
 	route.destination	   = RootDestination::ItemDetail;
 	refresh_all();
@@ -99,10 +161,12 @@ void RouteCoordinator::open_storage_detail(
 	core::StableIdentifier storage_id) {
 	if (const std::optional<RouteLocation> location =
 			current_location())
-		push_contextual_return_location(*location);
+		route.remember_location(*location);
+	clear_photo_viewer_state();
+	route.selected_item_id.reset();
 	route.selected_storage_id	  = std::move(storage_id);
 	route.destination			  = RootDestination::StorageDetail;
-	storage_detail.include_nested = true;
+	route.storage_detail		  = {};
 	refresh_all();
 }
 
@@ -156,7 +220,7 @@ bool RouteCoordinator::handle_system_back(
 			return_from_form(route.form_return_destination.value_or(
 				RootDestination::Catalog));
 			return true;
-		case BackAction::ReturnPhotoViewerToOwner:
+		case BackAction::ReturnPhotoViewerToOwner: {
 			if (!route.selected_photo_owner.has_value())
 				return false;
 			if (route.selected_photo_owner->type
@@ -167,11 +231,17 @@ bool RouteCoordinator::handle_system_back(
 				route.selected_storage_id = route.selected_photo_owner->id;
 				route.destination		  = RootDestination::StorageDetail;
 			}
+			// Keep the viewer selection in the owner carousel.
+			const auto owner	 = route.selected_photo_owner;
+			const auto selection = route.selected_photo_id;
 			clear_photo_viewer_state();
+			route.selected_photo_owner = owner;
+			route.selected_photo_id	   = selection;
 			refresh_all();
 			return true;
-		case BackAction::ReturnBackupRecoveryToMore:
-			select_root(RootDestination::More);
+		}
+		case BackAction::ReturnFromBackupRecovery:
+			select_root(route.recovery_origin);
 			return true;
 		case BackAction::Unhandled:
 		case BackAction::CloseCatalogFilterPanel:
@@ -194,14 +264,19 @@ RouteCoordinator::current_location() const {
 			if (!route.selected_item_id.has_value())
 				return std::nullopt;
 			return RouteLocation{
-				.destination	  = RootDestination::ItemDetail,
-				.selected_item_id = route.selected_item_id};
+				.destination		  = RootDestination::ItemDetail,
+				.selected_item_id	  = route.selected_item_id,
+				.selected_photo_owner = route.selected_photo_owner,
+				.selected_photo_id	  = route.selected_photo_id};
 		case RootDestination::StorageDetail:
 			if (!route.selected_storage_id.has_value())
 				return std::nullopt;
 			return RouteLocation{
-				.destination		 = RootDestination::StorageDetail,
-				.selected_storage_id = route.selected_storage_id};
+				.destination		  = RootDestination::StorageDetail,
+				.selected_storage_id  = route.selected_storage_id,
+				.selected_photo_owner = route.selected_photo_owner,
+				.selected_photo_id	  = route.selected_photo_id,
+				.storage_detail		  = route.storage_detail};
 		case RootDestination::ItemForm:
 		case RootDestination::StorageForm:
 		case RootDestination::PhotoViewer:
@@ -212,18 +287,54 @@ RouteCoordinator::current_location() const {
 	return std::nullopt;
 }
 
-void RouteCoordinator::push_contextual_return_location(
-	const RouteLocation& location) {
-	if (route.contextual_return_locations.size()
+void RouteState::remember_location(const RouteLocation& location) {
+	if (contextual_return_locations.size()
 		>= RouteState::maximum_contextual_return_locations) {
-		if (route.contextual_return_locations.size() > 1U) {
-			route.contextual_return_locations.erase(
-				route.contextual_return_locations.begin() + 1);
+		if (contextual_return_locations.size() > 1U) {
+			contextual_return_locations.erase(
+				contextual_return_locations.begin() + 1);
 		} else {
 			return;
 		}
 	}
-	route.contextual_return_locations.push_back(location);
+	contextual_return_locations.push_back(location);
+}
+
+void RouteState::finish_form_save(
+	const std::optional<core::StableIdentifier>& record_id, FormMode mode,
+	const std::optional<core::StableIdentifier>& imported_photo_id) {
+	const auto origin =
+		form_return_destination.value_or(RootDestination::Catalog);
+	form_return_destination.reset();
+	if (!record_id) {
+		destination = origin;
+		return;
+	}
+	if (mode == FormMode::Create) {
+		RouteLocation location{.destination = origin};
+		if (origin == RootDestination::StorageDetail) {
+			location.selected_storage_id  = selected_storage_id;
+			location.storage_detail		  = storage_detail;
+			location.selected_photo_owner = selected_photo_owner;
+			location.selected_photo_id	  = selected_photo_id;
+		}
+		remember_location(location);
+		selected_photo_owner.reset();
+		selected_photo_id.reset();
+		storage_detail = {};
+	}
+	const bool item = destination == RootDestination::ItemForm;
+	destination =
+		item ? RootDestination::ItemDetail : RootDestination::StorageDetail;
+	selected_item_id	= item ? record_id : std::nullopt;
+	selected_storage_id = item ? std::nullopt : record_id;
+	if (imported_photo_id) {
+		selected_photo_id = imported_photo_id;
+		selected_photo_owner =
+			domain::PhotoOwner{.type = item ? domain::PhotoOwnerType::Item
+											: domain::PhotoOwnerType::Storage,
+							   .id	 = *record_id};
+	}
 }
 
 void RouteCoordinator::restore_contextual_return_location() {
@@ -232,6 +343,9 @@ void RouteCoordinator::restore_contextual_return_location() {
 	route.contextual_return_locations.pop_back();
 	apply_location(location);
 	reset_transient_state_for_destination(location.destination, true);
+	route.storage_detail	   = location.storage_detail;
+	route.selected_photo_owner = location.selected_photo_owner;
+	route.selected_photo_id	   = location.selected_photo_id;
 	refresh_all();
 }
 

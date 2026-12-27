@@ -105,16 +105,19 @@ Component::Component(CatalogSessionState session_state,
 		ChromeComponent::Callbacks{
 			.catalog_search_changed =
 				[this] {
+		scroll_history.forget(RootDestination::Catalog);
 		catalog_filter_state.catalog_list = {};
 		schedule_content_refresh();
 	},
 			.storage_search_changed =
 				[this] {
+		scroll_history.forget(RootDestination::Storages);
 		catalog_filter_state.storage_list = {};
 		schedule_content_refresh();
 	},
 			.catalog_clear =
 				[this] {
+		scroll_history.forget(RootDestination::Catalog);
 		catalog_filter_state.catalog_list = {};
 		chrome->clear_catalog_query_without_notification();
 		refresh_content();
@@ -129,6 +132,7 @@ Component::Component(CatalogSessionState session_state,
 			.catalog_close_filters = [this] { close_catalog_filters(); },
 			.storage_clear =
 				[this] {
+		scroll_history.forget(RootDestination::Storages);
 		catalog_filter_state.storage_list = {};
 		chrome->clear_storage_query_without_notification();
 		refresh_content();
@@ -238,7 +242,6 @@ Component::Component(CatalogSessionState session_state,
 			.backup			= backup,
 			.feedback		= feedback,
 			.photo_display	= photo_display,
-			.storage_detail = storage_detail,
 			.cleanup_item_pending_photos =
 				[this] { cleanup_item_pending_photos(); },
 			.cleanup_storage_pending_photos =
@@ -288,7 +291,6 @@ Component::Component(CatalogSessionState session_state,
 			.feedback = feedback,
 			.backup = backup,
 			.photo_display = photo_display,
-			.storage_detail = storage_detail,
 			.preview_cache = preview_cache,
 			.edit_identifiers = edit_identifiers,
 			.edit_clock = edit_clock,
@@ -686,6 +688,7 @@ void Component::remove_storage_pending_photo(
 }
 
 void Component::reset_search() {
+	scroll_history.forget(route.destination);
 	if (route.destination == RootDestination::Storages) {
 		chrome->clear_storage_query_without_notification();
 		const auto order = catalog_filter_state.storage_filters.order;
@@ -702,6 +705,7 @@ void Component::reset_search() {
 }
 
 void Component::show_catalog_storages() {
+	scroll_history.forget(RootDestination::Storages);
 	chrome->use_catalog_query_for_storages();
 	catalog_filter_state.storage_filters = {
 		.include_archived = catalog_filter_state.applied.include_archived,
@@ -724,6 +728,7 @@ void Component::toggle_catalog_filters() {
 }
 
 void Component::apply_catalog_filters() {
+	scroll_history.forget(RootDestination::Catalog);
 	catalog_filter_state.catalog_list  = {};
 	catalog_filter_state.applied	   = catalog_filter_state.draft;
 	catalog_filter_state.panel_visible = false;
@@ -935,11 +940,7 @@ void Component::schedule_content_refresh() {
 }
 
 void Component::timerCallback() {
-	stopTimer();
-	refresh_controls();
-	refresh_content();
-	resized();
-	repaint();
+	refresh_all();
 }
 
 void Component::refresh_all() {
@@ -1042,6 +1043,10 @@ void Component::refresh_controls() {
 }
 
 void Component::refresh_content() {
+	const auto scroll_to = scroll_history.transition(
+		route, catalog_filter_state.panel_visible, viewport.getViewPositionY());
+	if (scroll_to)
+		resized();
 	content->begin_rebuild();
 	content->clear_rows();
 	if (!session.ready_for_browsing() && session.fatal()) {
@@ -1118,6 +1123,8 @@ void Component::refresh_content() {
 		}
 	}
 	content->end_rebuild();
+	if (scroll_to)
+		viewport.setViewPosition(0, *scroll_to);
 }
 
 }	 // namespace shuba::ui

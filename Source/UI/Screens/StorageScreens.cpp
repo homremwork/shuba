@@ -264,15 +264,16 @@ void ScreenRenderer::build_storage_detail_content() {
 	juce::ToggleButton& include_nested = content->add_toggle(
 		juce_text(localization.text(
 			localization::MessageId::CatalogStorageIncludeNested)),
-		storage_detail.include_nested, 34);
+		route.storage_detail.include_nested, 34);
 	include_nested.onClick = [this] {
-		storage_detail.include_nested = !storage_detail.include_nested;
+		route.storage_detail.include_nested =
+			!route.storage_detail.include_nested;
 		refresh_content();
 	};
 	include_nested.setEnabled(mutation_allowed);
 	content->add_label(
 		juce_text(localization.text(
-			storage_detail.include_nested
+			route.storage_detail.include_nested
 				? localization::MessageId::CatalogStorageNestedDefault
 				: localization::MessageId::CatalogStorageDirectOnly)),
 		34, panel_colour());
@@ -282,7 +283,7 @@ void ScreenRenderer::build_storage_detail_content() {
 			localization::MessageId::CatalogStorageChildStorages)),
 		36, panel_colour(), true);
 	std::vector<core::StableIdentifier> child_ids =
-		storage_detail.include_nested
+		route.storage_detail.include_nested
 			? projection->second.nested_descendant_storage_ids
 			: projection->second.direct_child_storage_ids;
 	std::size_t preview_candidate_count{};
@@ -323,7 +324,7 @@ void ScreenRenderer::build_storage_detail_content() {
 					   36, panel_colour(), true);
 	const std::set<std::string> accepted_storage_ids =
 		storage_filter_id_set(session.repository, *route.selected_storage_id,
-							  storage_detail.include_nested);
+							  route.storage_detail.include_nested);
 	std::size_t item_count = 0;
 	for (const persistence::ItemEnvelope& item : session.repository.items) {
 		if (!item.record.storage_id

@@ -12,6 +12,7 @@
 #include "UI/AppShell/LifecycleHandler.hpp"
 #include "UI/AppShell/OperationRunner.hpp"
 #include "UI/AppShell/PhotoCoordinator.hpp"
+#include "UI/AppShell/RouteCoordinator.hpp"
 #include "UI/AppShell/ScreenRenderer.hpp"
 #include "UI/AppShell/State.hpp"
 #include "UI/CallbackLifetime.hpp"
@@ -32,7 +33,6 @@
 namespace shuba::ui {
 class ContentComponent;
 class PreviewScheduler;
-class RouteCoordinator;
 class EditCoordinator;
 
 class OperationWorkerServiceFactory final
@@ -128,6 +128,7 @@ private:
 	void request_export_backup();
 	void request_export_diagnostic_archive();
 	void request_import_backup();
+	void reset_catalog_navigation();
 	void retry_normal_startup();
 	void apply_backup_export_result(BackupExportSessionResult result,
 									bool diagnostic_archive);
@@ -183,13 +184,13 @@ private:
 	Theme theme;
 	CatalogSessionState session;
 	RouteState route;
+	ScreenScrollHistory scroll_history;
 	CatalogFilterState catalog_filter_state;
 	ItemFormState item_form;
 	StorageFormState storage_form;
 	FeedbackState feedback;
 	BackupState backup;
 	PhotoDisplayState photo_display;
-	StorageDetailState storage_detail;
 	ImagePreviewCache preview_cache;
 	std::unique_ptr<PreviewScheduler> preview_scheduler;
 	std::unique_ptr<RouteCoordinator> route_coordinator;

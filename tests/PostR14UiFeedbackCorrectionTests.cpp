@@ -509,3 +509,20 @@ TEST_CASE(
 	REQUIRE_FALSE(
 		has_edit_diagnostic(harness.feedback, "item_saved_without_storage"));
 }
+
+TEST_CASE("New forms always return to the screen that launched them",
+		  "[edit-coordinator][navigation]") {
+	juce::ScopedJuceInitialiser_GUI juce_initialiser;
+	CoordinatorHarness harness{"shuba-create-entry-points"};
+	using Destination = shuba::ui::RootDestination;
+	for (const auto origin :
+		 {Destination::Catalog, Destination::Add, Destination::Storages,
+		  Destination::StorageDetail}) {
+		harness.route.destination = origin;
+		harness.coordinator->open_new_item_form(std::nullopt);
+		CHECK(harness.route.form_return_destination == origin);
+		harness.route.destination = origin;
+		harness.coordinator->open_new_storage_form(std::nullopt);
+		CHECK(harness.route.form_return_destination == origin);
+	}
+}

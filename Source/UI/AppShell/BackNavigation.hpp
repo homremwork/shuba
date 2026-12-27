@@ -13,7 +13,7 @@ enum class BackAction : std::uint8_t {
 	SelectCatalog,
 	ReturnToFormDestination,
 	ReturnPhotoViewerToOwner,
-	ReturnBackupRecoveryToMore,
+	ReturnFromBackupRecovery,
 };
 
 struct BackDecision final {

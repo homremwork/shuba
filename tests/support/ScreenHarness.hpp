@@ -46,7 +46,6 @@ struct ScreenHarness final {
 			feedback,
 			backup,
 			display,
-			detail,
 			cache,
 			ids,
 			clock,
@@ -107,7 +106,6 @@ struct ScreenHarness final {
 	ui::FeedbackState feedback;
 	ui::BackupState backup;
 	ui::PhotoDisplayState display;
-	ui::StorageDetailState detail;
 	ui::ImagePreviewCache cache;
 	ui::OperationState operation;
 	ui::FormEditors editors;
