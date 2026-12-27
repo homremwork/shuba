@@ -1058,3 +1058,49 @@ TEST_CASE("Shell runner executes non-photo workflows from immutable snapshots",
 										   / "manifest.json"));
 	REQUIRE_FALSE(gate.is_busy());
 }
+
+TEST_CASE(
+	"The operation worker scans local copies and reviews only a selected "
+	"catalog",
+	"[shell-runner][backup][local]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	juce::ScopedJuceInitialiser_GUI gui;
+	TemporaryDirectory temp{"shuba-local-runner"};
+	auto session  = make_session(temp);
+	auto& paths	  = *session.paths;
+	auto previous = paths.app_private_root / "catalog-rollbacks"
+					/ "p00000000000000100000-replace";
+	fs::create_directories(previous.parent_path());
+	fs::copy(paths.active_catalog_root, previous, fs::copy_options::recursive);
+	ImmediateWorkerServiceFactory factory;
+	core::OperationGate gate;
+	ui::OperationRunner runner{
+		{.operation_gate = gate, .worker_service_factory = factory}};
+	using Delivery = ui::OperationRunner::CompletionResult;
+	std::optional<Delivery> delivery;
+	const auto collect = [&](Delivery received) {
+		delivery = std::move(received);
+	};
+	REQUIRE(runner.submit_local_catalog(paths, {}, collect).accepted);
+	pump_messages_until([&] { return delivery.has_value(); });
+	REQUIRE(delivery->job_type == ui::ShellOperationJobType::FindLocalCopies);
+	auto list = std::get<catalog::LocalCatalogList>(std::move(delivery->value));
+	REQUIRE(list.succeeded());
+	REQUIRE(list.value->size() == 1);
+	CHECK(list.value->front().saved_at == core::EpochMilliseconds{100000});
+	delivery.reset();
+	REQUIRE(runner.submit_local_catalog(paths, list.value->front(), collect)
+				.accepted);
+	list.value->front().group = "bad";
+	pump_messages_until([&] { return delivery.has_value(); });
+	REQUIRE(delivery->job_type == ui::ShellOperationJobType::ReviewLocalCopy);
+	auto staged = std::get<catalog::BackupImportStagingResult>(
+		std::move(delivery->value));
+	REQUIRE(staged.succeeded());
+	REQUIRE(staged.staging_catalog_root);
+	CHECK(staged.validation.catalog_id == session.catalog_id);
+	CHECK(*staged.staging_catalog_root != previous);
+	CHECK(fs::is_regular_file(previous / "manifest.json"));
+	CHECK_FALSE(gate.is_busy());
+}

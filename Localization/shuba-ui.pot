@@ -3397,3 +3397,19 @@ msgstr ""
 msgctxt "progress.catalog-replacement-done.message"
 msgid "Catalog replacement completed."
 msgstr ""
+
+msgctxt "progress.find-local-copies.phase"
+msgid "Catalog recovery"
+msgstr ""
+
+msgctxt "progress.find-local-copies.message"
+msgid "Looking for earlier catalogs on this device."
+msgstr ""
+
+msgctxt "progress.review-local-copy.phase"
+msgid "Catalog recovery"
+msgstr ""
+
+msgctxt "progress.review-local-copy.message"
+msgid "Preparing a local catalog for review."
+msgstr ""

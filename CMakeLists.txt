@@ -139,6 +139,7 @@ add_library(shuba_core
 	Source/Catalog/BackupArchive.cpp
 	Source/Catalog/CatalogReplacement.cpp
 	Source/Catalog/CatalogRepository.cpp
+	Source/Catalog/LocalCatalogCopies.cpp
 	Source/Catalog/PhotoExport.cpp
 	Source/Catalog/PhotoImport.cpp
 	Source/Catalog/Search.cpp

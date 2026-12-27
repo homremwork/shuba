@@ -14,6 +14,8 @@
               file="Source/Catalog/BackupArchive.cpp"/>
         <FILE id="backuparchive_hpp" name="BackupArchive.hpp" compile="0" resource="0"
               file="Source/Catalog/BackupArchive.hpp"/>
+        <FILE id="backupworkspace_hpp" name="BackupWorkspace.hpp" compile="0"
+              resource="0" file="Source/Catalog/BackupWorkspace.hpp"/>
         <FILE id="catalogreplacement_cpp" name="CatalogReplacement.cpp" compile="1"
               resource="0" file="Source/Catalog/CatalogReplacement.cpp"/>
         <FILE id="catalogreplacement_hpp" name="CatalogReplacement.hpp" compile="0"
@@ -22,6 +24,10 @@
               resource="0" file="Source/Catalog/CatalogRepository.cpp"/>
         <FILE id="catalogrepo_hpp" name="CatalogRepository.hpp" compile="0"
               resource="0" file="Source/Catalog/CatalogRepository.hpp"/>
+        <FILE id="localcopies_cpp" name="LocalCatalogCopies.cpp" compile="1"
+              resource="0" file="Source/Catalog/LocalCatalogCopies.cpp"/>
+        <FILE id="localcopies_hpp" name="LocalCatalogCopies.hpp" compile="0"
+              resource="0" file="Source/Catalog/LocalCatalogCopies.hpp"/>
         <FILE id="photoexport_cpp" name="PhotoExport.cpp" compile="1" resource="0"
               file="Source/Catalog/PhotoExport.cpp"/>
         <FILE id="photoexport_hpp" name="PhotoExport.hpp" compile="0" resource="0"

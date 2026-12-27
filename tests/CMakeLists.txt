@@ -33,6 +33,7 @@ add_executable(shuba_headless_tests
 	B15BackupArchiveTests.cpp
 	ZipIntegrityTests.cpp
 	B16CatalogReplacementTests.cpp
+	LocalCatalogCopyTests.cpp
 	B17CatalogSessionTests.cpp
 	B18EntityEditTests.cpp
 	ItemFinanceFieldsTests.cpp

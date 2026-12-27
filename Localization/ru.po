@@ -3522,3 +3522,19 @@ msgstr "Замена каталога"
 msgctxt "progress.catalog-replacement-done.message"
 msgid "Catalog replacement completed."
 msgstr "Замена каталога завершена."
+
+msgctxt "progress.find-local-copies.phase"
+msgid "Catalog recovery"
+msgstr "Восстановление каталога"
+
+msgctxt "progress.find-local-copies.message"
+msgid "Looking for earlier catalogs on this device."
+msgstr "Поиск прежних каталогов на устройстве."
+
+msgctxt "progress.review-local-copy.phase"
+msgid "Catalog recovery"
+msgstr "Восстановление каталога"
+
+msgctxt "progress.review-local-copy.message"
+msgid "Preparing a local catalog for review."
+msgstr "Подготовка локальной копии к проверке."

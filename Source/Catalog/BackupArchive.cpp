@@ -1,4 +1,5 @@
 #include "Catalog/BackupArchive.hpp"
+#include "Catalog/BackupWorkspace.hpp"
 #include "Persistence/CatalogStorage.hpp"
 
 #include <glaze/json.hpp>
@@ -55,6 +56,21 @@ struct glz::meta<shuba::catalog::backup_detail::DiagnosticArchiveReportDto> {
 namespace shuba::catalog {
 namespace {
 using namespace backup_detail;
+namespace fs = std::filesystem;
+
+constexpr std::string_view review_folder = "import-staging";
+
+constexpr std::string_view area_name(BackupArea area) {
+	switch (area) {
+		case BackupArea::Export:
+			return "exports";
+		case BackupArea::Import:
+			return "imports";
+		case BackupArea::Review:
+			return review_folder;
+	}
+	return {};
+}
 
 constexpr std::string_view diagnostic_archive_report_path =
 	"diagnostic/archive-report.json";
@@ -725,65 +741,49 @@ void copy_zip_metrics(BackupImportStagingResult& result,
 	return valid;
 }
 
-namespace fs							 = std::filesystem;
-constexpr std::string_view review_folder = "import-staging";
-
-// Every operation must acquire a new private subdirectory. A previous job's
-// files are never available for truncation, extraction or recursive cleanup.
-class BackupWorkspace final {
-public:
-	BackupWorkspace()								   = default;
-	BackupWorkspace(const BackupWorkspace&)			   = delete;
-	BackupWorkspace& operator=(const BackupWorkspace&) = delete;
-	~BackupWorkspace() {
-		if (owned) {
-			std::error_code ignored;
-			fs::remove_all(folder, ignored);
-		}
-	}
-
-	[[nodiscard]] bool create(const platform::AppPrivatePaths& paths,
-							  std::string_view area,
-							  const core::OperationIdentifier& operation,
-							  std::vector<core::Diagnostic>& diagnostics) {
-		const auto layout =
-			persistence::make_catalog_container_layout(paths.app_private_root);
-		const auto parent	 = layout.operation_tmp_root / area;
-		const auto directory = parent / operation.value();
-		std::error_code error;
-		if (!paths.app_private_root.empty()
-			&& layout.operation_tmp_root == paths.operation_tmp_root
-			&& core::validate_file_safe_identifier_text(operation.value())
-			&& directory_exists(paths.app_private_root)
-			&& directory_exists(layout.operation_tmp_root)) {
-			fs::create_directory(parent, error);
-			if (!error && directory_exists(parent)
-				&& fs::create_directory(directory, error)) {
-				folder = directory;
-				owned  = true;
-				return true;
-			}
-		}
-		append_diagnostic(
-			diagnostics,
-			make_diagnostic(
-				core::DiagnosticSeverity::WriteBlockingError,
-				"backup-workspace-unavailable",
-				"A fresh private directory could not be created for this "
-				"backup operation.",
-				directory.string()
-					+ (error ? ": " + error.message() : std::string{})));
-		return false;
-	}
-
-	[[nodiscard]] const fs::path& path() const noexcept { return folder; }
-	void retain() noexcept { owned = false; }
-
-private:
-	fs::path folder;
-	bool owned{};
-};
 }	 // namespace
+
+backup_detail::BackupWorkspace::~BackupWorkspace() {
+	if (owned) {
+		std::error_code ignored;
+		fs::remove_all(folder, ignored);
+	}
+}
+
+bool backup_detail::BackupWorkspace::create(
+	const platform::AppPrivatePaths& paths, BackupArea area,
+	const core::OperationIdentifier& operation,
+	std::vector<core::Diagnostic>& diagnostics) {
+	const auto layout =
+		persistence::make_catalog_container_layout(paths.app_private_root);
+	const auto name		 = area_name(area);
+	const auto parent	 = layout.operation_tmp_root / name;
+	const auto directory = parent / operation.value();
+	std::error_code error;
+	if (folder.empty() && !name.empty() && !paths.app_private_root.empty()
+		&& layout.operation_tmp_root == paths.operation_tmp_root
+		&& core::validate_file_safe_identifier_text(operation.value())
+		&& directory_exists(paths.app_private_root)
+		&& directory_exists(layout.operation_tmp_root)) {
+		fs::create_directory(parent, error);
+		if (!error && directory_exists(parent)
+			&& fs::create_directory(directory, error)) {
+			folder = directory;
+			owned  = true;
+			return true;
+		}
+	}
+	append_diagnostic(
+		diagnostics,
+		make_diagnostic(
+			core::DiagnosticSeverity::WriteBlockingError,
+			"backup-workspace-unavailable",
+			"A fresh private directory could not be created for this "
+			"backup operation.",
+			directory.string()
+				+ (error ? ": " + error.message() : std::string{})));
+	return false;
+}
 
 std::string_view to_string(BackupArchiveKind kind) noexcept {
 	switch (kind) {
@@ -1092,7 +1092,7 @@ BackupExportResult BackupArchiveUseCase::export_normal_backup(
 	}
 
 	BackupWorkspace workspace;
-	if (!workspace.create(request.paths, "exports", operation_id,
+	if (!workspace.create(request.paths, BackupArea::Export, operation_id,
 						  result.diagnostics)) {
 		result.category =
 			core::OperationResultCategory::TemporaryStorageFailure;
@@ -1213,7 +1213,7 @@ BackupExportResult BackupArchiveUseCase::export_diagnostic_archive(
 							   "Preparing diagnostic archive.", true);
 
 	BackupWorkspace workspace;
-	if (!workspace.create(request.paths, "exports", operation_id,
+	if (!workspace.create(request.paths, BackupArea::Export, operation_id,
 						  result.diagnostics)) {
 		result.category =
 			core::OperationResultCategory::TemporaryStorageFailure;
@@ -1306,7 +1306,7 @@ BackupImportStagingResult BackupArchiveUseCase::stage_and_validate_import(
 							   "Staging backup ZIP for import.", true);
 
 	BackupWorkspace incoming;
-	if (!incoming.create(request.paths, "imports", operation_id,
+	if (!incoming.create(request.paths, BackupArea::Import, operation_id,
 						 result.diagnostics)) {
 		result.category =
 			core::OperationResultCategory::TemporaryStorageFailure;
@@ -1357,7 +1357,7 @@ BackupImportStagingResult BackupArchiveUseCase::stage_and_validate_import(
 	}
 
 	BackupWorkspace review;
-	if (!review.create(request.paths, review_folder, operation_id,
+	if (!review.create(request.paths, BackupArea::Review, operation_id,
 					   result.diagnostics)) {
 		result.category =
 			core::OperationResultCategory::TemporaryStorageFailure;

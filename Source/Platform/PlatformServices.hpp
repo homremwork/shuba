@@ -191,6 +191,8 @@ enum class ProgressMessageId : std::uint8_t {
 	CatalogReplacementMovingStaged,
 	CatalogReplacementLoading,
 	CatalogReplacementCompleted,
+	FindLocalCopies,
+	ReviewLocalCopy,
 	Count,
 };
 

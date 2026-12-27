@@ -1876,6 +1876,12 @@ constexpr std::array progress_message_definition_table{
 		platform::ProgressMessageId::CatalogReplacementCompleted,
 		"catalog-replacement-done", "Catalog replacement",
 		"Catalog replacement completed."},
+	ProgressMessageDefinition{platform::ProgressMessageId::FindLocalCopies,
+							  "find-local-copies", "Catalog recovery",
+							  "Looking for earlier catalogs on this device."},
+	ProgressMessageDefinition{platform::ProgressMessageId::ReviewLocalCopy,
+							  "review-local-copy", "Catalog recovery",
+							  "Preparing a local catalog for review."},
 };
 
 static_assert(static_message_table.size()

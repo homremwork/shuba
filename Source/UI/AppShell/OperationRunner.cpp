@@ -137,6 +137,11 @@ struct BackupImportStagingJob final {
 	bool keep_extracted_catalog{true};
 };
 
+struct LocalCatalogJob final {
+	platform::AppPrivatePaths paths;
+	std::optional<catalog::LocalCatalogCopy> selection;
+};
+
 struct DiscardReviewJob final {
 	platform::AppPrivatePaths paths;
 	std::filesystem::path staged_root;
@@ -282,6 +287,17 @@ public:
 			.completion = std::move(completion)});
 	}
 
+	[[nodiscard]] Submission submit_local_catalog(
+		platform::AppPrivatePaths paths,
+		std::optional<catalog::LocalCatalogCopy> selection,
+		Completion completion) {
+		return submit(Job{
+			.type  = selection ? ShellOperationJobType::ReviewLocalCopy
+							   : ShellOperationJobType::FindLocalCopies,
+			.value = LocalCatalogJob{std::move(paths), std::move(selection)},
+			.completion = std::move(completion)});
+	}
+
 	[[nodiscard]] Submission submit_discard_backup_review(
 		platform::AppPrivatePaths paths, std::filesystem::path staged_root,
 		Completion completion) {
@@ -346,7 +362,8 @@ private:
 		std::variant<PendingStagingJob, DirectImportJob, ItemSaveJob,
 					 StorageSaveJob, PhotoEditJob, JpegExportJob,
 					 BackupExportJob, BackupImportStagingJob,
-					 BackupImportReplacementJob, DiscardReviewJob>
+					 BackupImportReplacementJob, DiscardReviewJob,
+					 LocalCatalogJob>
 			value;
 		Completion completion;
 	};
@@ -612,6 +629,14 @@ private:
 						.keep_extracted_catalog =
 							concrete_job.keep_extracted_catalog},
 					progress, cancellation);
+			} else if constexpr (std::same_as<JobType, LocalCatalogJob>) {
+				if (!concrete_job.selection)
+					return catalog::find_local_catalogs(
+						concrete_job.paths, identifiers, operation_gate,
+						progress, cancellation);
+				return catalog::review_local_catalog(
+					concrete_job.paths, *concrete_job.selection, identifiers,
+					clock, operation_gate, progress, cancellation);
 			} else if constexpr (std::same_as<JobType, DiscardReviewJob>) {
 				return catalog::discard_import_staging(concrete_job.paths,
 													   concrete_job.staged_root,
@@ -824,6 +849,13 @@ OperationRunner::Submission OperationRunner::submit_backup_import_staging(
 	BackupImportStagingSessionRequest request, Completion completion) {
 	return impl->submit_backup_import_staging(std::move(request),
 											  std::move(completion));
+}
+
+OperationRunner::Submission OperationRunner::submit_local_catalog(
+	platform::AppPrivatePaths paths,
+	std::optional<catalog::LocalCatalogCopy> selection, Completion completion) {
+	return impl->submit_local_catalog(std::move(paths), std::move(selection),
+									  std::move(completion));
 }
 
 OperationRunner::Submission OperationRunner::submit_discard_backup_review(

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Catalog/LocalCatalogCopies.hpp"
 #include "Catalog/PhotoExport.hpp"
 #include "Core/Clock.hpp"
 #include "Core/OperationGate.hpp"
@@ -28,6 +29,8 @@ enum class ShellOperationJobType : std::uint8_t {
 	BackupImportStaging,
 	BackupImportReplacement,
 	DiscardBackupReview,
+	FindLocalCopies,
+	ReviewLocalCopy,
 };
 
 enum class ShellOperationState : std::uint8_t {
@@ -90,7 +93,8 @@ public:
 		ItemSaveWithPendingPhotosResult, StorageSaveWithPendingPhotosResult,
 		catalog::PhotoExportResult, BackupExportSessionResult,
 		BackupImportStagingSessionResult, BackupImportReplacementSessionResult,
-		core::OperationResult>;
+		core::OperationResult, catalog::LocalCatalogList,
+		catalog::BackupImportStagingResult>;
 	struct CompletionResult final {
 		ShellOperationJobType job_type;
 		std::uint64_t generation{};
@@ -140,6 +144,10 @@ public:
 		Completion completion);
 	[[nodiscard]] Submission submit_backup_import_staging(
 		BackupImportStagingSessionRequest request, Completion completion);
+	[[nodiscard]] Submission submit_local_catalog(
+		platform::AppPrivatePaths paths,
+		std::optional<catalog::LocalCatalogCopy> selection,
+		Completion completion);
 	[[nodiscard]] Submission submit_discard_backup_review(
 		platform::AppPrivatePaths paths, std::filesystem::path staged_root,
 		Completion completion);
