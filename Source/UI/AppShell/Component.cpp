@@ -940,7 +940,8 @@ void Component::schedule_content_refresh() {
 }
 
 void Component::timerCallback() {
-	refresh_all();
+	stopTimer();
+	refresh_content();
 }
 
 void Component::refresh_all() {
