@@ -526,3 +526,30 @@ TEST_CASE("New forms always return to the screen that launched them",
 		CHECK(harness.route.form_return_destination == origin);
 	}
 }
+
+TEST_CASE(
+	"A collision releases a reserved ID so the next save can safely retry",
+	"[edit-coordinator][collision]") {
+	juce::ScopedJuceInitialiser_GUI juce_initialiser;
+	CoordinatorHarness harness{"shuba-retry-conflict"};
+	const auto storage = harness.create_storage();
+	harness.coordinator->open_new_storage_form(std::nullopt);
+	harness.editors.storage_name_editor.setText("Room",
+												juce::dontSendNotification);
+	harness.editors.storage_type_editor.setText("room",
+												juce::dontSendNotification);
+	harness.storage_form.draft.reserved_new_id = storage;
+	harness.coordinator->save_storage_form();
+	REQUIRE_FALSE(harness.storage_form.draft.reserved_new_id);
+	CHECK(harness.route.destination == shuba::ui::RootDestination::StorageForm);
+	REQUIRE(harness.session.repository.storages.size() == 1);
+	CHECK(harness.session.repository.storages.front().record.display_name
+		  == "Shelf");
+	harness.identifiers.script_stable_identifier("new-room");
+	harness.coordinator->save_storage_form();
+	CHECK(harness.route.destination
+		  == shuba::ui::RootDestination::StorageDetail);
+	REQUIRE(harness.session.repository.storages.size() == 2);
+	REQUIRE(harness.route.selected_storage_id);
+	CHECK(harness.route.selected_storage_id->value() == "new-room");
+}

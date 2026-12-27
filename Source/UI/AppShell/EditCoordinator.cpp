@@ -12,6 +12,17 @@
 
 namespace shuba::ui {
 namespace {
+// A draft reserves an identifier only while awaiting confirmation. A failed
+// retry (including an ID collision) must not permanently pin the draft to it.
+template<typename Draft>
+void update_draft_identity(Draft& draft, const EntityEditResult& result) {
+	draft.reserved_new_id = result.warning_acknowledgement_required
+								? result.saved_record_id
+								: std::nullopt;
+	if (result.succeeded() && result.saved_record_id)
+		draft.existing_id = result.saved_record_id;
+}
+
 void append_entity_diagnostics_to_core_feedback(
 	std::vector<core::Diagnostic>& target,
 	const std::vector<EntityEditDiagnostic>& diagnostics) {
@@ -153,10 +164,7 @@ void EditCoordinator::save_item_form() {
 							item_form.draft);
 		if (result.warning_acknowledgement_required)
 			item_form.draft.warning_acknowledged = true;
-		if (result.warning_acknowledgement_required && result.saved_record_id)
-			item_form.draft.reserved_new_id = result.saved_record_id;
-		if (result.succeeded())
-			item_form.draft.existing_id = result.saved_record_id;
+		update_draft_identity(item_form.draft, result);
 		apply_entity_edit_result(std::move(result));
 		return;
 	}
@@ -187,13 +195,7 @@ void EditCoordinator::save_item_form() {
 				std::move(completion.value));
 		if (result.warning_acknowledgement_required())
 			item_form.draft.warning_acknowledged = true;
-		if (result.warning_acknowledgement_required()
-			&& result.save_result.saved_record_id) {
-			item_form.draft.reserved_new_id =
-				result.save_result.saved_record_id;
-		}
-		if (result.item_saved())
-			item_form.draft.existing_id = result.save_result.saved_record_id;
+		update_draft_identity(item_form.draft, result.save_result);
 		apply_item_save_with_pending_photos_result(std::move(result));
 		if (complete_shell_operation_handler)
 			complete_shell_operation_handler();
@@ -232,10 +234,7 @@ void EditCoordinator::save_storage_form() {
 							   storage_form.draft);
 		if (result.warning_acknowledgement_required)
 			storage_form.archive_warning_acknowledged = true;
-		if (result.warning_acknowledgement_required && result.saved_record_id)
-			storage_form.draft.reserved_new_id = result.saved_record_id;
-		if (result.succeeded())
-			storage_form.draft.existing_id = result.saved_record_id;
+		update_draft_identity(storage_form.draft, result);
 		apply_entity_edit_result(std::move(result));
 		return;
 	}
@@ -266,13 +265,7 @@ void EditCoordinator::save_storage_form() {
 				std::move(completion.value));
 		if (result.warning_acknowledgement_required())
 			storage_form.archive_warning_acknowledged = true;
-		if (result.warning_acknowledgement_required()
-			&& result.save_result.saved_record_id) {
-			storage_form.draft.reserved_new_id =
-				result.save_result.saved_record_id;
-		}
-		if (result.storage_saved())
-			storage_form.draft.existing_id = result.save_result.saved_record_id;
+		update_draft_identity(storage_form.draft, result.save_result);
 		apply_storage_save_with_pending_photos_result(std::move(result));
 		if (complete_shell_operation_handler)
 			complete_shell_operation_handler();
@@ -312,7 +305,7 @@ void EditCoordinator::apply_entity_edit_result(
 	const std::optional<core::StableIdentifier> saved_storage_id =
 		storage_form.draft.existing_id;
 	session = std::move(result.session);
-	if (invalidate_all_previews_handler)
+	if (result.metadata_changed && invalidate_all_previews_handler)
 		invalidate_all_previews_handler();
 	feedback.edit_message = result.metadata_changed ? "Saved." : "No changes.";
 	feedback.edit_diagnostics.clear();
