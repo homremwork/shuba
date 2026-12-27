@@ -583,10 +583,14 @@ JuceAndroidDocumentExportService::request_export_destination_selection(
 
 	const std::string suggested_file_name = sanitize_platform_file_name(
 		request.suggested_file_name, "shuba-export");
+	// JUCE requires an absolute File even when Android only needs a suggested
+	// title. The destination still comes exclusively from CREATE_DOCUMENT.
+	const auto suggestion =
+		juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+			.getChildFile(juce::String{suggested_file_name});
 	active_chooser			= std::make_unique<ActiveChooser>();
 	active_chooser->chooser = std::make_unique<juce::FileChooser>(
-		juce::String{"Create document for " + request.purpose},
-		juce::File{juce::String{suggested_file_name}},
+		juce::String{"Create document for " + request.purpose}, suggestion,
 		juce::String{file_patterns_for_mime_types({request.mime_type})}, true);
 	active_chooser->chooser->launchAsync(
 		juce::FileBrowserComponent::saveMode

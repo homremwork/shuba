@@ -204,12 +204,16 @@ std::string suggested_jpeg_export_file_name(
 	if (photo == nullptr)
 		return "photo.jpg";
 
-	const std::string owner_name =
-		owner_display_name_for_photo(state, photo->record);
 	const std::size_t position = owner_photo_position(state, photo->record);
-	return platform::sanitize_platform_file_name(
-		owner_name + "-photo-" + std::to_string(position) + ".jpg",
-		"photo.jpg");
+	const std::string suffix   = "-photo-" + std::to_string(position) + ".jpg";
+	std::string stem		   = platform::sanitize_platform_file_name(
+		  owner_display_name_for_photo(state, photo->record), "shuba");
+	// Reserve the ordinal and extension even for very long item names.
+	const auto limit =
+		platform::maximum_platform_file_name_length - suffix.size();
+	if (stem.size() > limit)
+		stem.resize(limit);
+	return stem + suffix;
 }
 
 PhotoExportUseCase::PhotoExportUseCase(

@@ -299,6 +299,27 @@ TEST_CASE(
 		== "Export-Owner-photo-1.jpg");
 }
 
+TEST_CASE("B14 JPEG suggestions keep the photo number and extension",
+		  "[b14][photo-export][filename]") {
+	auto item		 = make_item("item-long-name");
+	const auto photo = make_photo("photo-export", item.record.id);
+	for (const auto& owner_name :
+		 {std::string(220, 'A'), std::string{"../.../"},
+		  std::string{"Красная шуба"}}) {
+		CAPTURE(owner_name);
+		item.record.display_name = owner_name;
+		const auto state		 = state_with_photo(item, photo, {});
+		const auto name = shuba::catalog::suggested_jpeg_export_file_name(
+			state, photo.record.id);
+		REQUIRE(name.size()
+				<= shuba::platform::maximum_platform_file_name_length);
+		REQUIRE(name.ends_with("-photo-1.jpg"));
+		REQUIRE(std::filesystem::path{name}.filename() == name);
+		REQUIRE(shuba::platform::sanitize_platform_file_name(name, "fallback")
+				== name);
+	}
+}
+
 TEST_CASE("B14 JPEG export failure leaves destination and metadata unchanged",
 		  "[b14][photo-export][failure]") {
 	using shuba::catalog::PhotoExportRequest;

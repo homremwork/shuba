@@ -383,6 +383,7 @@ struct DocumentDestinationDescriptor final {
 	bool transient							= true);
 [[nodiscard]] DocumentDestinationDescriptor make_opaque_document_destination(
 	std::string opaque_handle, std::string display_name = {});
+inline constexpr std::size_t maximum_platform_file_name_length = 96U;
 [[nodiscard]] std::string sanitize_platform_file_name(
 	std::string_view text, std::string_view fallback);
 [[nodiscard]] std::string file_extension_or_empty(

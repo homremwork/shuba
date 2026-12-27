@@ -424,9 +424,8 @@ std::string sanitize_platform_file_name(std::string_view text,
 	while (!result.empty() && (result.back() == '.' || result.back() == '-'))
 		result.pop_back();
 
-	constexpr std::size_t maximum_file_name_length = 96U;
-	if (result.size() > maximum_file_name_length)
-		result.resize(maximum_file_name_length);
+	if (result.size() > maximum_platform_file_name_length)
+		result.resize(maximum_platform_file_name_length);
 	while (!result.empty() && (result.back() == '.' || result.back() == '-'))
 		result.pop_back();
 
