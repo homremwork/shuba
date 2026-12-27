@@ -513,3 +513,140 @@ TEST_CASE(
 		storage_archived.session, make_id("storage-archive"),
 		shuba::domain::PhotoOwnerType::Storage));
 }
+
+TEST_CASE("B18 unchanged saves preserve on-disk bytes and update ordering",
+		  "[b18][edits][unchanged]") {
+	using namespace shuba;
+	TemporaryDirectory temporary{"shuba-b18-noop"};
+	platform::LinuxFakePathProvider paths{temporary.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	core::ManualClock clock{core::EpochMilliseconds{1000}};
+	auto session = load_session(paths, identifiers, clock);
+	REQUIRE(session.ready_for_browsing());
+	ui::StorageDraft storage{.display_name = "Home", .storage_type = "room"};
+	const auto created = ui::save_storage_draft(
+		edit_request(session, identifiers, clock), storage);
+	REQUIRE(created.succeeded());
+	storage.existing_id = created.saved_record_id;
+	ui::ItemDraft item{.display_name		 = "Coat",
+					   .category			 = "clothing",
+					   .storage_id			 = storage.existing_id,
+					   .warning_acknowledged = true};
+	const auto added = ui::save_item_draft(
+		edit_request(created.session, identifiers, clock), item);
+	REQUIRE(added.succeeded());
+	session							  = added.session;
+	item.existing_id				  = added.saved_record_id;
+	item.pending_photo_import_planned = true;
+	const auto data			   = session.paths->active_catalog_root / "data";
+	const auto before_items	   = read_text(data / "items.jsonl");
+	const auto before_storages = read_text(data / "storages.jsonl");
+	clock.advance_by(core::EpochMilliseconds{9000});
+	item.display_name = "  Coat ";
+	const auto same =
+		ui::save_item_draft(edit_request(session, identifiers, clock), item);
+	REQUIRE(same.succeeded());
+	CHECK_FALSE(same.metadata_changed);
+	CHECK(same.saved_record_id == item.existing_id);
+	CHECK(only_item(same.session).record.timestamps
+		  == only_item(session).record.timestamps);
+	CHECK(read_text(data / "items.jsonl") == before_items);
+	const auto unchanged = ui::save_storage_draft(
+		edit_request(session, identifiers, clock), storage);
+	REQUIRE(unchanged.succeeded());
+	CHECK_FALSE(unchanged.metadata_changed);
+	CHECK(unchanged.saved_record_id == storage.existing_id);
+	CHECK(only_storage(unchanged.session).record.timestamps
+		  == only_storage(session).record.timestamps);
+	CHECK(read_text(data / "storages.jsonl") == before_storages);
+}
+
+TEST_CASE(
+	"B18 new or previously reserved identifiers never overwrite an existing "
+	"record",
+	"[b18][edits][collision]") {
+	using namespace shuba;
+	TemporaryDirectory temporary{"shuba-b18-collision"};
+	platform::LinuxFakePathProvider paths{temporary.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	core::ManualClock clock{core::EpochMilliseconds{1000}};
+	auto session = load_session(paths, identifiers, clock);
+	REQUIRE(session.ready_for_browsing());
+	const auto created =
+		ui::save_storage_draft(edit_request(session, identifiers, clock),
+							   {.display_name = "Box", .storage_type = "box"});
+	REQUIRE(created.succeeded());
+	const auto added =
+		ui::save_item_draft(edit_request(created.session, identifiers, clock),
+							{.display_name		   = "Gloves",
+							 .category			   = "clothing",
+							 .warning_acknowledged = true});
+	REQUIRE(added.succeeded());
+	session = added.session;
+	ui::StorageDraft storage{.display_name = "Replacement",
+							 .storage_type = "shelf"};
+	ui::ItemDraft item{.display_name		 = "New",
+					   .category			 = "clothing",
+					   .warning_acknowledged = true};
+	SECTION("returning from a save warning") {
+		item.reserved_new_id	= added.saved_record_id;
+		storage.reserved_new_id = created.saved_record_id;
+	}
+	SECTION("newly generated identifiers") {
+		identifiers.script_stable_identifier(added.saved_record_id->value());
+		identifiers.script_stable_identifier(created.saved_record_id->value());
+	}
+	const auto conflict =
+		ui::save_item_draft(edit_request(session, identifiers, clock), item);
+	CHECK(conflict.failed());
+	CHECK_FALSE(conflict.metadata_changed);
+	CHECK_FALSE(conflict.saved_record_id);
+	CHECK(only_item(conflict.session).record.display_name == "Gloves");
+	const auto storage_conflict = ui::save_storage_draft(
+		edit_request(session, identifiers, clock), storage);
+	CHECK(storage_conflict.failed());
+	CHECK_FALSE(storage_conflict.metadata_changed);
+	CHECK_FALSE(storage_conflict.saved_record_id);
+	const auto reopened = load_session(paths, identifiers, clock);
+	CHECK(only_item(reopened).record.display_name == "Gloves");
+	CHECK(only_storage(reopened).record.display_name == "Box");
+}
+
+TEST_CASE(
+	"B18 correcting an archived storage neither repeats the warning nor moves "
+	"its timestamp backwards",
+	"[b18][edits][archive]") {
+	using namespace shuba;
+	TemporaryDirectory temporary{"shuba-b18-archived-edit"};
+	platform::LinuxFakePathProvider paths{temporary.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	core::ManualClock clock{core::EpochMilliseconds{10000}};
+	const auto loaded = load_session(paths, identifiers, clock);
+	ui::StorageDraft storage{.display_name = "Home", .storage_type = "room"};
+	const auto created = ui::save_storage_draft(
+		edit_request(loaded, identifiers, clock), storage);
+	REQUIRE(created.succeeded());
+	storage.existing_id = created.saved_record_id;
+	const auto child =
+		ui::save_item_draft(edit_request(created.session, identifiers, clock),
+							{.display_name		   = "Coat",
+							 .category			   = "clothing",
+							 .storage_id		   = created.saved_record_id,
+							 .warning_acknowledged = true});
+	REQUIRE(child.succeeded());
+	const auto archived = ui::archive_storage_in_session(
+		edit_request(child.session, identifiers, clock), *storage.existing_id,
+		true);
+	REQUIRE(archived.succeeded());
+	clock.set_now(core::EpochMilliseconds{5000});
+	storage.lifecycle_status = domain::StorageLifecycleStatus::Archived;
+	storage.location		 = "Basement";
+	const auto corrected	 = ui::save_storage_draft(
+		edit_request(archived.session, identifiers, clock), storage);
+	REQUIRE(corrected.succeeded());
+	CHECK(corrected.metadata_changed);
+	CHECK_FALSE(corrected.warning_acknowledgement_required);
+	const auto& updated = only_storage(corrected.session).record;
+	CHECK(updated.location == "Basement");
+	CHECK(updated.timestamps.updated_at == core::EpochMilliseconds{10000});
+}

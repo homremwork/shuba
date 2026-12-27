@@ -465,6 +465,32 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 
 		core::StableIdentifier photo_id = identifiers.next_stable_identifier();
 		photo_result.photo_id			= photo_id;
+		const auto media_path =
+			photo_media_path(request.paths.active_catalog_root, photo_id);
+		std::error_code status_error;
+		const auto status =
+			std::filesystem::symlink_status(media_path, status_error);
+		// Check both sides. A missing file can still have a live record,
+		// and an orphaned file may be the only surviving copy of a photo.
+		if (status.type() != std::filesystem::file_type::not_found
+			|| (status_error
+				&& status_error != std::errc::no_such_file_or_directory)
+			|| std::ranges::any_of(committed_photos,
+								   [&photo_id](const auto& saved) {
+			return saved.record.id == photo_id;
+		})) {
+			mark_failed(photo_result,
+						core::OperationResultCategory::ValidationFailure);
+			append_diagnostic(
+				summary, photo_result,
+				make_diagnostic(core::DiagnosticSeverity::ActionValidationError,
+								"photo_import_identity_collision",
+								"A unique destination for this photo could not "
+								"be reserved.",
+								photo_id.value()));
+			summary.photos.push_back(std::move(photo_result));
+			continue;
+		}
 		const std::string staged_name = platform::make_staged_content_file_name(
 			"photo-source", operation.context().operation_id, index + 1U,
 			photo_result.source_display_name);
@@ -568,8 +594,6 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 			continue;
 		}
 
-		const std::filesystem::path media_path =
-			photo_media_path(request.paths.active_catalog_root, photo_id);
 		photo_result.media_path = media_path;
 		platform::PlatformValueResult<platform::MediaWriteResult> encoded =
 			codec.encode_internal_photo(

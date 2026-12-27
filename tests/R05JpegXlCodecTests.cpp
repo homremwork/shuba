@@ -199,3 +199,27 @@ TEST_CASE("R05 real JPEG XL codec preserves cancellation before work",
 	REQUIRE_FALSE(std::filesystem::exists(output_path));
 	REQUIRE(progress.events().empty());
 }
+
+TEST_CASE(
+	"R05 a JPEG XL encode cannot truncate a different photo at its destination",
+	"[r05][jpeg-xl][collision]") {
+	using namespace shuba::platform;
+	TemporaryDirectory temporary{"shuba-r05-exclusive-create"};
+	const auto output = temporary.path() / "existing.jxl";
+	std::ofstream{output, std::ios::binary} << "original";
+	JpegXlInternalPhotoCodec codec;
+	ProgressCollector progress;
+	NeverCancelledToken cancellation;
+	const PlatformOperationContext context{
+		.operation_id	= operation_id("operation-exclusive"),
+		.operation_type = ProgressOperationType::PhotoImport};
+	const auto result = codec.encode_internal_photo(
+		{.pixels	  = test_pixels(),
+		 .output_path = output,
+		 .settings	  = default_internal_photo_encode_settings()},
+		context, progress, cancellation);
+	CHECK(result.failed());
+	std::string contents;
+	std::ifstream{output, std::ios::binary} >> contents;
+	CHECK(contents == "original");
+}

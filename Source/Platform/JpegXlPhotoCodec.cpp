@@ -217,7 +217,9 @@ template<class Value>
 							error.message()));
 	}
 
-	std::ofstream output{output_path, std::ios::binary | std::ios::trunc};
+	// Photo media is immutable. A concurrent create must fail without
+	// truncating a file we do not own, even after an import preflight.
+	std::ofstream output{output_path, std::ios::binary | std::ios::noreplace};
 	if (!output) {
 		return platform_value_failure<MediaWriteResult>(
 			core::OperationResultCategory::TemporaryStorageFailure,
@@ -229,8 +231,9 @@ template<class Value>
 
 	output.write(reinterpret_cast<const char*>(bytes.data()),
 				 static_cast<std::streamsize>(bytes.size()));
-	output.flush();
+	output.close();
 	if (!output) {
+		std::filesystem::remove(output_path, error);
 		return platform_value_failure<MediaWriteResult>(
 			core::OperationResultCategory::TemporaryStorageFailure,
 			make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,

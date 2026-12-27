@@ -178,6 +178,21 @@ validate_storage_required_fields(const domain::StorageRecord& storage) {
 		"Storage display name and storage type are required before saving.");
 }
 
+// Keep the schema and creation time even when editing imported data. Compare
+// before advancing the clock so a no-op cannot change the sort order or rotate
+// the last known good metadata copy.
+template<typename Record>
+[[nodiscard]] bool prepare_update(Record& candidate, const Record& previous) {
+	const auto now			 = candidate.timestamps.updated_at;
+	candidate.timestamps	 = previous.timestamps;
+	candidate.schema_version = previous.schema_version;
+	if (candidate == previous)
+		return false;
+	candidate.timestamps.updated_at =
+		std::max(now, previous.timestamps.updated_at);
+	return true;
+}
+
 void append_item_save_nudges(EntityEditResult& result,
 							 const CatalogSessionState& session,
 							 const ItemDraft& draft,
@@ -380,15 +395,33 @@ EntityEditResult save_item_draft(const EntityEditRequest& request,
 		}
 	}
 
-	std::vector<persistence::ItemEnvelope> candidate_items =
-		request.current_session.repository.items;
+	const auto& repository		 = request.current_session.repository;
 	const bool draft_is_existing = draft.existing_id.has_value();
 	const core::StableIdentifier item_id =
 		draft_is_existing		? *draft.existing_id
 		: draft.reserved_new_id ? *draft.reserved_new_id
 								: request.identifiers.next_stable_identifier();
-	if (!draft_is_existing)
-		result.saved_record_id = item_id;
+	const auto existing = repository.item_index_by_id.find(item_id.value());
+	if (draft_is_existing && existing == repository.item_index_by_id.end()) {
+		result.category = core::OperationResultCategory::ValidationFailure;
+		append_edit_diagnostic(
+			result, make_entity_diagnostic(
+						core::DiagnosticSeverity::ActionValidationError,
+						"item_not_found",
+						"Existing item cannot be edited because it is missing.",
+						item_id.value()));
+		return result;
+	}
+	if (!draft_is_existing && existing != repository.item_index_by_id.end()) {
+		result.category = core::OperationResultCategory::ValidationFailure;
+		append_edit_diagnostic(
+			result, make_entity_diagnostic(
+						core::DiagnosticSeverity::ActionValidationError,
+						"item_id_conflict",
+						"This identifier already belongs to a saved item.",
+						item_id.value()));
+		return result;
+	}
 	const core::EpochMilliseconds now = request.clock.now();
 	domain::ItemRecord item{
 		.id			  = item_id,
@@ -403,31 +436,6 @@ EntityEditResult save_item_draft(const EntityEditRequest& request,
 		.finance	  = draft.finance,
 		.timestamps =
 			domain::RecordTimestamps{.created_at = now, .updated_at = now}};
-	persistence::UnknownFields unknown_fields;
-	bool replaced_existing = false;
-	for (persistence::ItemEnvelope& existing : candidate_items) {
-		if (existing.record.id == item_id) {
-			item.timestamps.created_at = existing.record.timestamps.created_at;
-			unknown_fields			   = existing.unknown_fields;
-			existing				   = persistence::ItemEnvelope{
-				.record = item, .unknown_fields = std::move(unknown_fields)};
-			replaced_existing = true;
-			break;
-		}
-	}
-	if (draft_is_existing && !replaced_existing) {
-		result.category = core::OperationResultCategory::ValidationFailure;
-		append_edit_diagnostic(
-			result, make_entity_diagnostic(
-						core::DiagnosticSeverity::ActionValidationError,
-						"item_not_found",
-						"Existing item cannot be edited because it is missing.",
-						item_id.value()));
-		return result;
-	}
-	if (!replaced_existing)
-		candidate_items.push_back(persistence::ItemEnvelope{.record = item});
-
 	if (std::optional<EntityEditDiagnostic> diagnostic =
 			validate_item_required_fields(item)) {
 		result.category = core::OperationResultCategory::ValidationFailure;
@@ -435,6 +443,14 @@ EntityEditResult save_item_draft(const EntityEditRequest& request,
 		return result;
 	}
 
+	if (draft_is_existing
+		&& !prepare_update(item, repository.items[existing->second].record)) {
+		result.saved_record_id = item_id;
+		return result;
+	}
+
+	if (!draft_is_existing)
+		result.saved_record_id = item_id;
 	if (!draft.warning_acknowledged) {
 		append_item_save_nudges(result, request.current_session, draft,
 								item_id);
@@ -443,6 +459,13 @@ EntityEditResult save_item_draft(const EntityEditRequest& request,
 			return result;
 		}
 	}
+
+	auto candidate_items = repository.items;
+	if (draft_is_existing)
+		candidate_items[existing->second].record = std::move(item);
+	else
+		candidate_items.push_back(
+			persistence::ItemEnvelope{.record = std::move(item)});
 
 	if (std::optional<EntityEditDiagnostic> diagnostic = commit_item_records(
 			result, request, candidate_items, active_catalog_root)) {
@@ -505,15 +528,36 @@ EntityEditResult save_storage_draft(const EntityEditRequest& request,
 		}
 	}
 
-	std::vector<persistence::StorageEnvelope> candidate_storages =
-		request.current_session.repository.storages;
+	const auto& repository		 = request.current_session.repository;
 	const bool draft_is_existing = draft.existing_id.has_value();
 	const core::StableIdentifier storage_id =
 		draft_is_existing		? *draft.existing_id
 		: draft.reserved_new_id ? *draft.reserved_new_id
 								: request.identifiers.next_stable_identifier();
-	if (!draft_is_existing)
-		result.saved_record_id = storage_id;
+	const auto existing =
+		repository.storage_index_by_id.find(storage_id.value());
+	if (draft_is_existing && existing == repository.storage_index_by_id.end()) {
+		result.category = core::OperationResultCategory::ValidationFailure;
+		append_edit_diagnostic(
+			result,
+			make_entity_diagnostic(
+				core::DiagnosticSeverity::ActionValidationError,
+				"storage_not_found",
+				"Existing storage cannot be edited because it is missing.",
+				storage_id.value()));
+		return result;
+	}
+	if (!draft_is_existing
+		&& existing != repository.storage_index_by_id.end()) {
+		result.category = core::OperationResultCategory::ValidationFailure;
+		append_edit_diagnostic(
+			result, make_entity_diagnostic(
+						core::DiagnosticSeverity::ActionValidationError,
+						"storage_id_conflict",
+						"This identifier already belongs to a saved storage.",
+						storage_id.value()));
+		return result;
+	}
 	const core::EpochMilliseconds now = request.clock.now();
 	domain::StorageRecord storage{
 		.id				   = storage_id,
@@ -526,35 +570,6 @@ EntityEditResult save_storage_draft(const EntityEditRequest& request,
 		.lifecycle_status  = draft.lifecycle_status,
 		.timestamps =
 			domain::RecordTimestamps{.created_at = now, .updated_at = now}};
-	persistence::UnknownFields unknown_fields;
-	bool replaced_existing = false;
-	for (persistence::StorageEnvelope& existing : candidate_storages) {
-		if (existing.record.id == storage_id) {
-			storage.timestamps.created_at =
-				existing.record.timestamps.created_at;
-			unknown_fields = existing.unknown_fields;
-			existing	   = persistence::StorageEnvelope{
-				.record = storage, .unknown_fields = std::move(unknown_fields)};
-			replaced_existing = true;
-			break;
-		}
-	}
-	if (draft_is_existing && !replaced_existing) {
-		result.category = core::OperationResultCategory::ValidationFailure;
-		append_edit_diagnostic(
-			result,
-			make_entity_diagnostic(
-				core::DiagnosticSeverity::ActionValidationError,
-				"storage_not_found",
-				"Existing storage cannot be edited because it is missing.",
-				storage_id.value()));
-		return result;
-	}
-	if (!replaced_existing) {
-		candidate_storages.push_back(
-			persistence::StorageEnvelope{.record = storage});
-	}
-
 	if (std::optional<EntityEditDiagnostic> diagnostic =
 			validate_storage_required_fields(storage)) {
 		result.category = core::OperationResultCategory::ValidationFailure;
@@ -562,18 +577,34 @@ EntityEditResult save_storage_draft(const EntityEditRequest& request,
 		return result;
 	}
 	if (std::optional<EntityEditDiagnostic> diagnostic =
-			validate_storage_parent(draft, storage_id, candidate_storages)) {
+			validate_storage_parent(draft, storage_id, repository.storages)) {
 		result.category = core::OperationResultCategory::ValidationFailure;
 		append_edit_diagnostic(result, std::move(*diagnostic));
 		return result;
 	}
-	if (std::optional<EntityEditDiagnostic> diagnostic =
-			storage_archive_warning(request.current_session, storage_id,
-									draft)) {
-		result.warning_acknowledgement_required = true;
-		append_edit_diagnostic(result, std::move(*diagnostic));
+	if (draft_is_existing
+		&& !prepare_update(storage,
+						   repository.storages[existing->second].record)) {
+		result.saved_record_id = storage_id;
 		return result;
 	}
+
+	if (draft_is_existing
+		&& !domain::is_archived(repository.storages[existing->second].record)) {
+		if (auto diagnostic = storage_archive_warning(request.current_session,
+													  storage_id, draft)) {
+			result.warning_acknowledgement_required = true;
+			append_edit_diagnostic(result, std::move(*diagnostic));
+			return result;
+		}
+	}
+
+	auto candidate_storages = repository.storages;
+	if (draft_is_existing)
+		candidate_storages[existing->second].record = std::move(storage);
+	else
+		candidate_storages.push_back(
+			persistence::StorageEnvelope{.record = std::move(storage)});
 
 	if (std::optional<EntityEditDiagnostic> diagnostic = commit_storage_records(
 			result, request, candidate_storages, active_catalog_root)) {

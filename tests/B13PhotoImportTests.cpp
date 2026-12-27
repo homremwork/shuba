@@ -543,3 +543,90 @@ TEST_CASE("B13 mixed success import keeps successful photos per source",
 		std::filesystem::exists(harness.paths.active_catalog_root
 								/ "media/photos/photo-imported-source.jxl"));
 }
+
+TEST_CASE(
+	"B13 photo identity collisions do not replace or clean up unrelated media",
+	"[b13][photo-import][collision]") {
+	using namespace shuba;
+	ImportHarness harness;
+	const auto source = harness.temporary.path() / "incoming.png";
+	const auto media =
+		harness.paths.active_catalog_root / "media/photos/photo-saved.jxl";
+	const auto item = make_item("item-owner");
+	write_text(source, "source");
+	auto state	  = state_with_item(item);
+	bool has_file = true;
+	SECTION("existing record and media") {
+		state = state_with_item(
+			item, {make_photo("photo-saved", item.record.id, 1000, true)},
+			{"media/photos/photo-saved.jxl"});
+	}
+	SECTION("orphaned media without a record") {
+		CHECK(state.photos.empty());
+	}
+	SECTION("record whose media is missing") {
+		state = state_with_item(
+			item, {make_photo("photo-saved", item.record.id, 1000, true)});
+		has_file = false;
+	}
+	if (has_file)
+		write_text(media, "keep me");
+	harness.identifiers.script_stable_identifier("photo-saved");
+	const auto result = harness.use_case().import_photos(
+		{.current_state = state,
+		 .paths			= harness.paths,
+		 .owner = {.type = domain::PhotoOwnerType::Item, .id = item.record.id},
+		 .sources = {platform::make_local_file_source(source, "new.png")},
+		 .create_previous_copy = false},
+		harness.progress, harness.cancellation);
+	CHECK(result.failure_count == 1);
+	CHECK(result.success_count == 0);
+	CHECK_FALSE(result.metadata_changed);
+	REQUIRE(result.photos.size() == 1);
+	CHECK_FALSE(result.photos.front().media_written);
+	CHECK(has_diagnostic_code(result.diagnostics,
+							  "photo_import_identity_collision"));
+	CHECK(std::filesystem::exists(media) == has_file);
+	if (has_file && std::filesystem::exists(media))
+		CHECK(read_text(media) == "keep me");
+	CHECK_FALSE(std::filesystem::exists(harness.paths.active_catalog_root
+										/ "data/photos.jsonl"));
+}
+
+TEST_CASE(
+	"B13 a repeated identifier cannot undo an earlier photo from the same "
+	"batch",
+	"[b13][photo-import][collision]") {
+	using namespace shuba;
+	ImportHarness harness;
+	const auto source = harness.temporary.path() / "incoming.png";
+	const auto item	  = make_item("item-owner");
+	write_text(source, "source");
+	const auto selected =
+		platform::make_local_file_source(source, "source.png");
+	harness.identifiers.script_stable_identifier("photo-first");
+	harness.identifiers.script_stable_identifier("photo-first");
+	harness.identifiers.script_stable_identifier("photo-last");
+	const auto result = harness.use_case().import_photos(
+		{.current_state = state_with_item(item),
+		 .paths			= harness.paths,
+		 .owner = {.type = domain::PhotoOwnerType::Item, .id = item.record.id},
+		 .sources			   = {selected, selected, selected},
+		 .create_previous_copy = false},
+		harness.progress, harness.cancellation);
+	CHECK(result.failure_count == 1);
+	CHECK(result.success_count == 2);
+	REQUIRE(result.photos.size() == 3);
+	CHECK(result.photos.front().metadata_committed);
+	CHECK_FALSE(result.photos[1].media_written);
+	CHECK(result.photos.back().metadata_committed);
+	CHECK(has_diagnostic_code(result.diagnostics,
+							  "photo_import_identity_collision"));
+	CHECK(read_text(harness.paths.active_catalog_root
+					/ "media/photos/photo-first.jxl")
+		  == "SHUBA-FAKE-JXL\n");
+	CHECK(result.updated_state.photos.size() == 2);
+	const auto& first = result.updated_state.photos.at(
+		result.updated_state.photo_index_by_id.at("photo-first"));
+	CHECK(first.record.is_main);
+}
