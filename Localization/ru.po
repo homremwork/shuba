@@ -2307,6 +2307,86 @@ msgctxt "guide.action.next"
 msgid "Next"
 msgstr "Далее"
 
+msgctxt "photo.deck.saved"
+msgid "Saved"
+msgstr "В каталоге"
+
+msgctxt "photo.deck.added"
+msgid "Added"
+msgstr "Новые"
+
+msgctxt "photo.deck.heading"
+msgid "Photos"
+msgstr "Фото"
+
+msgctxt "photo.deck.clear_all"
+msgid "Clear added photos"
+msgstr "Убрать все новые фото"
+
+msgctxt "photo.deck.keep_all"
+msgid "Keep added photos"
+msgstr "Оставить новые фото"
+
+msgctxt "photo.deck.clear_warning"
+msgid "Remove all new photos from this draft? Saved photos will stay in the catalog."
+msgstr "Убрать все новые фото из черновика? Сохранённые фото останутся в каталоге."
+
+msgctxt "photo.deck.delete_warning"
+msgid "Delete this saved photo now? Cancelling your other edits will not bring it back."
+msgstr "Удалить сохранённое фото сейчас? Отмена других правок его не вернёт."
+
+msgctxt "photo.deck.remove"
+msgid "Remove"
+msgstr "Убрать"
+
+msgctxt "photo.deck.cancel_main"
+msgid "Undo main choice"
+msgstr "Отменить выбор"
+
+msgctxt "photo.deck.new_main"
+msgid "Main on save"
+msgstr "Станет главным"
+
+msgctxt "photo.deck.broken"
+msgid "Photo unavailable"
+msgstr "Фото недоступно"
+
+msgctxt "photo.deck.failed"
+msgid "Could not add this file"
+msgstr "Не удалось добавить файл"
+
+msgctxt "photo.deck.change_main"
+msgid "Make main"
+msgstr "Сделать главным"
+
+msgctxt "photo.deck.main"
+msgid "Main"
+msgstr "Главное"
+
+msgctxt "guide.title.draft_main"
+msgid "Choose the cover before saving"
+msgstr "Выберите главное фото"
+
+msgctxt "guide.text.draft_main"
+msgid "With more than one photo, choose Make main under the one you want on the card. You can undo that choice before saving."
+msgstr "Если фото несколько, нажмите «Сделать главным» под нужным снимком. До сохранения выбор можно отменить."
+
+msgctxt "guide.title.draft_remove"
+msgid "Leave out one photo"
+msgstr "Уберите один снимок"
+
+msgctxt "guide.text.draft_remove"
+msgid "Remove takes this photo out of the draft. The original stays on your device."
+msgstr "Нажмите «Убрать», чтобы удалить этот снимок из черновика. Оригинал останется на устройстве."
+
+msgctxt "guide.title.draft_clear"
+msgid "Start the selection over"
+msgstr "Выберите снимки заново"
+
+msgctxt "guide.text.draft_clear"
+msgid "Clear added photos asks you to confirm. It leaves saved photos untouched. Use Back to keep the selection."
+msgstr "Прежде чем убрать все новые фото, приложение попросит подтверждение. Сохранённые снимки останутся. Нажмите «Назад», чтобы оставить выбранные фото."
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr "Операция уже выполняется."

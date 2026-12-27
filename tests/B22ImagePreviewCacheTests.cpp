@@ -1,9 +1,9 @@
 #include "Catalog/CatalogRepository.hpp"
 #include "Localization/Facade.hpp"
 #include "Platform/LinuxFakes.hpp"
+#include "ScreenHarness.hpp"
 #include "UI/AppShell/PreviewScheduler.hpp"
 #include "UI/Session/ImagePreviewSession.hpp"
-#include "UI/View/Primitives/PhotoManagement.hpp"
 #include "UI/View/Primitives/PhotoViewerPinchGesture.hpp"
 #include "UI/View/ScreenText.hpp"
 
@@ -489,97 +489,71 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"B22 managed photo deck constructs and resizes with stored and staged "
-	"photos",
+	"B22 mixed photo editor keeps saved and new groups separate across resize",
 	"[b22][image-preview][ui]") {
-	juce::ScopedJuceInitialiser_GUI gui;
-	std::vector<shuba::ui::CurrentPhotoCardEntry> current_entries;
-	current_entries.push_back(shuba::ui::CurrentPhotoCardEntry{
-		.photo_id	 = make_id("current-photo-main"),
-		.image		 = juce::Image{juce::Image::RGB, 8, 6, true},
-		.title		 = "Main photo",
-		.placeholder = "Main preview",
-		.state		 = shuba::ui::PreviewImageVisualState::Loaded,
-		.is_main	 = true,
-		.delete_confirmation_requested = false});
-	current_entries.push_back(shuba::ui::CurrentPhotoCardEntry{
-		.photo_id	 = make_id("current-photo-delete"),
-		.image		 = juce::Image{juce::Image::RGB, 8, 6, true},
-		.title		 = "Delete candidate",
-		.placeholder = "Delete preview",
-		.state		 = shuba::ui::PreviewImageVisualState::Loaded,
-		.is_main	 = false,
-		.delete_confirmation_requested = true});
-	std::vector<shuba::ui::StagedPhotoCardEntry> staged_entries;
-	staged_entries.push_back(shuba::ui::StagedPhotoCardEntry{
-		.source =
-			shuba::ui::PendingPhotoSource{
-				.source_index = 0U,
-				.display_name = "Pending candidate",
-				.status		  = shuba::ui::PendingPhotoStatus::Staged},
-		.image		 = juce::Image{juce::Image::RGB, 6, 8, true},
-		.placeholder = "Staged preview",
-		.state		 = shuba::ui::PreviewImageVisualState::Staged});
-
-	std::uint32_t select_current_calls{};
-	std::uint32_t select_staged_calls{};
-	std::uint32_t add_staged_calls{};
-	std::uint32_t clear_staged_calls{};
-	std::uint32_t remove_staged_calls{};
-	std::vector<shuba::core::StableIdentifier> set_main_calls;
-	std::vector<shuba::core::StableIdentifier> request_delete_calls;
-	std::vector<shuba::core::StableIdentifier> confirm_delete_calls;
-	std::uint32_t cancel_delete_calls{};
-	shuba::localization::Localization localization =
-		shuba::localization::make_localization(
-			shuba::localization::Language::English, {});
-	shuba::ui::ManagedPhotoDeckComponent deck{
-		shuba::ui::ManagedPhotoDeckModel{
-			.current_entries = std::move(current_entries),
-			.staged_entries	 = std::move(staged_entries),
-			.staged_selected = false,
-			.selected_index	 = 0U},
-		shuba::ui::ManagedPhotoDeckHandlers{
-			.select_current = [&select_current_calls](
-								  std::size_t) { ++select_current_calls; },
-			.select_staged =
-				[&select_staged_calls](std::size_t) { ++select_staged_calls; },
-			.add_staged	  = [&add_staged_calls] { ++add_staged_calls; },
-			.clear_staged = [&clear_staged_calls] { ++clear_staged_calls; },
-			.remove_staged =
-				[&remove_staged_calls](std::size_t) { ++remove_staged_calls; },
-			.set_main_current =
-				[&set_main_calls](shuba::core::StableIdentifier photo_id) {
-		set_main_calls.push_back(std::move(photo_id));
-	},
-			.request_delete_current =
-				[&request_delete_calls](
-					shuba::core::StableIdentifier photo_id) {
-		request_delete_calls.push_back(std::move(photo_id));
-	},
-			.confirm_delete_current =
-				[&confirm_delete_calls](
-					shuba::core::StableIdentifier photo_id) {
-		confirm_delete_calls.push_back(std::move(photo_id));
-	},
-			.cancel_delete_current =
-				[&cancel_delete_calls] { ++cancel_delete_calls; }},
-		localization};
-
-	deck.setSize(420, 410);
-	deck.resized();
-
-	REQUIRE(deck.getWidth() == 420);
-	REQUIRE(deck.getHeight() == 410);
-	REQUIRE(select_current_calls == 0U);
-	REQUIRE(select_staged_calls == 0U);
-	REQUIRE(add_staged_calls == 0U);
-	REQUIRE(clear_staged_calls == 0U);
-	REQUIRE(remove_staged_calls == 0U);
-	REQUIRE(set_main_calls.empty());
-	REQUIRE(request_delete_calls.empty());
-	REQUIRE(confirm_delete_calls.empty());
-	REQUIRE(cancel_delete_calls == 0U);
+	using namespace shuba;
+	test_support::ScreenHarness screen(localization::Language::English, 420);
+	const auto owner = make_id("item");
+	screen.load({.items	 = {{.record = {.id = owner, .display_name = "Coat"}}},
+				 .photos = {{.record = {.id = make_id("current-photo-main"),
+										.owner_id = owner,
+										.is_main  = true}},
+							{.record = {.id = make_id("current-photo-delete"),
+										.owner_id	= owner,
+										.sort_order = 1}}},
+				 .media	 = {.readable_photo_media_files = {
+								"media/photos/current-photo-main.jxl",
+								"media/photos/current-photo-delete.jxl"}}});
+	screen.route.destination	  = ui::RootDestination::ItemForm;
+	screen.item.mode			  = ui::FormMode::Edit;
+	screen.item.draft.existing_id = owner;
+	screen.item.pending_photos.push_back(
+		{.display_name	= "Pending candidate",
+		 .status		= ui::PendingPhotoStatus::Staged,
+		 .staged_source = platform::ContentSourceDescriptor{},
+		 .staged_path	= "new.jpg"});
+	int changes									   = 0;
+	screen.actions.request_add_pending_item_photos = [&] { ++changes; };
+	screen.actions.cleanup_item_pending_photos	   = [&] { ++changes; };
+	screen.actions.remove_item_pending_photo	   = [&](auto) { ++changes; };
+	screen.actions.set_item_pending_photo_as_main  = [&](auto) { ++changes; };
+	screen.actions.request_delete_photo			   = [&](auto) { ++changes; };
+	screen.actions.confirm_delete_photo			   = [&](auto) { ++changes; };
+	screen.actions.cancel_delete_photo			   = [&] { ++changes; };
+	const auto draw								   = [&] {
+		   screen.draw(&ui::ScreenRenderer::build_item_form_content);
+	};
+	draw();
+	auto slides = screen.children<ui::PhotoCarouselComponent>();
+	REQUIRE(slides.size() == 1);
+	CHECK(slides.front()->slide_count() == 2);
+	CHECK(slides.front()->selected_index() == 0);
+	for (const int width : {420, 270, 352})
+		screen.content.setSize(width, screen.content.getHeight());
+	CHECK(changes == 0);
+	CHECK_FALSE(screen.item.photo_deck.staged_selected);
+	screen.press(localization::MessageId::Next);
+	draw();
+	REQUIRE(screen.item.photo_deck.selected_index == 1);
+	bool switched = false;
+	for (auto* button : screen.children<juce::Button>()) {
+		if (button->getButtonText() == "Added (1)") {
+			REQUIRE(button->isEnabled());
+			const auto click = button->onClick;
+			REQUIRE(click);
+			click();
+			switched = true;
+			break;
+		}
+	}
+	REQUIRE(switched);
+	draw();
+	CHECK(screen.item.photo_deck.staged_selected);
+	slides = screen.children<ui::PhotoCarouselComponent>();
+	REQUIRE(slides.size() == 1);
+	CHECK(slides.front()->slide_count() == 1);
+	CHECK(slides.front()->selected_index() == 0);
+	CHECK(changes == 0);
 }
 
 TEST_CASE("B22 preview cache hits exact identities and can clear entries",

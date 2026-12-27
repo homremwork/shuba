@@ -127,6 +127,12 @@ constexpr std::array photos_steps{
 			  Message::GuideTextPhotoPick},
 	GuideStep{Page::Pending, Target::Pending, Message::GuideTitlePhotoDraft,
 			  Message::GuideTextPhotoDraft},
+	GuideStep{Page::Pending, Target::DraftMain, Message::GuideTitleDraftMain,
+			  Message::GuideTextDraftMain},
+	GuideStep{Page::Pending, Target::DraftRemove,
+			  Message::GuideTitleDraftRemove, Message::GuideTextDraftRemove},
+	GuideStep{Page::Pending, Target::DraftClear, Message::GuideTitleDraftClear,
+			  Message::GuideTextDraftClear},
 	GuideStep{Page::Item, Target::AddPhotos, Message::GuideTitlePhotoStored,
 			  Message::GuideTextPhotoStored},
 	GuideStep{Page::Item, Target::Carousel, Message::GuideTitlePhotoOpen,
@@ -357,6 +363,9 @@ GuidePage guide_page(const CatalogSessionState& session,
 			return item_form.mode == FormMode::Create ? Page::ItemForm
 													  : Page::EditItem;
 		case RootDestination::StorageForm:
+			if (!storage_form.pending_photos.empty()
+				&& storage_form.photo_deck.staged_selected)
+				return Page::Pending;
 			return storage_form.mode == FormMode::Create ? Page::StorageForm
 														 : Page::EditStorage;
 		case RootDestination::PhotoViewer:

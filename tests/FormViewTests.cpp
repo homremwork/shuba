@@ -69,7 +69,7 @@ TEST_CASE(
 			   screen.draw(&ui::ScreenRenderer::build_item_form_content);
 		};
 		draw();
-		CHECK(screen.children<ui::ManagedPhotoDeckComponent>().empty());
+		CHECK(screen.children<ui::PhotoCarouselComponent>().empty());
 		REQUIRE(screen.find(Message::PhotoAdd));
 		CHECK(screen.find(Message::PhotoAdd)->getHeight() >= 44);
 		CHECK_FALSE(screen.find(Message::FormsSuggestedCategories));

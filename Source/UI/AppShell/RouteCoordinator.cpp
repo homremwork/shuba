@@ -86,8 +86,11 @@ BackDecision decide_back_navigation(
 			.action = BackAction::CloseCatalogFilterPanel};
 	}
 
-	if (state.destination == RootDestination::PhotoViewer
-		&& state.photo_deletion_confirmation_pending) {
+	if ((state.destination == RootDestination::PhotoViewer
+		 || state.destination == RootDestination::ItemForm
+		 || state.destination == RootDestination::StorageForm)
+		&& state.photo_deletion_confirmation_pending
+		&& !state.reviewing_discard) {
 		return BackDecision{
 			.action = BackAction::CancelPhotoDeletion};
 	}

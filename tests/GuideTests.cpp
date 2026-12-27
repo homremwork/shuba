@@ -90,6 +90,10 @@ TEST_CASE(
 	screen.route.destination = D::StorageForm;
 	screen.storage.mode		 = FormMode::Edit;
 	CHECK(context() == Page::EditStorage);
+	screen.storage.pending_photos.emplace_back();
+	screen.storage.photo_deck.staged_selected = true;
+	CHECK(context() == Page::Pending);
+	CHECK(guide_entry(context()).topic == Topic::Photos);
 	screen.route.destination = D::BackupRecovery;
 	screen.backup.pending_import_staging.emplace();
 	CHECK(context() == Page::Review);

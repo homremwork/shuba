@@ -2170,6 +2170,86 @@ msgctxt "guide.action.next"
 msgid "Next"
 msgstr ""
 
+msgctxt "photo.deck.saved"
+msgid "Saved"
+msgstr ""
+
+msgctxt "photo.deck.added"
+msgid "Added"
+msgstr ""
+
+msgctxt "photo.deck.heading"
+msgid "Photos"
+msgstr ""
+
+msgctxt "photo.deck.clear_all"
+msgid "Clear added photos"
+msgstr ""
+
+msgctxt "photo.deck.keep_all"
+msgid "Keep added photos"
+msgstr ""
+
+msgctxt "photo.deck.clear_warning"
+msgid "Remove all new photos from this draft? Saved photos will stay in the catalog."
+msgstr ""
+
+msgctxt "photo.deck.delete_warning"
+msgid "Delete this saved photo now? Cancelling your other edits will not bring it back."
+msgstr ""
+
+msgctxt "photo.deck.remove"
+msgid "Remove"
+msgstr ""
+
+msgctxt "photo.deck.cancel_main"
+msgid "Undo main choice"
+msgstr ""
+
+msgctxt "photo.deck.new_main"
+msgid "Main on save"
+msgstr ""
+
+msgctxt "photo.deck.broken"
+msgid "Photo unavailable"
+msgstr ""
+
+msgctxt "photo.deck.failed"
+msgid "Could not add this file"
+msgstr ""
+
+msgctxt "photo.deck.change_main"
+msgid "Make main"
+msgstr ""
+
+msgctxt "photo.deck.main"
+msgid "Main"
+msgstr ""
+
+msgctxt "guide.title.draft_main"
+msgid "Choose the cover before saving"
+msgstr ""
+
+msgctxt "guide.text.draft_main"
+msgid "With more than one photo, choose Make main under the one you want on the card. You can undo that choice before saving."
+msgstr ""
+
+msgctxt "guide.title.draft_remove"
+msgid "Leave out one photo"
+msgstr ""
+
+msgctxt "guide.text.draft_remove"
+msgid "Remove takes this photo out of the draft. The original stays on your device."
+msgstr ""
+
+msgctxt "guide.title.draft_clear"
+msgid "Start the selection over"
+msgstr ""
+
+msgctxt "guide.text.draft_clear"
+msgid "Clear added photos asks you to confirm. It leaves saved photos untouched. Use Back to keep the selection."
+msgstr ""
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr ""

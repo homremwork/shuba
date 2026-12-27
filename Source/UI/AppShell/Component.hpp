@@ -21,6 +21,7 @@
 #include "UI/Session/EntityEditTypes.hpp"
 #include "UI/Session/ImagePreviewSession.hpp"
 #include "UI/Session/PhotoSessionTypes.hpp"
+#include "UI/View/Primitives/OperationProgress.hpp"
 #include "UI/View/Primitives/Theme.hpp"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -97,6 +98,8 @@ public:
 	void handle_application_resumed() override;
 
 private:
+	[[nodiscard]] ManagedPhotoDeckState* pending_photo_clear() noexcept;
+	[[nodiscard]] bool photo_confirmation_pending() noexcept;
 	void refresh_all();
 	void clear_controlled_startup_attempt_marker();
 	void show_guide(bool directory);

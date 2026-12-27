@@ -27,31 +27,27 @@ enum class PreviewImageVisualState : std::uint8_t {
 [[nodiscard]] int preview_badge_width(const juce::String& text,
 									  int container_width);
 
-void draw_preview_image_slot(juce::Graphics& graphics,
-							 juce::Rectangle<int> bounds,
-							 const juce::Image& image,
-							 const juce::String& placeholder,
-							 PreviewImageVisualState state, bool compact,
-							 const localization::Localization& localization);
-
-class ImagePanelComponent final : public juce::Component {
+class PhotoToolButton : public juce::TextButton {
 public:
-	ImagePanelComponent(juce::Image image_value, juce::String caption_value,
-						juce::String placeholder_value);
-
-	void paint(juce::Graphics& graphics) override;
+	explicit PhotoToolButton(Icon icon_value) : icon(icon_value) {}
+	void set_action_label(const juce::String& text);
+	void paintButton(juce::Graphics& graphics, bool highlighted,
+					 bool down) override;
 
 private:
-	juce::Image image;
-	juce::String caption;
-	juce::String placeholder;
+	Icon icon;
 };
+
+using PhotoButton = TouchSafeButton<PhotoToolButton>;
 
 struct PhotoCarouselSlide final {
 	juce::Image image;
 	PreviewImageVisualState state{PreviewImageVisualState::Loading};
 	std::size_t index{};
 	std::size_t count{};
+	juce::String caption;
+	juce::String description;
+	juce::String placeholder;
 };
 
 class PhotoCarouselComponent final : public juce::Button {
@@ -84,25 +80,13 @@ private:
 	PhotoCarouselSlide slide;
 	localization::Localization& localization;
 	std::function<void(std::size_t)> on_select;
-	TouchSafeTextButton previous_button;
-	TouchSafeTextButton next_button;
+	PhotoButton previous_button{Icon::Back};
+	PhotoButton next_button{Icon::Forward};
 	juce::Rectangle<int> page_indicator;
 	bool tracking_pointer{};
 	bool horizontal_gesture{};
 	bool vertical_gesture{};
 };
-
-class PhotoToolButton : public juce::TextButton {
-public:
-	explicit PhotoToolButton(Icon icon_value) : icon(icon_value) {}
-	void paintButton(juce::Graphics& graphics, bool highlighted,
-					 bool down) override;
-
-private:
-	Icon icon;
-};
-
-using PhotoButton = TouchSafeButton<PhotoToolButton>;
 
 struct PhotoViewerImageModel final {
 	juce::Image image;

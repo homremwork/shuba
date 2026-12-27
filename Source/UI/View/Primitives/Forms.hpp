@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Domain/Domain.hpp"
+#include "UI/View/GuideTarget.hpp"
 #include "UI/View/Primitives/TouchGuards.hpp"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -8,6 +9,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace shuba::localization {
@@ -22,6 +24,7 @@ public:
 		bool selected{};
 		bool enabled{true};
 		std::function<void()> handler;
+		std::optional<GuideTarget> guide_target;
 	};
 
 	ChipGridComponent(juce::String title_value,

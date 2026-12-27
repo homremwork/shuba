@@ -147,6 +147,20 @@ TEST_CASE(
 					   shuba::ui::BackAction::CloseCatalogFilterPanel);
 	}
 
+	SECTION("a photo confirmation takes precedence over leaving a dirty form") {
+		using namespace shuba::ui;
+		for (auto destination :
+			 {RootDestination::ItemForm, RootDestination::StorageForm}) {
+			auto state								  = make_state(destination);
+			state.photo_deletion_confirmation_pending = true;
+			state.form_has_changes					  = true;
+			require_action(decide_back_navigation(state),
+						   BackAction::CancelPhotoDeletion);
+			state.shell_operation_active = true;
+			CHECK_FALSE(decide_back_navigation(state).consumed());
+		}
+	}
+
 	SECTION("photo deletion confirmation cancels before viewer return") {
 		shuba::ui::BackNavigationState state =
 			make_state(shuba::ui::RootDestination::PhotoViewer);

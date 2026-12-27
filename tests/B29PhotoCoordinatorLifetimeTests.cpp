@@ -534,6 +534,10 @@ TEST_CASE(
 		std::atomic_uint32_t invalidation_count{};
 		shuba::ui::PhotoCoordinator::Dependencies dependencies =
 			harness.dependencies();
+		std::vector<std::filesystem::path> invalidated;
+		dependencies.invalidate_staged_photo_preview = [&](const auto& path) {
+			invalidated.push_back(path);
+		};
 		dependencies.invalidate_all_previews = [&] {
 			invalidation_count.fetch_add(1U, std::memory_order_acq_rel);
 		};
@@ -573,6 +577,17 @@ TEST_CASE(
 		REQUIRE(harness.refresh_count >= 1U);
 		REQUIRE(invalidation_count.load(std::memory_order_acquire) == 0U);
 		REQUIRE_FALSE(harness.operation_gate.is_busy());
+		REQUIRE(pending.front().staged_path);
+		const auto copy = *pending.front().staged_path;
+		if (item_target)
+			coordinator.cleanup_item_pending_photos();
+		else
+			coordinator.cleanup_storage_pending_photos();
+		CHECK(pending.empty());
+		CHECK_FALSE(std::filesystem::exists(copy));
+		CHECK(std::filesystem::exists(source));
+		CHECK(invalidated == std::vector{copy});
+		CHECK(invalidation_count.load(std::memory_order_acquire) == 0U);
 		std::error_code ignored;
 		std::filesystem::remove_all(root, ignored);
 	}

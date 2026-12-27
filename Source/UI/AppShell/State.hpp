@@ -39,6 +39,7 @@ struct ManagedPhotoDeckState final {
 	bool staged_selected{};
 	std::size_t selected_index{};
 	std::optional<std::size_t> staged_main_index;
+	bool confirming_clear{};
 };
 
 struct ResultListState final {

@@ -2,8 +2,8 @@
 #include "Localization/Facade.hpp"
 #include "ScreenHarness.hpp"
 #include "UI/View/Primitives/Forms.hpp"
+#include "UI/View/Primitives/OperationProgress.hpp"
 #include "UI/View/Primitives/Palette.hpp"
-#include "UI/View/Primitives/PhotoManagement.hpp"
 #include "UI/View/Primitives/Previews.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -78,6 +78,11 @@ TEST_CASE("R13 photo operation progress surface updates without reconstruction",
 	juce::Component* const first_summary = progress.getChildComponent(1);
 	juce::Component* const first_cancel	 = progress.getChildComponent(2);
 	REQUIRE(first_cancel->isVisible());
+	CHECK(first_cancel->getHeight() >= 44);
+	CHECK_FALSE(
+		first_cancel->getBounds().intersects(first_heading->getBounds()));
+	CHECK_FALSE(
+		first_cancel->getBounds().intersects(first_summary->getBounds()));
 
 	for (std::size_t index = 0U; index < 10000U; ++index) {
 		progress.update_model(shuba::ui::ShellOperationProgressModel{

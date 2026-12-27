@@ -496,7 +496,7 @@ TEST_CASE("B21 pending item photos survive item save validation failure") {
 	REQUIRE(session.repository.items.empty());
 }
 
-TEST_CASE("B21 pending item edit save can make selected staged photo main") {
+TEST_CASE("B21 pending item save can make selected staged photo main") {
 	TemporaryDirectory temporary{"shuba-b21-item-edit-staged-main"};
 	shuba::platform::LinuxFakePathProvider path_provider{temporary.path()};
 	shuba::platform::ScriptedIdentifierSource identifiers;
@@ -508,18 +508,25 @@ TEST_CASE("B21 pending item edit save can make selected staged photo main") {
 		load_session(path_provider, identifiers, clock);
 
 	identifiers.script_stable_identifier("item-b21-edit-staged-main");
-	identifiers.script_operation_identifier(
-		"operation-b21-create-item-edit-staged-main");
-	shuba::ui::EntityEditResult item_saved = shuba::ui::save_item_draft(
-		shuba::ui::EntityEditRequest{.current_session	   = session,
-									 .identifiers		   = identifiers,
-									 .clock				   = clock,
-									 .create_previous_copy = false},
-		shuba::ui::ItemDraft{.display_name		   = "Editable item",
-							 .category			   = "Testing",
-							 .warning_acknowledged = true});
-	REQUIRE(item_saved.succeeded());
-	session = item_saved.session;
+	std::optional<shuba::core::StableIdentifier> existing;
+	SECTION("existing owner") {
+		identifiers.script_operation_identifier(
+			"operation-b21-create-item-edit-staged-main");
+		shuba::ui::EntityEditResult item_saved = shuba::ui::save_item_draft(
+			shuba::ui::EntityEditRequest{.current_session	   = session,
+										 .identifiers		   = identifiers,
+										 .clock				   = clock,
+										 .create_previous_copy = false},
+			shuba::ui::ItemDraft{.display_name		   = "Editable item",
+								 .category			   = "Testing",
+								 .warning_acknowledged = true});
+		REQUIRE(item_saved.succeeded());
+		session	 = item_saved.session;
+		existing = make_id("item-b21-edit-staged-main");
+	}
+	SECTION("new owner") {
+		REQUIRE(session.repository.items.empty());
+	}
 
 	const std::filesystem::path source_a = temporary.path() / "main-a.jpg";
 	const std::filesystem::path source_b = temporary.path() / "main-b.jpg";
@@ -567,13 +574,12 @@ TEST_CASE("B21 pending item edit save can make selected staged photo main") {
 				.fingerprint_service = fingerprint_service(),
 				.decode_service		 = decoder,
 				.photo_codec		 = codec,
-				.draft =
-					shuba::ui::ItemDraft{
-						.existing_id  = make_id("item-b21-edit-staged-main"),
-						.display_name = "Editable item renamed",
-						.category	  = "Testing",
-						.warning_acknowledged = true},
-				.pending_sources		   = staged.sources,
+				.draft			 = shuba::ui::ItemDraft{.existing_id = existing,
+														.display_name =
+													"Editable item renamed",
+														.category			  = "Testing",
+														.warning_acknowledged = true},
+				.pending_sources = staged.sources,
 				.main_pending_source_index = 1U,
 				.create_previous_copy	   = false},
 			progress, cancellation);
@@ -595,6 +601,8 @@ TEST_CASE("B21 pending item edit save can make selected staged photo main") {
 			== make_id("photo-b21-item-edit-main-b"));
 	REQUIRE_FALSE(std::filesystem::exists(pending_a));
 	REQUIRE_FALSE(std::filesystem::exists(pending_b));
+	CHECK(read_text(source_a) == "item-main-a");
+	CHECK(read_text(source_b) == "item-main-b");
 }
 
 TEST_CASE("B21 pending item edit save ignores cleared staged main selection") {
@@ -941,7 +949,7 @@ TEST_CASE("B21 pending storage save imports photos to storage owner") {
 	REQUIRE_FALSE(std::filesystem::exists(pending_path));
 }
 
-TEST_CASE("B21 pending storage edit save can make selected staged photo main") {
+TEST_CASE("B21 pending storage save can make selected staged photo main") {
 	TemporaryDirectory temporary{"shuba-b21-storage-edit-staged-main"};
 	shuba::platform::LinuxFakePathProvider path_provider{temporary.path()};
 	shuba::platform::ScriptedIdentifierSource identifiers;
@@ -954,17 +962,25 @@ TEST_CASE("B21 pending storage edit save can make selected staged photo main") {
 		load_session(path_provider, identifiers, clock);
 
 	identifiers.script_stable_identifier("storage-b21-edit-staged-main");
-	identifiers.script_operation_identifier(
-		"operation-b21-create-storage-edit-staged-main");
-	shuba::ui::EntityEditResult storage_saved = shuba::ui::save_storage_draft(
-		shuba::ui::EntityEditRequest{.current_session	   = session,
-									 .identifiers		   = identifiers,
-									 .clock				   = clock,
-									 .create_previous_copy = false},
-		shuba::ui::StorageDraft{.display_name = "Editable storage",
-								.storage_type = "Shelf"});
-	REQUIRE(storage_saved.succeeded());
-	session = storage_saved.session;
+	std::optional<shuba::core::StableIdentifier> existing;
+	SECTION("existing owner") {
+		identifiers.script_operation_identifier(
+			"operation-b21-create-storage-edit-staged-main");
+		shuba::ui::EntityEditResult storage_saved =
+			shuba::ui::save_storage_draft(
+				shuba::ui::EntityEditRequest{.current_session = session,
+											 .identifiers	  = identifiers,
+											 .clock			  = clock,
+											 .create_previous_copy = false},
+				shuba::ui::StorageDraft{.display_name = "Editable storage",
+										.storage_type = "Shelf"});
+		REQUIRE(storage_saved.succeeded());
+		session	 = storage_saved.session;
+		existing = make_id("storage-b21-edit-staged-main");
+	}
+	SECTION("new owner") {
+		REQUIRE(session.repository.storages.empty());
+	}
 
 	const std::filesystem::path source_a =
 		temporary.path() / "storage-main-a.jpg";
@@ -1014,11 +1030,10 @@ TEST_CASE("B21 pending storage edit save can make selected staged photo main") {
 				.fingerprint_service = fingerprint_service(),
 				.decode_service		 = decoder,
 				.photo_codec		 = codec,
-				.draft =
-					shuba::ui::StorageDraft{
-						.existing_id  = make_id("storage-b21-edit-staged-main"),
-						.display_name = "Editable storage renamed",
-						.storage_type = "Shelf"},
+				.draft = shuba::ui::StorageDraft{.existing_id = existing,
+												 .display_name =
+													 "Editable storage renamed",
+												 .storage_type = "Shelf"},
 				.pending_sources		   = staged.sources,
 				.main_pending_source_index = 1U,
 				.create_previous_copy	   = false},
@@ -1041,4 +1056,6 @@ TEST_CASE("B21 pending storage edit save can make selected staged photo main") {
 			== make_id("photo-b21-storage-edit-main-b"));
 	REQUIRE_FALSE(std::filesystem::exists(pending_a));
 	REQUIRE_FALSE(std::filesystem::exists(pending_b));
+	CHECK(read_text(source_a) == "storage-main-a");
+	CHECK(read_text(source_b) == "storage-main-b");
 }

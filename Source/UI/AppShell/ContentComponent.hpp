@@ -7,7 +7,6 @@
 #include "UI/View/Primitives/Field.hpp"
 #include "UI/View/Primitives/Forms.hpp"
 #include "UI/View/Primitives/Palette.hpp"
-#include "UI/View/Primitives/PhotoManagement.hpp"
 #include "UI/View/Primitives/Previews.hpp"
 #include "UI/View/Primitives/Rows.hpp"
 
@@ -38,9 +37,6 @@ public:
 	void add_empty_state(Icon icon, juce::String title, juce::String hint);
 	juce::Button& add_button(const juce::String& text, int height,
 							 Icon icon = Icon::None);
-	ImagePanelComponent& add_image_panel(juce::Image image,
-										 juce::String caption,
-										 juce::String placeholder, int height);
 	PhotoCarouselComponent& add_photo_carousel(
 		PhotoCarouselSlide slide, localization::Localization& localization,
 		std::function<void(std::size_t)> select_handler,
@@ -62,9 +58,6 @@ public:
 	ChipGridComponent& add_chip_grid(
 		juce::String title, std::vector<ChipGridComponent::Action> actions,
 		int column_count, int height);
-	ManagedPhotoDeckComponent& add_managed_photo_deck(
-		ManagedPhotoDeckModel model, ManagedPhotoDeckHandlers handlers,
-		localization::Localization& localization, int height);
 	TagRowEditorComponent& add_tag_editor_row(
 		std::size_t row_index, const domain::TagRow& tag,
 		localization::Localization& localization,

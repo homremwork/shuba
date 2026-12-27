@@ -11,7 +11,6 @@
 #include "UI/Session/EntityEditTypes.hpp"
 #include "UI/Session/ImagePreviewSession.hpp"
 #include "UI/View/Primitives/Forms.hpp"
-#include "UI/View/Primitives/PhotoManagement.hpp"
 #include "UI/View/Primitives/Previews.hpp"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -202,17 +201,6 @@ private:
 	[[nodiscard]] ImagePreviewRenderState load_staged_preview_image(
 		const PendingPhotoSource& source, ImagePreviewSize target_size,
 		ImagePreviewRequestPriority priority);
-	[[nodiscard]] std::vector<StagedPhotoCardEntry>
-	build_staged_photo_card_entries(
-		std::span<const PendingPhotoSource> sources,
-		ImagePreviewSize target_size,
-		std::optional<std::size_t> immediate_preview_index,
-		bool load_default_previews);
-	[[nodiscard]] std::vector<CurrentPhotoCardEntry>
-	build_current_photo_card_entries(
-		const domain::PhotoOwner& owner, ImagePreviewSize target_size,
-		std::optional<std::size_t> immediate_preview_index,
-		bool load_default_previews);
 	void add_item_results(juce::String title,
 						  std::span<const catalog::SearchResult> results,
 						  catalog::SearchOrder& order, ResultListState& list,
@@ -235,8 +223,6 @@ private:
 		std::function<void()> clear_staged_handler,
 		std::function<void(std::size_t)> remove_staged_handler,
 		std::function<void(std::size_t)> set_main_staged_handler);
-	[[nodiscard]] std::size_t current_photo_count_for_owner(
-		const std::optional<domain::PhotoOwner>& owner) const;
 	void add_owner_photos(const domain::PhotoOwner& owner);
 	[[nodiscard]] std::optional<core::StableIdentifier>
 	selected_photo_id_for_owner(const domain::PhotoOwner& owner) const;

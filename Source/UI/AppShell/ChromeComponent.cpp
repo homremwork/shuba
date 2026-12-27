@@ -225,6 +225,8 @@ void ChromeComponent::update_model(const Model& model) {
 	for (auto* child : getChildren())
 		child->setEnabled(!model.shell_operation_active);
 	title_label.setEnabled(true);
+	if (model.photo_confirmation)
+		form_save_button.setEnabled(false);
 	catalog_nav_button.setToggleState(
 		destination == Destination::Catalog
 			|| destination == Destination::ItemDetail,

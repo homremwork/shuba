@@ -290,6 +290,13 @@ private:
 					 .status		= PendingPhotoStatus::Staged,
 					 .staged_source = platform::ContentSourceDescriptor{},
 					 .staged_path	= "guide-jacket.jpg"});
+				item.pending_photos.push_back(
+					{.source_index	= 1,
+					 .display_name	= "detail.jpg",
+					 .byte_count	= 83045,
+					 .status		= PendingPhotoStatus::Staged,
+					 .staged_source = platform::ContentSourceDescriptor{},
+					 .staged_path	= "guide-detail.jpg"});
 				item.photo_deck.staged_selected = true;
 				cache.put(make_staged_photo_preview_identity(
 							  item.pending_photos.front(), detail_preview_size),

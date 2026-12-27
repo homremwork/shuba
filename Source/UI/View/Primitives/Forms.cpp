@@ -23,6 +23,8 @@ ChipGridComponent::ChipGridComponent(juce::String title_value,
 		button->setEnabled(action.enabled);
 		button->setTooltip(action.label);
 		button->setTitle(action.label);
+		if (action.guide_target)
+			mark_guide_target(*button, *action.guide_target);
 		button->setColour(juce::TextButton::buttonOnColourId, accent_colour());
 		button->setColour(juce::TextButton::textColourOnId,
 						  background_colour());

@@ -38,51 +38,6 @@ namespace {
 		localization.text(localization::MessageId::PreviewStateLoaded));
 }
 
-[[nodiscard]] juce::String preview_placeholder_text(
-	const juce::String& placeholder, PreviewImageVisualState state,
-	const localization::Localization& localization) {
-	if (!placeholder.isEmpty())
-		return placeholder;
-
-	switch (state) {
-		case PreviewImageVisualState::Empty:
-			return juce_text(localization.text(
-				localization::MessageId::PreviewPlaceholderEmpty));
-		case PreviewImageVisualState::Loading:
-			return juce_text(localization.text(
-				localization::MessageId::PreviewPlaceholderLoading));
-		case PreviewImageVisualState::Loaded:
-			return juce_text(localization.text(
-				localization::MessageId::PreviewPlaceholderLoaded));
-		case PreviewImageVisualState::Broken:
-			return juce_text(localization.text(
-				localization::MessageId::PreviewPlaceholderBroken));
-		case PreviewImageVisualState::Staged:
-			return juce_text(localization.text(
-				localization::MessageId::PreviewPlaceholderStaged));
-	}
-
-	return juce_text(
-		localization.text(localization::MessageId::PreviewPlaceholderBroken));
-}
-
-[[nodiscard]] juce::Colour preview_state_colour(PreviewImageVisualState state) {
-	switch (state) {
-		case PreviewImageVisualState::Empty:
-			return muted_text_colour();
-		case PreviewImageVisualState::Loading:
-			return accent_colour();
-		case PreviewImageVisualState::Loaded:
-			return outline_colour();
-		case PreviewImageVisualState::Broken:
-			return warning_panel_colour().brighter(0.24f);
-		case PreviewImageVisualState::Staged:
-			return accent_colour().brighter(0.18f);
-	}
-
-	return outline_colour();
-}
-
 int calculate_preview_badge_width(const juce::String& text,
 								  int container_width) {
 	const juce::FontOptions font_options{11.5f, juce::Font::bold};
@@ -90,25 +45,6 @@ int calculate_preview_badge_width(const juce::String& text,
 		static_cast<int>(std::ceil(shaped_text_width(text, font_options)));
 	const int available_width = std::max(1, container_width - 12);
 	return std::min(std::max(68, text_width + 18), available_width);
-}
-
-void draw_preview_badge(juce::Graphics& graphics, juce::Rectangle<int> bounds,
-						PreviewImageVisualState state,
-						const localization::Localization& localization) {
-	if (state == PreviewImageVisualState::Loaded)
-		return;
-
-	juce::String text = preview_state_badge_text(state, localization);
-	const int badge_width =
-		calculate_preview_badge_width(text, bounds.getWidth());
-	juce::Rectangle<int> badge =
-		bounds.removeFromTop(25).removeFromRight(badge_width).reduced(4, 3);
-	graphics.setColour(preview_state_colour(state).withAlpha(0.86f));
-	graphics.fillRoundedRectangle(badge.toFloat(), 8.0f);
-	graphics.setColour(text_colour());
-	graphics.setFont(juce::FontOptions(11.5f, juce::Font::bold));
-	graphics.drawFittedText(text, badge.reduced(6, 0),
-							juce::Justification::centred, 1, 0.90f);
 }
 
 void draw_image_within_full_opacity(juce::Graphics& graphics,
@@ -232,70 +168,6 @@ int preview_badge_width(const juce::String& text, int container_width) {
 	return calculate_preview_badge_width(text, container_width);
 }
 
-void draw_preview_image_slot(juce::Graphics& graphics,
-							 juce::Rectangle<int> bounds,
-							 const juce::Image& image,
-							 const juce::String& placeholder,
-							 PreviewImageVisualState state, bool compact,
-							 const localization::Localization& localization) {
-	juce::Rectangle<int> slot = bounds.reduced(compact ? 3 : 6);
-	graphics.setColour(juce::Colours::black.withAlpha(0.24f));
-	graphics.fillRoundedRectangle(slot.toFloat(), compact ? 8.0f : 12.0f);
-	graphics.setColour(outline_colour().withAlpha(0.46f));
-	graphics.drawRoundedRectangle(slot.toFloat(), compact ? 8.0f : 12.0f, 1.0f);
-
-	if (image.isValid()) {
-		juce::Rectangle<int> image_area = slot.reduced(compact ? 3 : 6);
-		draw_image_within_full_opacity(graphics, image, image_area);
-	} else {
-		graphics.setColour(panel_colour());
-		graphics.fillRoundedRectangle(slot.reduced(4).toFloat(),
-									  compact ? 6.0f : 10.0f);
-		graphics.setColour(muted_text_colour());
-		graphics.setFont(
-			juce::FontOptions(compact ? 11.5f : 16.0f, juce::Font::plain));
-		graphics.drawFittedText(
-			preview_placeholder_text(placeholder, state, localization),
-			slot.reduced(compact ? 6 : 12), juce::Justification::centred,
-			compact ? 3 : 4, 0.90f);
-	}
-
-	if (!image.isValid())
-		draw_preview_badge(graphics, slot, state, localization);
-}
-
-ImagePanelComponent::ImagePanelComponent(juce::Image image_value,
-										 juce::String caption_value,
-										 juce::String placeholder_value)
-	: image(std::move(image_value))
-	, caption(std::move(caption_value))
-	, placeholder(std::move(placeholder_value)) {
-	setOpaque(true);
-	setBufferedToImage(true);
-}
-
-void ImagePanelComponent::paint(juce::Graphics& graphics) {
-	graphics.fillAll(background_colour());
-	draw_card_background(graphics, getLocalBounds(), surface_colour(), false);
-	juce::Rectangle<int> area		  = getLocalBounds().reduced(12, 10);
-	juce::Rectangle<int> caption_area = area.removeFromBottom(34);
-	if (image.isValid()) {
-		draw_image_within_full_opacity(graphics, image, area);
-	} else {
-		graphics.setColour(panel_colour());
-		graphics.fillRoundedRectangle(area.toFloat(), 10.0f);
-		graphics.setColour(muted_text_colour());
-		graphics.setFont(juce::FontOptions(16.0f, juce::Font::plain));
-		graphics.drawFittedText(placeholder, area.reduced(10),
-								juce::Justification::centred, 3, 0.92f);
-	}
-
-	graphics.setColour(text_colour());
-	graphics.setFont(juce::FontOptions(15.5f, juce::Font::bold));
-	graphics.drawFittedText(caption, caption_area,
-							juce::Justification::centredLeft, 2, 0.92f);
-}
-
 PhotoCarouselComponent::PhotoCarouselComponent(
 	PhotoCarouselSlide slide_value,
 	localization::Localization& localization_value,
@@ -307,15 +179,19 @@ PhotoCarouselComponent::PhotoCarouselComponent(
 	, localization(localization_value)
 	, on_select(std::move(select_handler)) {
 	setOpaque(true);
+	if (!activate_handler) {
+		setButtonText(slide.caption);
+		setWantsKeyboardFocus(false);
+	}
 	setTitle(getButtonText());
-	setDescription(juce_text(localization.photo_count(slide.count)));
+	setDescription((slide.description + " "
+					+ juce_text(localization.photo_count(slide.count)))
+					   .trim());
 	onClick = std::move(activate_handler);
 	if (slide.count > 1) {
-		style_text_button(previous_button);
-		style_text_button(next_button);
-		previous_button.setButtonText(
+		previous_button.set_action_label(
 			juce_text(localization.text(localization::MessageId::Previous)));
-		next_button.setButtonText(
+		next_button.set_action_label(
 			juce_text(localization.text(localization::MessageId::Next)));
 		previous_button.onClick = [this] { move_selection(-1); };
 		next_button.onClick		= [this] { move_selection(1); };
@@ -328,7 +204,7 @@ void PhotoCarouselComponent::resized() {
 	if (slide.count <= 1)
 		return;
 	auto controls	= getLocalBounds().reduced(8).removeFromBottom(46);
-	const auto side = std::min(124, controls.getWidth() * 32 / 100);
+	const auto side = std::clamp(controls.getWidth() / 4, 44, 66);
 	previous_button.setBounds(controls.removeFromLeft(side));
 	next_button.setBounds(controls.removeFromRight(side));
 	page_indicator = controls;
@@ -346,10 +222,19 @@ void PhotoCarouselComponent::paintButton(juce::Graphics& graphics,
 		draw_carousel_indicator(graphics, page_indicator, slide.count,
 								slide.index);
 	}
+	if (slide.caption.isNotEmpty()) {
+		auto caption = area.removeFromBottom(30);
+		graphics.setColour(muted_text_colour());
+		graphics.setFont(juce::FontOptions(14.5f, juce::Font::bold));
+		graphics.drawFittedText(slide.caption, caption,
+								juce::Justification::centred, 1, 0.9f);
+	}
 	if (slide.image.isValid()) {
 		graphics.setColour(background_colour().withAlpha(0.65f));
 		graphics.fillRoundedRectangle(area.toFloat(), 10.0f);
 		draw_image_within_full_opacity(graphics, slide.image, area);
+		if (!onClick)
+			return;
 		const auto zoom =
 			area.removeFromRight(40).removeFromBottom(40).reduced(3).toFloat();
 		graphics.setColour(background_colour().withAlpha(0.84f));
@@ -362,14 +247,17 @@ void PhotoCarouselComponent::paintButton(juce::Graphics& graphics,
 			std::min(area.getWidth() - 12, 340), 66);
 		draw_icon(graphics, broken ? Icon::BrokenPhoto : Icon::Photo,
 				  line.removeFromLeft(33).toFloat(), colour);
-		draw_icon(graphics, Icon::Forward, line.removeFromRight(18).toFloat(),
-				  muted_text_colour());
+		if (onClick)
+			draw_icon(graphics, Icon::Forward,
+					  line.removeFromRight(18).toFloat(), muted_text_colour());
 		graphics.setColour(colour);
 		graphics.setFont(juce::FontOptions(15.5f, juce::Font::bold));
 		graphics.drawFittedText(
-			juce_text(localization.text(broken
-											? MessageId::DetailsBrokenPhoto
-											: MessageId::DetailsLoadingPhoto)),
+			slide.placeholder.isNotEmpty()
+				? slide.placeholder
+				: juce_text(localization.text(
+					  broken ? MessageId::DetailsBrokenPhoto
+							 : MessageId::DetailsLoadingPhoto)),
 			line.reduced(10, 0), juce::Justification::centredLeft, 3);
 	}
 }
@@ -428,6 +316,13 @@ void PhotoCarouselComponent::move_selection(int direction) {
 	select(next);
 }
 
+void PhotoToolButton::set_action_label(const juce::String& text) {
+	setTitle(text);
+	setName(text);
+	setButtonText(text);
+	setTooltip(text);
+}
+
 void PhotoToolButton::paintButton(juce::Graphics& graphics, bool highlighted,
 								  bool down) {
 	auto plate = getLocalBounds().toFloat().reduced(1.0f);
@@ -455,11 +350,7 @@ PhotoViewerImageComponent::PhotoViewerImageComponent(
 	setDescription(model.placeholder);
 	const auto setup = [&](PhotoButton& button, Message label,
 						   std::function<void()> handler) {
-		const auto text = juce_text(localization_value.text(label));
-		button.setTitle(text);
-		button.setName(text);
-		button.setButtonText(text);
-		button.setTooltip(text);
+		button.set_action_label(juce_text(localization_value.text(label)));
 		button.onClick = std::move(handler);
 		addAndMakeVisible(button);
 	};

@@ -221,56 +221,6 @@ std::string progress_summary(std::span<const platform::ProgressEvent> events,
 	return localization.progress_summary(events.back());
 }
 
-std::string pending_photo_summary(
-	std::span<const PendingPhotoSource> pending_sources) {
-	std::uint64_t staged_count{};
-	std::uint64_t failed_count{};
-	std::uint64_t removed_count{};
-	std::uint64_t consumed_count{};
-	for (const PendingPhotoSource& source : pending_sources) {
-		if (source.ready_for_import()) {
-			++staged_count;
-		} else if (source.status == PendingPhotoStatus::Failed
-				   || source.status == PendingPhotoStatus::Cancelled) {
-			++failed_count;
-		} else if (source.status == PendingPhotoStatus::Removed) {
-			++removed_count;
-		} else if (source.status == PendingPhotoStatus::Consumed) {
-			++consumed_count;
-		}
-	}
-
-	std::string text = "Pending photos: " + std::to_string(staged_count)
-					   + " staged for import";
-	if (failed_count > 0U)
-		text += " · " + std::to_string(failed_count) + " failed";
-	if (removed_count > 0U)
-		text += " · " + std::to_string(removed_count) + " removed";
-	if (consumed_count > 0U)
-		text += " · " + std::to_string(consumed_count) + " consumed";
-	return text;
-}
-
-std::string pending_photo_source_summary(const PendingPhotoSource& source,
-										 std::size_t display_index) {
-	std::string text = "Pending photo " + std::to_string(display_index) + ": "
-					   + std::string{to_string(source.status)};
-	if (source.ready_for_import())
-		text += " · staged";
-	if (source.byte_count)
-		text += " · " + std::to_string(*source.byte_count) + " bytes";
-	if (!source.diagnostics.empty())
-		text += " · " + std::to_string(source.diagnostics.size()) + " issue(s)";
-	return text;
-}
-
-std::string tag_row_count_summary(std::span<const domain::TagRow> tags) {
-	if (tags.empty())
-		return "Tags: no rows yet";
-	return "Tags: " + std::to_string(tags.size())
-		   + (tags.size() == 1U ? " row" : " rows");
-}
-
 void append_tag_key_candidate(std::vector<std::string>& keys,
 							  std::set<std::string>& seen,
 							  const domain::TagRow& tag) {
@@ -364,22 +314,6 @@ std::string recovery_summary(const CatalogRecoveryUiSummary& summary,
 
 bool has_diagnostics(std::span<const core::Diagnostic> diagnostics) noexcept {
 	return !diagnostics.empty();
-}
-
-std::string photo_summary(const persistence::PhotoEnvelope& photo,
-						  std::size_t position, std::size_t total) {
-	std::string text =
-		"Photo " + std::to_string(position) + "/" + std::to_string(total);
-	text += photo.record.is_main ? " · main" : " · not main";
-	if (photo.record.width && photo.record.height) {
-		text += " · " + std::to_string(*photo.record.width) + "x"
-				+ std::to_string(*photo.record.height);
-	}
-	if (photo.record.encoded_bytes)
-		text += " · " + std::to_string(*photo.record.encoded_bytes) + " bytes";
-	if (!photo.record.source_mime_type.empty())
-		text += " · " + photo.record.source_mime_type;
-	return text;
 }
 
 juce::String photo_file_size(std::uint64_t bytes,

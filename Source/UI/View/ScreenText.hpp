@@ -89,12 +89,6 @@ struct ProfitSummary final {
 [[nodiscard]] std::string progress_summary(
 	std::span<const platform::ProgressEvent> events,
 	const localization::Localization& localization);
-[[nodiscard]] std::string pending_photo_summary(
-	std::span<const PendingPhotoSource> pending_sources);
-[[nodiscard]] std::string pending_photo_source_summary(
-	const PendingPhotoSource& source, std::size_t display_index);
-[[nodiscard]] std::string tag_row_count_summary(
-	std::span<const domain::TagRow> tags);
 void append_tag_key_candidate(std::vector<std::string>& keys,
 							  std::set<std::string>& seen,
 							  const domain::TagRow& tag);
@@ -118,9 +112,6 @@ void apply_tag_key_candidate(std::vector<domain::TagRow>& tags,
 	const localization::Localization& localization);
 [[nodiscard]] bool has_diagnostics(
 	std::span<const core::Diagnostic> diagnostics) noexcept;
-[[nodiscard]] std::string photo_summary(const persistence::PhotoEnvelope& photo,
-										std::size_t position,
-										std::size_t total);
 [[nodiscard]] juce::String photo_file_size(
 	std::uint64_t bytes, const localization::Localization& localization);
 [[nodiscard]] const catalog::OwnerPhotoProjection* owner_photo_projection(

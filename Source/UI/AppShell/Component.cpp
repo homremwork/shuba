@@ -146,7 +146,8 @@ Component::Component(CatalogSessionState session_state,
 			.form_cancel = [this] { (void)handle_system_back(); },
 			.form_save =
 				[this] {
-		if (edit_coordinator == nullptr || route.reviewing_discard)
+		if (edit_coordinator == nullptr || route.reviewing_discard
+			|| photo_confirmation_pending())
 			return;
 		if (route.destination == RootDestination::ItemForm)
 			edit_coordinator->save_item_form();
@@ -515,6 +516,21 @@ void Component::resized() {
 		guide->layout(getLocalBounds(), safe);
 }
 
+ManagedPhotoDeckState* Component::pending_photo_clear() noexcept {
+	if (route.destination == RootDestination::ItemForm
+		&& item_form.photo_deck.confirming_clear)
+		return &item_form.photo_deck;
+	if (route.destination == RootDestination::StorageForm
+		&& storage_form.photo_deck.confirming_clear)
+		return &storage_form.photo_deck;
+	return nullptr;
+}
+
+bool Component::photo_confirmation_pending() noexcept {
+	return pending_photo_clear() != nullptr
+		   || photo_display.pending_delete_photo_id.has_value();
+}
+
 bool Component::handle_system_back() {
 	if (guide && guide->handle_back())
 		return true;
@@ -532,10 +548,9 @@ bool Component::handle_system_back() {
 		.shell_operation_active		  = shell_operation.active(),
 		.session_fatal				  = session.fatal(),
 		.catalog_filter_panel_visible = catalog_filter_state.panel_visible,
-		.photo_deletion_confirmation_pending =
-			photo_display.pending_delete_photo_id.has_value(),
-		.selected_viewer_owner_is_item	  = selected_viewer_owner_is_item,
-		.selected_viewer_owner_is_storage = selected_viewer_owner_is_storage,
+		.photo_deletion_confirmation_pending = photo_confirmation_pending(),
+		.selected_viewer_owner_is_item		 = selected_viewer_owner_is_item,
+		.selected_viewer_owner_is_storage	 = selected_viewer_owner_is_storage,
 		.staged_import_confirmation_pending =
 			backup.pending_import_staging.has_value(),
 		.contextual_return_available =
@@ -553,7 +568,11 @@ bool Component::handle_system_back() {
 		return true;
 	}
 	if (decision.action == BackAction::CancelPhotoDeletion) {
-		cancel_delete_photo_confirmation();
+		if (auto* deck = pending_photo_clear()) {
+			deck->confirming_clear = false;
+			refresh_all();
+		} else
+			cancel_delete_photo_confirmation();
 		return true;
 	}
 
@@ -974,7 +993,8 @@ void Component::refresh_controls() {
 				has_catalog_filters(catalog_filter_state.applied),
 			.catalog_filter_panel_visible = catalog_filter_state.panel_visible,
 			.reviewing_discard			  = route.reviewing_discard,
-			.save_warning				  = feedback.edit_warning});
+			.save_warning				  = feedback.edit_warning,
+			.photo_confirmation			  = photo_confirmation_pending()});
 	}
 }
 

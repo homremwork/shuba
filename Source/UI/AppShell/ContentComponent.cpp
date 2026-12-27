@@ -85,17 +85,6 @@ juce::Button& ContentComponent::add_button(const juce::String& text, int height,
 	return reference;
 }
 
-ImagePanelComponent& ContentComponent::add_image_panel(
-	juce::Image image, juce::String caption, juce::String placeholder,
-	int height) {
-	std::unique_ptr<ImagePanelComponent> panel =
-		std::make_unique<ImagePanelComponent>(
-			std::move(image), std::move(caption), std::move(placeholder));
-	ImagePanelComponent& reference = *panel;
-	add_row(std::move(panel), height);
-	return reference;
-}
-
 PhotoCarouselComponent& ContentComponent::add_photo_carousel(
 	PhotoCarouselSlide slide, localization::Localization& localization,
 	std::function<void(std::size_t)> select_handler,
@@ -177,17 +166,6 @@ ChipGridComponent& ContentComponent::add_chip_grid(
 											std::move(actions), column_count);
 	ChipGridComponent& reference = *grid;
 	add_row(std::move(grid), height);
-	return reference;
-}
-
-ManagedPhotoDeckComponent& ContentComponent::add_managed_photo_deck(
-	ManagedPhotoDeckModel model, ManagedPhotoDeckHandlers handlers,
-	localization::Localization& localization, int height) {
-	std::unique_ptr<ManagedPhotoDeckComponent> deck =
-		std::make_unique<ManagedPhotoDeckComponent>(
-			std::move(model), std::move(handlers), localization);
-	ManagedPhotoDeckComponent& reference = *deck;
-	add_row(std::move(deck), height);
 	return reference;
 }
 

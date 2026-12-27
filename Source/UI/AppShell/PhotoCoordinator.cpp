@@ -389,8 +389,7 @@ void PhotoCoordinator::request_export_photo(
 void PhotoCoordinator::request_delete_photo_confirmation(
 	const core::StableIdentifier& photo_id) {
 	photo_display.pending_delete_photo_id = photo_id;
-	feedback.photo_message				  = localization.photo_workflow_text(
-		localization::PhotoWorkflowMessageId::DeleteInstruction);
+	feedback.clear_photo();
 	refresh_all();
 }
 
@@ -440,6 +439,8 @@ void PhotoCoordinator::apply_pending_photo_staging_result(
 	for (PendingPhotoSource& source : result.sources)
 		pending_photos.push_back(std::move(source));
 	if (should_select_staged) {
+		photo_deck.confirming_clear = false;
+		photo_display.pending_delete_photo_id.reset();
 		photo_deck.staged_selected = true;
 		photo_deck.selected_index  = first_new_index;
 	}
@@ -566,20 +567,41 @@ void PhotoCoordinator::cleanup_storage_pending_photos() {
 void PhotoCoordinator::cleanup_pending_photos(
 	std::vector<PendingPhotoSource>& pending_photos,
 	ManagedPhotoDeckState& photo_deck) {
+	photo_deck.confirming_clear = false;
 	if (pending_photos.empty())
 		return;
+	std::vector<std::optional<std::filesystem::path>> paths;
+	paths.reserve(pending_photos.size());
+	for (const auto& pending : pending_photos)
+		paths.push_back(pending.staged_path);
 
 	PendingPhotoCleanupResult cleanup =
 		cleanup_pending_photo_sources(pending_photos);
 	feedback.photo_diagnostics = cleanup.diagnostics;
-	if (invalidate_all_previews_handler)
-		invalidate_all_previews_handler();
-	else
-		preview_cache.clear();
+	// Cleanup leaves failed paths in place. Invalidate only removed copies.
+	for (std::size_t i = 0; i < paths.size(); ++i) {
+		if (!paths[i] || pending_photos[i].staged_path)
+			continue;
+		if (invalidate_staged_photo_preview_handler)
+			invalidate_staged_photo_preview_handler(*paths[i]);
+		else if (invalidate_all_previews_handler) {
+			invalidate_all_previews_handler();
+			break;
+		} else
+			preview_cache.remove_staged_photo(*paths[i]);
+	}
+	if (const auto main = photo_deck.staged_main_index;
+		main && *main < pending_photos.size()
+		&& pending_photos[*main].staged_path) {
+		photo_deck.staged_main_index = static_cast<std::size_t>(std::count_if(
+			pending_photos.begin(),
+			pending_photos.begin() + static_cast<std::ptrdiff_t>(*main),
+			[](const auto& source) { return source.staged_path.has_value(); }));
+	} else
+		photo_deck.staged_main_index.reset();
 	std::erase_if(pending_photos, [](const PendingPhotoSource& source) {
 		return !source.staged_path.has_value();
 	});
-	photo_deck.staged_main_index.reset();
 	if (photo_deck.staged_selected
 		&& photo_deck.selected_index >= pending_photos.size()) {
 		photo_deck.selected_index =
@@ -610,15 +632,6 @@ void PhotoCoordinator::remove_pending_photo(
 	if (pending_photo_index >= pending_photos.size())
 		return;
 
-	if (pending_photos[pending_photo_index].staged_path.has_value()) {
-		if (invalidate_staged_photo_preview_handler) {
-			invalidate_staged_photo_preview_handler(
-				*pending_photos[pending_photo_index].staged_path);
-		} else {
-			preview_cache.remove_staged_photo(
-				*pending_photos[pending_photo_index].staged_path);
-		}
-	}
 	std::vector<PendingPhotoSource> cleanup_sources;
 	cleanup_sources.push_back(pending_photos[pending_photo_index]);
 	PendingPhotoCleanupResult cleanup =
@@ -635,6 +648,15 @@ void PhotoCoordinator::remove_pending_photo(
 		return;
 	}
 
+	if (pending_photos[pending_photo_index].staged_path.has_value()) {
+		if (invalidate_staged_photo_preview_handler) {
+			invalidate_staged_photo_preview_handler(
+				*pending_photos[pending_photo_index].staged_path);
+		} else {
+			preview_cache.remove_staged_photo(
+				*pending_photos[pending_photo_index].staged_path);
+		}
+	}
 	pending_photos.erase(pending_photos.begin()
 						 + static_cast<std::ptrdiff_t>(pending_photo_index));
 	if (photo_deck.staged_main_index.has_value()) {
