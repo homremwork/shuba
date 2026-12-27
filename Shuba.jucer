@@ -225,10 +225,8 @@
                   file="Source/UI/View/Primitives/ChoiceList.hpp"/>
             <FILE id="formscpp" name="Forms.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Forms.cpp"/>
             <FILE id="formshpp" name="Forms.hpp" compile="0" resource="0" file="Source/UI/View/Primitives/Forms.hpp"/>
-            <FILE id="detailscpp" name="Details.cpp" compile="1" resource="0"
-                  file="Source/UI/View/Primitives/Details.cpp"/>
-            <FILE id="detailshpp" name="Details.hpp" compile="0" resource="0"
-                  file="Source/UI/View/Primitives/Details.hpp"/>
+            <FILE id="detailscpp" name="Details.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Details.cpp"/>
+            <FILE id="detailshpp" name="Details.hpp" compile="0" resource="0" file="Source/UI/View/Primitives/Details.hpp"/>
             <FILE id="fieldcpp" name="Field.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Field.cpp"/>
             <FILE id="fieldhpp" name="Field.hpp" compile="0" resource="0" file="Source/UI/View/Primitives/Field.hpp"/>
             <FILE id="photomanagementcpp" name="PhotoManagement.cpp" compile="1"
