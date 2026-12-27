@@ -17,10 +17,21 @@ std::optional<int> ScreenScrollHistory::transition(const RouteState& route,
 					   : route.destination == RootDestination::StorageDetail
 						   ? route.selected_storage_id
 						   : std::nullopt,
-		.filtering =
-			route.destination == RootDestination::Catalog && filtering};
+		.filtering = route.destination == RootDestination::Catalog && filtering,
+		.reviewing_discard = route.reviewing_discard};
 	if (current == next)
 		return std::nullopt;
+	if (current && next.destination == current->destination
+		&& next.reviewing_discard != current->reviewing_discard) {
+		// Treat the confirmation as an overlay. Preserve a form offset only
+		// for this round trip, never for a different edit of the same type.
+		current = next;
+		if (next.reviewing_discard) {
+			form_offset = std::max(0, previous_y);
+			return 0;
+		}
+		return form_offset;
+	}
 	const auto remember = [](const Key& key) {
 		return !key.filtering
 			   && (key.destination == RootDestination::Catalog
@@ -90,6 +101,10 @@ BackDecision decide_back_navigation(
 					   : BackDecision{};
 		case RootDestination::ItemForm:
 		case RootDestination::StorageForm:
+			if (state.reviewing_discard)
+				return {.action = BackAction::KeepEditing};
+			if (state.form_has_changes)
+				return {.action = BackAction::ReviewFormDiscard};
 			return BackDecision{
 				.action = BackAction::ReturnToFormDestination};
 		case RootDestination::PhotoViewer:
@@ -215,6 +230,12 @@ bool RouteCoordinator::handle_system_back(
 			return true;
 		case BackAction::SelectCatalog:
 			select_root(RootDestination::Catalog);
+			return true;
+		case BackAction::ReviewFormDiscard:
+		case BackAction::KeepEditing:
+			route.reviewing_discard =
+				decision.action == BackAction::ReviewFormDiscard;
+			refresh_all();
 			return true;
 		case BackAction::ReturnToFormDestination:
 			return_from_form(route.form_return_destination.value_or(
@@ -394,6 +415,7 @@ void RouteCoordinator::reset_transient_state_for_destination(
 	if (route.destination != RootDestination::ItemForm
 		&& route.destination != RootDestination::StorageForm) {
 		route.form_return_destination.reset();
+		route.reviewing_discard = false;
 	}
 	if (destination_value != RootDestination::BackupRecovery) {
 		backup.pending_import_staging.reset();

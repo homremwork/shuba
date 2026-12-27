@@ -11,6 +11,8 @@ enum class BackAction : std::uint8_t {
 	CancelPhotoDeletion,
 	RestoreContextualLocation,
 	SelectCatalog,
+	ReviewFormDiscard,
+	KeepEditing,
 	ReturnToFormDestination,
 	ReturnPhotoViewerToOwner,
 	ReturnFromBackupRecovery,
@@ -32,6 +34,8 @@ struct BackNavigationState final {
 	bool selected_viewer_owner_is_storage{};
 	bool staged_import_confirmation_pending{};
 	bool contextual_return_available{};
+	bool form_has_changes{};
+	bool reviewing_discard{};
 	RootDestination form_return_destination{RootDestination::Catalog};
 };
 

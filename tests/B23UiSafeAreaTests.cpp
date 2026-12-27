@@ -234,3 +234,40 @@ TEST_CASE(
 	(void)chrome.layout_shell(bounds);
 	CHECK_FALSE(click(Message::Back));
 }
+
+TEST_CASE("A discard review exposes only Back and the save warning is explicit",
+		  "[b23][forms][discard]") {
+	using namespace shuba;
+	using Destination = ui::RootDestination;
+	using Message	  = localization::MessageId;
+	juce::ScopedJuceInitialiser_GUI juce_initialiser;
+	for (auto language :
+		 {localization::Language::English, localization::Language::Russian}) {
+		auto loc = localization::make_localization(language, {});
+		ui::ChromeComponent chrome{{}, loc};
+		const juce::Rectangle<int> safe{0, 0, 320, 530};
+		for (auto dest : {Destination::ItemForm, Destination::StorageForm}) {
+			chrome.update_model({.destination = dest, .save_warning = true});
+			const auto form = chrome.layout_shell(safe);
+			CHECK(form.getBottom() <= safe.getBottom() - 48);
+			const auto visible = [&](Message id) {
+				return std::ranges::any_of(chrome.getChildren(),
+										   [&](const auto* child) {
+					return child->isVisible()
+						   && child->getTitle() == ui::juce_text(loc.text(id));
+				});
+			};
+			CHECK(visible(Message::FormsSaveAnyway));
+			CHECK(visible(Message::Cancel));
+			chrome.update_model({.destination		= dest,
+								 .reviewing_discard = true,
+								 .save_warning		= true});
+			const auto review = chrome.layout_shell(safe);
+			CHECK(review.getBottom() == safe.getBottom());
+			CHECK(visible(Message::Back));
+			CHECK_FALSE(visible(Message::Cancel));
+			CHECK_FALSE(visible(Message::FormsSaveAnyway));
+			require_visible_chrome_inside(chrome, safe, review);
+		}
+	}
+}

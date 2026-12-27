@@ -553,3 +553,136 @@ TEST_CASE(
 	REQUIRE(harness.route.selected_storage_id);
 	CHECK(harness.route.selected_storage_id->value() == "new-room");
 }
+
+TEST_CASE(
+	"Unsaved item detection includes raw inputs, links and staged sources but "
+	"ignores presentation state",
+	"[edit-coordinator][discard]") {
+	juce::ScopedJuceInitialiser_GUI juce_initialiser;
+	CoordinatorHarness harness{"shuba-draft-detection"};
+	const auto storage		  = harness.create_storage();
+	harness.route.destination = shuba::ui::RootDestination::StorageDetail;
+	harness.route.selected_storage_id = storage;
+	harness.coordinator->open_new_item_form(storage);
+	const auto changed = [&] {
+		return harness.coordinator->has_unsaved_changes();
+	};
+	CHECK_FALSE(changed());
+	harness.item_form.listing_expanded			  = true;
+	harness.item_form.finance_expanded			  = true;
+	harness.item_form.tag_candidates_expanded	  = true;
+	harness.item_form.storage_candidates_expanded = true;
+	harness.item_form.draft.warning_acknowledged  = true;
+	CHECK_FALSE(changed());
+	harness.item_form.draft.status = shuba::domain::ItemStatus::Sold;
+	CHECK(changed());
+	harness.item_form.draft.status = shuba::domain::ItemStatus::Draft;
+	harness.item_form.draft.storage_id.reset();
+	CHECK(changed());
+	harness.item_form.draft.storage_id = storage;
+	harness.item_form.draft.tags.push_back({"material", "wool"});
+	CHECK(changed());
+	harness.item_form.draft.tags.clear();
+	harness.editors.expenses.amount.setText("2.", juce::dontSendNotification);
+	CHECK(changed());
+	harness.editors.expenses.amount.setText({}, juce::dontSendNotification);
+	harness.editors.item_listing_note_editor.setText(
+		"draft", juce::dontSendNotification);
+	CHECK(changed());
+	harness.editors.item_listing_note_editor.setText(
+		{}, juce::dontSendNotification);
+	CHECK_FALSE(changed());
+	harness.attach_ready_pending_photo();
+	CHECK(changed());
+}
+
+TEST_CASE(
+	"Editing and reverting a storage returns to a clean form including its "
+	"archive state",
+	"[edit-coordinator][discard]") {
+	juce::ScopedJuceInitialiser_GUI juce_initialiser;
+	CoordinatorHarness harness{"shuba-storage-draft"};
+	const auto storage = harness.create_storage();
+	harness.coordinator->open_existing_storage_form(storage);
+	auto changed = [&] { return harness.coordinator->has_unsaved_changes(); };
+	CHECK_FALSE(changed());
+	harness.editors.storage_name_editor.setText("Other",
+												juce::dontSendNotification);
+	CHECK(changed());
+	harness.editors.storage_name_editor.setText("Shelf",
+												juce::dontSendNotification);
+	CHECK_FALSE(changed());
+	harness.storage_form.draft.lifecycle_status =
+		shuba::domain::StorageLifecycleStatus::Archived;
+	CHECK(changed());
+	harness.storage_form.draft.lifecycle_status =
+		shuba::domain::StorageLifecycleStatus::Active;
+	CHECK_FALSE(changed());
+	harness.editors.storage_location_editor.setText("Left shelf",
+													juce::dontSendNotification);
+	harness.storage_form.draft.lifecycle_status =
+		shuba::domain::StorageLifecycleStatus::Archived;
+	harness.identifiers.script_operation_identifier("archive-with-changes");
+	harness.coordinator->save_storage_form();
+	REQUIRE(harness.route.destination
+			== shuba::ui::RootDestination::StorageDetail);
+	REQUIRE(harness.session.repository.storages.size() == 1);
+	CHECK(harness.session.repository.storages.front().record.location
+		  == "Left shelf");
+	CHECK(harness.session.repository.storages.front().record.lifecycle_status
+		  == shuba::domain::StorageLifecycleStatus::Archived);
+	harness.coordinator->open_existing_storage_form(storage);
+	CHECK_FALSE(changed());
+	harness.storage_form.draft.lifecycle_status =
+		shuba::domain::StorageLifecycleStatus::Active;
+	harness.identifiers.script_operation_identifier("reactivate-storage");
+	harness.coordinator->save_storage_form();
+	CHECK(harness.session.repository.storages.front().record.lifecycle_status
+		  == shuba::domain::StorageLifecycleStatus::Active);
+}
+
+TEST_CASE(
+	"Required fields and empty tag keys fail before the pending-photo worker "
+	"can begin",
+	"[edit-coordinator][forms]") {
+	juce::ScopedJuceInitialiser_GUI juce_initialiser;
+	CoordinatorHarness harness{"shuba-required-fields"};
+	harness.coordinator->open_new_item_form(std::nullopt);
+	harness.attach_ready_pending_photo();
+	harness.editors.item_name_editor.setText("  \t",
+											 juce::dontSendNotification);
+	harness.coordinator->save_item_form();
+	REQUIRE_FALSE(harness.operation_state.active());
+	CHECK(harness.item_form.errors.name);
+	CHECK(harness.item_form.errors.classification);
+	REQUIRE_FALSE(harness.item_form.draft.reserved_new_id.has_value());
+	harness.set_required_item_fields();
+	harness.item_form.draft.tags = {{"brand", "Example"}, {"  ", "Value"}};
+	harness.coordinator->save_item_form();
+	REQUIRE_FALSE(harness.operation_state.active());
+	CHECK_FALSE(harness.item_form.errors.name);
+	CHECK_FALSE(harness.item_form.errors.classification);
+	CHECK(harness.item_form.errors.tag == 1);
+	CHECK(harness.session.repository.items.empty());
+	REQUIRE(harness.item_form.pending_photos.size() == 1U);
+	CHECK(std::filesystem::exists(
+		*harness.item_form.pending_photos.front().staged_path));
+}
+
+TEST_CASE(
+	"An empty storage reports both missing fields without writing a record",
+	"[edit-coordinator][forms]") {
+	juce::ScopedJuceInitialiser_GUI juce_initialiser;
+	CoordinatorHarness harness{"shuba-storage-requirements"};
+	harness.coordinator->open_new_storage_form(std::nullopt);
+	harness.coordinator->save_storage_form();
+	CHECK(harness.storage_form.errors.name);
+	CHECK(harness.storage_form.errors.classification);
+	CHECK(harness.session.repository.storages.empty());
+	harness.editors.storage_name_editor.setText("Shelf",
+												juce::dontSendNotification);
+	harness.coordinator->save_storage_form();
+	CHECK_FALSE(harness.storage_form.errors.name);
+	CHECK(harness.storage_form.errors.classification);
+	CHECK(harness.session.repository.storages.empty());
+}

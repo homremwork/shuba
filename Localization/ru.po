@@ -902,12 +902,12 @@ msgid "Clear all"
 msgstr "Очистить всё"
 
 msgctxt "forms.item.display_name"
-msgid "Display name (required)"
-msgstr "Отображаемое название (обязательно)"
+msgid "Item name *"
+msgstr "Название предмета *"
 
 msgctxt "forms.item.category"
-msgid "Category (required)"
-msgstr "Категория (обязательно)"
+msgid "Category *"
+msgstr "Категория *"
 
 msgctxt "forms.choice.hide"
 msgid "Hide choices"
@@ -922,8 +922,8 @@ msgid "Choose"
 msgstr "Выбрать"
 
 msgctxt "forms.storage.unassigned"
-msgid "Unassigned storage"
-msgstr "Хранилище не назначено"
+msgid "No storage"
+msgstr "Без хранилища"
 
 msgctxt "forms.storage.choices"
 msgid "Storage choices"
@@ -1079,24 +1079,24 @@ msgstr ""
 "Полное удаление отключено, пока не пройдут тесты последовательности удаления"
 
 msgctxt "forms.storage.display_name"
-msgid "Display name (required)"
-msgstr "Отображаемое название (обязательно)"
+msgid "Storage name *"
+msgstr "Название хранилища *"
 
 msgctxt "forms.storage.type"
-msgid "Storage type (required)"
-msgstr "Тип хранилища (обязательно)"
+msgid "Storage type *"
+msgstr "Тип хранилища *"
 
 msgctxt "forms.storage.no_parent"
-msgid "No parent storage"
-msgstr "Родительского хранилища нет"
+msgid "Top level"
+msgstr "Верхний уровень"
 
 msgctxt "forms.storage.parent_choices"
 msgid "Parent choices"
 msgstr "Варианты родительского хранилища"
 
 msgctxt "forms.storage.location"
-msgid "Physical location"
-msgstr "Физическое расположение"
+msgid "Location"
+msgstr "Где находится"
 
 msgctxt "forms.storage.archived"
 msgid "Storage archived"
@@ -1246,6 +1246,158 @@ msgstr "Все записи в архиве"
 msgctxt "catalog.all_archived_hint"
 msgid "Include archived records to browse your items and storages."
 msgstr "Включите показ архива, чтобы увидеть свои предметы и хранилища."
+
+msgctxt "forms.item.example"
+msgid "e.g. Linen jacket"
+msgstr "Например, льняной пиджак"
+
+msgctxt "forms.category.example"
+msgid "e.g. Clothing"
+msgstr "Например, одежда"
+
+msgctxt "forms.storage.example"
+msgid "e.g. Hallway closet"
+msgstr "Например, шкаф в прихожей"
+
+msgctxt "forms.type.example"
+msgid "e.g. Closet, shelf or box"
+msgstr "Например, шкаф или коробка"
+
+msgctxt "forms.location.example"
+msgid "e.g. Top shelf on the left"
+msgstr "Например, слева на верхней полке"
+
+msgctxt "forms.errors.name"
+msgid "Enter a name."
+msgstr "Укажите название."
+
+msgctxt "forms.errors.category"
+msgid "Enter a category."
+msgstr "Укажите категорию."
+
+msgctxt "forms.errors.type"
+msgid "Enter a storage type."
+msgstr "Укажите тип хранилища."
+
+msgctxt "forms.errors.tag"
+msgid "Enter a key or remove this tag."
+msgstr "Введите ключ или удалите этот тег."
+
+msgctxt "forms.required_hint"
+msgid "* Required fields"
+msgstr "* Обязательные поля"
+
+msgctxt "forms.discard.title"
+msgid "Discard changes?"
+msgstr "Отменить изменения?"
+
+msgctxt "forms.discard.hint"
+msgid "Your edits and any photos waiting to be added will be lost."
+msgstr "Введённые данные и фотографии, ожидающие добавления, будут потеряны."
+
+msgctxt "forms.discard.confirm"
+msgid "Discard changes"
+msgstr "Отменить изменения"
+
+msgctxt "forms.discard.continue"
+msgid "Keep editing"
+msgstr "Продолжить редактирование"
+
+msgctxt "forms.warning.save_anyway"
+msgid "Save anyway"
+msgstr "Всё равно сохранить"
+
+msgctxt "forms.warning.no_storage"
+msgid "You can assign this item to a storage later."
+msgstr "Хранилище для этого предмета можно выбрать позже."
+
+msgctxt "forms.warning.no_photos"
+msgid "You can add photos later."
+msgstr "Фотографии можно добавить позже."
+
+msgctxt "forms.warning.no_storage_or_photos"
+msgid "You can add photos and choose a storage later."
+msgstr "Фотографии и хранилище можно добавить позже."
+
+msgctxt "forms.warning.archive"
+msgid "This storage contains other records. Its contents will stay linked to it."
+msgstr "В этом хранилище есть записи. При перемещении в архив они останутся привязаны к нему."
+
+msgctxt "forms.storage.archive_switch"
+msgid "Archived"
+msgstr "В архиве"
+
+msgctxt "forms.feedback.saved"
+msgid "Saved"
+msgstr "Сохранено"
+
+msgctxt "forms.feedback.unchanged"
+msgid "No changes"
+msgstr "Без изменений"
+
+msgctxt "forms.feedback.failed"
+msgid "Couldn’t save changes. Review the details below."
+msgstr "Не удалось сохранить изменения. Проверьте сведения ниже."
+
+msgctxt "forms.feedback.confirm"
+msgid "Review before saving"
+msgstr "Проверьте перед сохранением"
+
+msgctxt "forms.warning.parent_missing"
+msgid "Choose another parent or move this storage to the top level."
+msgstr "Выберите другое хранилище или перенесите это на верхний уровень."
+
+msgctxt "forms.warning.parent_cycle"
+msgid "A storage can’t go inside itself or one of its contents."
+msgstr "Хранилище нельзя поместить внутрь него самого или в одно из вложенных хранилищ."
+
+msgctxt "forms.warning.storage_missing"
+msgid "Choose an existing storage or leave the item unassigned."
+msgstr "Выберите существующее хранилище или оставьте предмет без хранилища."
+
+msgctxt "forms.tags.suggestions"
+msgid "Use an existing tag key"
+msgstr "Выбрать ключ тега"
+
+msgctxt "forms.tags.clear_confirm"
+msgid "Remove all tags?"
+msgstr "Удалить все теги?"
+
+msgctxt "forms.tags.keep"
+msgid "Keep tags"
+msgstr "Оставить теги"
+
+msgctxt "forms.category.recent"
+msgid "Choose a category"
+msgstr "Выбрать категорию"
+
+msgctxt "forms.type.recent"
+msgid "Choose a storage type"
+msgstr "Выбрать тип хранилища"
+
+msgctxt "forms.storage.parent_label"
+msgid "Parent storage"
+msgstr "Родительское хранилище"
+
+msgctxt "forms.photos.pending_main"
+msgid "This will be the main photo after saving."
+msgstr "После сохранения это фото станет основным."
+
+msgctxt "forms.photos.unavailable"
+msgid "This photo is not ready to become the main photo."
+msgstr "Эту фотографию пока нельзя назначить основной."
+
+msgctxt "forms.warning.id_conflict"
+msgid "This record couldn’t be assigned a unique ID. Save again to retry."
+msgstr "Не удалось присвоить уникальный идентификатор. Повторите сохранение."
+
+msgctxt "forms.feedback.retry"
+msgid "Check free space and try saving again."
+msgstr "Проверьте свободное место и повторите сохранение."
+
+msgctxt "forms.feedback.failed_title"
+msgid "Couldn’t save changes"
+msgstr "Не удалось сохранить изменения"
 
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."

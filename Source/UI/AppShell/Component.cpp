@@ -137,18 +137,11 @@ Component::Component(CatalogSessionState session_state,
 		chrome->clear_storage_query_without_notification();
 		refresh_content();
 	},
-			.back = [this] { (void)handle_system_back(); },
-			.form_cancel =
-				[this] {
-		if (!shell_operation.active() && route_coordinator != nullptr) {
-			route_coordinator->return_from_form(
-				route.form_return_destination.value_or(
-					RootDestination::Catalog));
-		}
-	},
+			.back		 = [this] { (void)handle_system_back(); },
+			.form_cancel = [this] { (void)handle_system_back(); },
 			.form_save =
 				[this] {
-		if (edit_coordinator == nullptr)
+		if (edit_coordinator == nullptr || route.reviewing_discard)
 			return;
 		if (route.destination == RootDestination::ItemForm)
 			edit_coordinator->save_item_form();
@@ -496,23 +489,24 @@ bool Component::handle_system_back() {
 	const bool selected_viewer_owner_is_storage =
 		route.selected_photo_owner.has_value()
 		&& route.selected_photo_owner->type == domain::PhotoOwnerType::Storage;
-	const BackDecision decision =
-		decide_back_navigation(BackNavigationState{
-			.destination				  = route.destination,
-			.shell_operation_active		  = shell_operation.active(),
-			.session_fatal				  = session.fatal(),
-			.catalog_filter_panel_visible = catalog_filter_state.panel_visible,
-			.photo_deletion_confirmation_pending =
-				photo_display.pending_delete_photo_id.has_value(),
-			.selected_viewer_owner_is_item = selected_viewer_owner_is_item,
-			.selected_viewer_owner_is_storage =
-				selected_viewer_owner_is_storage,
-			.staged_import_confirmation_pending =
-				backup.pending_import_staging.has_value(),
-			.contextual_return_available =
-				!route.contextual_return_locations.empty(),
-			.form_return_destination = route.form_return_destination.value_or(
-				RootDestination::Catalog)});
+	const BackDecision decision = decide_back_navigation(BackNavigationState{
+		.destination				  = route.destination,
+		.shell_operation_active		  = shell_operation.active(),
+		.session_fatal				  = session.fatal(),
+		.catalog_filter_panel_visible = catalog_filter_state.panel_visible,
+		.photo_deletion_confirmation_pending =
+			photo_display.pending_delete_photo_id.has_value(),
+		.selected_viewer_owner_is_item	  = selected_viewer_owner_is_item,
+		.selected_viewer_owner_is_storage = selected_viewer_owner_is_storage,
+		.staged_import_confirmation_pending =
+			backup.pending_import_staging.has_value(),
+		.contextual_return_available =
+			!route.contextual_return_locations.empty(),
+		.form_has_changes =
+			edit_coordinator && edit_coordinator->has_unsaved_changes(),
+		.reviewing_discard = route.reviewing_discard,
+		.form_return_destination =
+			route.form_return_destination.value_or(RootDestination::Catalog)});
 	if (!decision.consumed())
 		return false;
 
@@ -1038,8 +1032,14 @@ void Component::refresh_controls() {
 			.shell_operation_active		= shell_operation.active(),
 			.catalog_filters_active =
 				has_catalog_filters(catalog_filter_state.applied),
-			.catalog_filter_panel_visible =
-				catalog_filter_state.panel_visible});
+			.catalog_filter_panel_visible = catalog_filter_state.panel_visible,
+			.reviewing_discard			  = route.reviewing_discard,
+			.save_warning = std::ranges::any_of(feedback.edit_diagnostics,
+												[](const auto& diagnostic) {
+			return diagnostic.code == "item_saved_without_photo"
+				   || diagnostic.code == "item_saved_without_storage"
+				   || diagnostic.code == "archive_storage_with_contents";
+		})});
 	}
 }
 
@@ -1050,7 +1050,28 @@ void Component::refresh_content() {
 		resized();
 	content->begin_rebuild();
 	content->clear_rows();
-	if (!session.ready_for_browsing() && session.fatal()) {
+	if (route.reviewing_discard && session.ready_for_browsing()) {
+		const auto text = [this](localization::MessageId id) {
+			return juce_text(localization.text(id));
+		};
+		content->add_empty_state(
+			Icon::Warning, text(localization::MessageId::FormsDiscardTitle),
+			text(localization::MessageId::FormsDiscardHint));
+		content
+			->add_button(text(localization::MessageId::FormsContinue), 54,
+						 Icon::Edit)
+			.onClick = [this] { (void)handle_system_back(); };
+		content
+			->add_button(text(localization::MessageId::FormsDiscard), 54,
+						 Icon::Warning)
+			.onClick = [this] {
+			if (route.reviewing_discard && !shell_operation.active()
+				&& route_coordinator)
+				route_coordinator->return_from_form(
+					route.form_return_destination.value_or(
+						RootDestination::Catalog));
+		};
+	} else if (!session.ready_for_browsing() && session.fatal()) {
 		build_backup_recovery_content();
 	} else if (!session.ready_for_browsing()) {
 		content->add_label(

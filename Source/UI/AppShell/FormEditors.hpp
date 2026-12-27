@@ -34,6 +34,9 @@ struct FormEditors final {
 	juce::TextEditor storage_type_editor;
 	juce::TextEditor storage_location_editor;
 	juce::TextEditor storage_notes_editor;
+	// The tag row is rebuilt with the form. Never retain a dangling editor
+	// across a navigation or a preview refresh.
+	juce::Component::SafePointer<juce::TextEditor> invalid_tag_key;
 
 	void load_item(const ItemDraft& draft);
 	void load_storage(const StorageDraft& draft);

@@ -71,6 +71,7 @@ struct RouteState final {
 	std::vector<RouteLocation> contextual_return_locations;
 	StorageDetailState storage_detail;
 	RootDestination recovery_origin{RootDestination::More};
+	bool reviewing_discard{};
 
 	void remember_location(const RouteLocation& location);
 	void finish_form_save(
@@ -95,13 +96,27 @@ struct CatalogFilterState final {
 	ResultListState storage_list;
 };
 
+struct FormErrors final {
+	bool name{};
+	bool classification{};
+	std::optional<std::size_t> tag;
+
+	[[nodiscard]] bool any() const noexcept {
+		return name || classification || tag.has_value();
+	}
+};
+
 struct ItemFormState final {
 	ItemDraft draft;
+	ItemDraft initial;
+	FormErrors errors;
 	FormMode mode{FormMode::Create};
 	std::vector<PendingPhotoSource> pending_photos;
 	ManagedPhotoDeckState photo_deck;
 	bool storage_candidates_expanded{};
 	bool tag_candidates_expanded{};
+	bool category_candidates_expanded{};
+	bool confirm_clear_tags{};
 	bool listing_expanded{};
 	bool finance_expanded{};
 	std::optional<ItemFinanceError> finance_error;
@@ -109,11 +124,15 @@ struct ItemFormState final {
 
 struct StorageFormState final {
 	StorageDraft draft;
+	StorageDraft initial;
+	FormErrors errors;
 	FormMode mode{FormMode::Create};
 	std::vector<PendingPhotoSource> pending_photos;
 	ManagedPhotoDeckState photo_deck;
 	bool parent_candidates_expanded{};
 	bool tag_candidates_expanded{};
+	bool type_candidates_expanded{};
+	bool confirm_clear_tags{};
 	bool archive_warning_acknowledged{};
 };
 

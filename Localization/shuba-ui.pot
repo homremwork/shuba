@@ -771,11 +771,11 @@ msgid "Clear all"
 msgstr ""
 
 msgctxt "forms.item.display_name"
-msgid "Display name (required)"
+msgid "Item name *"
 msgstr ""
 
 msgctxt "forms.item.category"
-msgid "Category (required)"
+msgid "Category *"
 msgstr ""
 
 msgctxt "forms.choice.hide"
@@ -791,7 +791,7 @@ msgid "Choose"
 msgstr ""
 
 msgctxt "forms.storage.unassigned"
-msgid "Unassigned storage"
+msgid "No storage"
 msgstr ""
 
 msgctxt "forms.storage.choices"
@@ -947,15 +947,15 @@ msgid "Hard delete disabled until deletion sequence tests pass"
 msgstr ""
 
 msgctxt "forms.storage.display_name"
-msgid "Display name (required)"
+msgid "Storage name *"
 msgstr ""
 
 msgctxt "forms.storage.type"
-msgid "Storage type (required)"
+msgid "Storage type *"
 msgstr ""
 
 msgctxt "forms.storage.no_parent"
-msgid "No parent storage"
+msgid "Top level"
 msgstr ""
 
 msgctxt "forms.storage.parent_choices"
@@ -963,7 +963,7 @@ msgid "Parent choices"
 msgstr ""
 
 msgctxt "forms.storage.location"
-msgid "Physical location"
+msgid "Location"
 msgstr ""
 
 msgctxt "forms.storage.archived"
@@ -1108,6 +1108,158 @@ msgstr ""
 
 msgctxt "catalog.all_archived_hint"
 msgid "Include archived records to browse your items and storages."
+msgstr ""
+
+msgctxt "forms.item.example"
+msgid "e.g. Linen jacket"
+msgstr ""
+
+msgctxt "forms.category.example"
+msgid "e.g. Clothing"
+msgstr ""
+
+msgctxt "forms.storage.example"
+msgid "e.g. Hallway closet"
+msgstr ""
+
+msgctxt "forms.type.example"
+msgid "e.g. Closet, shelf or box"
+msgstr ""
+
+msgctxt "forms.location.example"
+msgid "e.g. Top shelf on the left"
+msgstr ""
+
+msgctxt "forms.errors.name"
+msgid "Enter a name."
+msgstr ""
+
+msgctxt "forms.errors.category"
+msgid "Enter a category."
+msgstr ""
+
+msgctxt "forms.errors.type"
+msgid "Enter a storage type."
+msgstr ""
+
+msgctxt "forms.errors.tag"
+msgid "Enter a key or remove this tag."
+msgstr ""
+
+msgctxt "forms.required_hint"
+msgid "* Required fields"
+msgstr ""
+
+msgctxt "forms.discard.title"
+msgid "Discard changes?"
+msgstr ""
+
+msgctxt "forms.discard.hint"
+msgid "Your edits and any photos waiting to be added will be lost."
+msgstr ""
+
+msgctxt "forms.discard.confirm"
+msgid "Discard changes"
+msgstr ""
+
+msgctxt "forms.discard.continue"
+msgid "Keep editing"
+msgstr ""
+
+msgctxt "forms.warning.save_anyway"
+msgid "Save anyway"
+msgstr ""
+
+msgctxt "forms.warning.no_storage"
+msgid "You can assign this item to a storage later."
+msgstr ""
+
+msgctxt "forms.warning.no_photos"
+msgid "You can add photos later."
+msgstr ""
+
+msgctxt "forms.warning.no_storage_or_photos"
+msgid "You can add photos and choose a storage later."
+msgstr ""
+
+msgctxt "forms.warning.archive"
+msgid "This storage contains other records. Its contents will stay linked to it."
+msgstr ""
+
+msgctxt "forms.storage.archive_switch"
+msgid "Archived"
+msgstr ""
+
+msgctxt "forms.feedback.saved"
+msgid "Saved"
+msgstr ""
+
+msgctxt "forms.feedback.unchanged"
+msgid "No changes"
+msgstr ""
+
+msgctxt "forms.feedback.failed"
+msgid "Couldn’t save changes. Review the details below."
+msgstr ""
+
+msgctxt "forms.feedback.confirm"
+msgid "Review before saving"
+msgstr ""
+
+msgctxt "forms.warning.parent_missing"
+msgid "Choose another parent or move this storage to the top level."
+msgstr ""
+
+msgctxt "forms.warning.parent_cycle"
+msgid "A storage can’t go inside itself or one of its contents."
+msgstr ""
+
+msgctxt "forms.warning.storage_missing"
+msgid "Choose an existing storage or leave the item unassigned."
+msgstr ""
+
+msgctxt "forms.tags.suggestions"
+msgid "Use an existing tag key"
+msgstr ""
+
+msgctxt "forms.tags.clear_confirm"
+msgid "Remove all tags?"
+msgstr ""
+
+msgctxt "forms.tags.keep"
+msgid "Keep tags"
+msgstr ""
+
+msgctxt "forms.category.recent"
+msgid "Choose a category"
+msgstr ""
+
+msgctxt "forms.type.recent"
+msgid "Choose a storage type"
+msgstr ""
+
+msgctxt "forms.storage.parent_label"
+msgid "Parent storage"
+msgstr ""
+
+msgctxt "forms.photos.pending_main"
+msgid "This will be the main photo after saving."
+msgstr ""
+
+msgctxt "forms.photos.unavailable"
+msgid "This photo is not ready to become the main photo."
+msgstr ""
+
+msgctxt "forms.warning.id_conflict"
+msgid "This record couldn’t be assigned a unique ID. Save again to retry."
+msgstr ""
+
+msgctxt "forms.feedback.retry"
+msgid "Check free space and try saving again."
+msgstr ""
+
+msgctxt "forms.feedback.failed_title"
+msgid "Couldn’t save changes"
 msgstr ""
 
 msgctxt "shell.operation.busy"

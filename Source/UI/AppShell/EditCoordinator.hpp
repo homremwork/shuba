@@ -14,6 +14,7 @@
 #include <cstddef>
 #include <functional>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace shuba::localization {
@@ -56,6 +57,7 @@ public:
 	void open_existing_item_form(core::StableIdentifier item_id);
 	void open_new_storage_form(std::optional<core::StableIdentifier> parent_id);
 	void open_existing_storage_form(core::StableIdentifier storage_id);
+	[[nodiscard]] bool has_unsaved_changes() const;
 	void set_item_pending_photo_as_main(std::size_t pending_photo_index);
 	void set_storage_pending_photo_as_main(std::size_t pending_photo_index);
 	void save_item_form();
@@ -63,6 +65,11 @@ public:
 	void apply_entity_edit_result(EntityEditResult result);
 
 private:
+	bool validate_required_fields(FormErrors& errors, std::string_view name,
+								  std::string_view classification,
+								  const std::vector<domain::TagRow>& tags,
+								  juce::TextEditor& name_editor,
+								  juce::TextEditor& classification_editor);
 	void set_pending_photo_as_main(
 		ManagedPhotoDeckState& photo_deck,
 		std::vector<PendingPhotoSource>& pending_photos,

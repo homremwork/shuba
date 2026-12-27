@@ -205,7 +205,9 @@ void ChromeComponent::update_model(const Model& model) {
 	set_label(back_button, juce_text(localization.text(
 							   filtering ? Message::Close : Message::Back)));
 	set_label(form_save_button,
-			  juce_text(localization.text(destination == Destination::ItemForm
+			  juce_text(localization.text(model.save_warning
+											  ? Message::FormsSaveAnyway
+										  : destination == Destination::ItemForm
 											  ? Message::SaveItem
 											  : Message::SaveStorage)));
 
@@ -243,8 +245,9 @@ juce::Rectangle<int> ChromeComponent::layout_shell(
 					 && destination != Destination::PhotoViewer
 					 && !current_model.session_fatal;
 	const bool compact = bounds.getHeight() < 420;
-	const bool back =
-		!current_model.session_fatal && (filtering || is_detail(destination));
+	const bool confirm = form && current_model.reviewing_discard;
+	const bool back	   = !current_model.session_fatal
+					  && (filtering || is_detail(destination) || confirm);
 	const bool demo = current_model.demo_catalog_active && !back && !form
 					  && !current_model.session_fatal;
 	navigation_bounds = {};
@@ -278,11 +281,11 @@ juce::Rectangle<int> ChromeComponent::layout_shell(
 											&add_nav_button, &more_nav_button};
 	for (auto* tab : tabs)
 		tab->setVisible(nav);
-	form_cancel_button.setVisible(form);
-	form_save_button.setVisible(form);
+	form_cancel_button.setVisible(form && !confirm);
+	form_save_button.setVisible(form && !confirm);
 	catalog_apply_filters_button.setVisible(filtering);
 	catalog_clear_filters_button.setVisible(filtering);
-	if (form || filtering) {
+	if ((form && !confirm) || filtering) {
 		navigation_bounds = bounds.removeFromBottom(compact ? 54 : 62);
 		auto actions	  = navigation_bounds.reduced(4, compact ? 3 : 7);
 		auto left		  = actions.removeFromLeft(actions.getWidth()

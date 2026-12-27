@@ -439,3 +439,51 @@ TEST_CASE("B30 a warning link returns to its source after recovery review",
 		CHECK(fixture.route.destination == root);
 	}
 }
+
+TEST_CASE(
+	"Back from an unfinished form asks once and preserves changes and scroll "
+	"on a second Back",
+	"[b30][discard]") {
+	using namespace shuba::ui;
+	for (const auto destination :
+		 {RootDestination::ItemForm, RootDestination::StorageForm}) {
+		RouteCoordinatorFixture fixture;
+		auto& route					  = fixture.route;
+		route.destination			  = destination;
+		route.form_return_destination = RootDestination::Add;
+		ScreenScrollHistory history;
+		CHECK(history.transition(route, false, 0) == 0);
+		auto state = make_state(destination);
+		REQUIRE(decide_back_navigation(state).action
+				== BackAction::ReturnToFormDestination);
+		state.form_has_changes = true;
+		const auto review	   = decide_back_navigation(state);
+		REQUIRE(review.action == BackAction::ReviewFormDiscard);
+		REQUIRE(fixture.coordinator.handle_system_back(review));
+		CHECK(route.destination == destination);
+		CHECK(route.reviewing_discard);
+		CHECK(history.transition(route, false, 730) == 0);
+		CHECK_FALSE(history.transition(route, false, 80));
+		state.reviewing_discard = true;
+		const auto keep			= decide_back_navigation(state);
+		CHECK(keep.action == BackAction::KeepEditing);
+		REQUIRE(fixture.coordinator.handle_system_back(keep));
+		CHECK_FALSE(route.reviewing_discard);
+		CHECK(route.destination == destination);
+		CHECK(history.transition(route, false, 80) == 730);
+		CHECK(fixture.item_cleanup_count == 0);
+		CHECK(fixture.storage_cleanup_count == 0);
+		REQUIRE(fixture.coordinator.handle_system_back(review));
+		CHECK(history.transition(route, false, 801) == 0);
+		fixture.coordinator.return_from_form(RootDestination::Add);
+		CHECK(route.destination == RootDestination::Add);
+		CHECK_FALSE(route.reviewing_discard);
+		CHECK(fixture.item_cleanup_count
+			  == (destination == RootDestination::ItemForm ? 1U : 0U));
+		CHECK(fixture.storage_cleanup_count
+			  == (destination == RootDestination::StorageForm ? 1U : 0U));
+		CHECK(history.transition(route, false, 10) == 0);
+		route.destination = destination;
+		CHECK(history.transition(route, false, 75) == 0);
+	}
+}

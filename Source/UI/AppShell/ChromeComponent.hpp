@@ -44,6 +44,8 @@ public:
 		bool shell_operation_active{};
 		bool catalog_filters_active{};
 		bool catalog_filter_panel_visible{};
+		bool reviewing_discard{};
+		bool save_warning{};
 	};
 
 	ChromeComponent(Callbacks callbacks,

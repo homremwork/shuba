@@ -22,6 +22,7 @@ private:
 		RootDestination destination;
 		std::optional<core::StableIdentifier> record;
 		bool filtering{};
+		bool reviewing_discard{};
 		friend bool operator==(const Key&, const Key&) = default;
 	};
 	struct Entry final {
@@ -29,6 +30,7 @@ private:
 		int offset{};
 	};
 	std::optional<Key> current;
+	int form_offset{};
 	std::vector<Entry> positions;
 };
 

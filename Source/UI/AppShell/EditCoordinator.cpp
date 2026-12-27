@@ -12,6 +12,8 @@
 
 namespace shuba::ui {
 namespace {
+using Message = localization::MessageId;
+
 // A draft reserves an identifier only while awaiting confirmation. A failed
 // retry (including an ID collision) must not permanently pin the draft to it.
 template<typename Draft>
@@ -71,6 +73,7 @@ void EditCoordinator::open_new_item_form(
 	reset_item_form();
 	item_form.mode				  = FormMode::Create;
 	item_form.draft.storage_id	  = std::move(storage_id);
+	item_form.initial			  = item_form.draft;
 	route.form_return_destination = route.destination;
 	route.destination			  = RootDestination::ItemForm;
 	if (refresh_all_handler)
@@ -86,6 +89,7 @@ void EditCoordinator::open_existing_item_form(
 	load_item_form_from_record(*item);
 	route.selected_item_id		  = std::move(item_id);
 	item_form.mode				  = FormMode::Edit;
+	item_form.initial			  = item_form.draft;
 	route.form_return_destination = RootDestination::ItemDetail;
 	route.destination			  = RootDestination::ItemForm;
 	if (refresh_all_handler)
@@ -97,6 +101,7 @@ void EditCoordinator::open_new_storage_form(
 	reset_storage_form();
 	storage_form.mode					 = FormMode::Create;
 	storage_form.draft.parent_storage_id = std::move(parent_id);
+	storage_form.initial				 = storage_form.draft;
 	route.form_return_destination		 = route.destination;
 	route.destination					 = RootDestination::StorageForm;
 	if (refresh_all_handler)
@@ -112,10 +117,72 @@ void EditCoordinator::open_existing_storage_form(
 	load_storage_form_from_record(*storage);
 	route.selected_storage_id	  = std::move(storage_id);
 	storage_form.mode			  = FormMode::Edit;
+	storage_form.initial		  = storage_form.draft;
 	route.form_return_destination = RootDestination::StorageDetail;
 	route.destination			  = RootDestination::StorageForm;
 	if (refresh_all_handler)
 		refresh_all_handler();
+}
+
+bool EditCoordinator::has_unsaved_changes() const {
+	// Compare exactly what the user sees, including incomplete amounts/dates.
+	// An expanded section, a save warning or a reserved ID isn't an edit.
+	if (route.destination == RootDestination::ItemForm) {
+		const auto& original = item_form.initial;
+		const auto& draft	 = item_form.draft;
+		auto text			 = original;
+		editors.read_item_text(text);
+		return !item_form.pending_photos.empty()
+			   || draft.storage_id != original.storage_id
+			   || draft.status != original.status || draft.tags != original.tags
+			   || text.display_name != original.display_name
+			   || text.category != original.category
+			   || text.notes != original.notes
+			   || text.listing != original.listing
+			   || text.acquisition.source != original.acquisition.source
+			   || editors.finance_fields() != item_finance_fields(original);
+	}
+	if (route.destination == RootDestination::StorageForm) {
+		const auto& original = storage_form.initial;
+		const auto& draft	 = storage_form.draft;
+		auto text			 = original;
+		editors.read_storage_text(text);
+		return !storage_form.pending_photos.empty()
+			   || draft.parent_storage_id != original.parent_storage_id
+			   || draft.lifecycle_status != original.lifecycle_status
+			   || draft.tags != original.tags
+			   || text.display_name != original.display_name
+			   || text.storage_type != original.storage_type
+			   || text.location != original.location
+			   || text.notes != original.notes;
+	}
+	return false;
+}
+
+bool EditCoordinator::validate_required_fields(
+	FormErrors& errors, std::string_view name, std::string_view classification,
+	const std::vector<domain::TagRow>& tags, juce::TextEditor& name_editor,
+	juce::TextEditor& classification_editor) {
+	errors = {.name			  = !domain::has_non_whitespace(name),
+			  .classification = !domain::has_non_whitespace(classification)};
+	for (std::size_t index = 0; index < tags.size(); ++index) {
+		if (domain::is_blank_tag_key(tags[index].key)) {
+			errors.tag = index;
+			break;
+		}
+	}
+	if (!errors.any())
+		return true;
+	clear_edit_feedback();
+	if (refresh_all_handler)
+		refresh_all_handler();
+	if (errors.name)
+		editors.reveal(name_editor);
+	else if (errors.classification)
+		editors.reveal(classification_editor);
+	else if (auto* editor = editors.invalid_tag_key.getComponent())
+		editors.reveal(*editor);
+	return false;
 }
 
 void EditCoordinator::set_item_pending_photo_as_main(
@@ -139,6 +206,11 @@ void EditCoordinator::save_item_form() {
 		return;
 	}
 	editors.read_item_text(item_form.draft);
+	if (!validate_required_fields(
+			item_form.errors, item_form.draft.display_name,
+			item_form.draft.category, item_form.draft.tags,
+			editors.item_name_editor, editors.item_category_editor))
+		return;
 	item_form.finance_error =
 		apply_item_finance_fields(editors.finance_fields(), item_form.draft);
 	if (const auto error = item_form.finance_error) {
@@ -224,6 +296,11 @@ void EditCoordinator::save_storage_form() {
 		return;
 	}
 	editors.read_storage_text(storage_form.draft);
+	if (!validate_required_fields(
+			storage_form.errors, storage_form.draft.display_name,
+			storage_form.draft.storage_type, storage_form.draft.tags,
+			editors.storage_name_editor, editors.storage_type_editor))
+		return;
 	storage_form.draft.archive_warning_acknowledged =
 		storage_form.archive_warning_acknowledged;
 	if (!has_ready_pending_photo(storage_form.pending_photos)) {
@@ -288,13 +365,14 @@ void EditCoordinator::apply_entity_edit_result(
 	EntityEditResult result) {
 	feedback.edit_diagnostics = std::move(result.diagnostics);
 	if (result.warning_acknowledgement_required) {
-		feedback.edit_message = "Confirm warning and save again.";
+		feedback.edit_message = localization.text(Message::FormsMessageConfirm);
 		if (refresh_all_handler)
 			refresh_all_handler();
 		return;
 	}
 	if (result.failed()) {
-		feedback.edit_message = "Save failed.";
+		feedback.edit_message =
+			localization.text(Message::FormsSaveFailedTitle);
 		if (refresh_all_handler)
 			refresh_all_handler();
 		return;
@@ -307,7 +385,9 @@ void EditCoordinator::apply_entity_edit_result(
 	session = std::move(result.session);
 	if (result.metadata_changed && invalidate_all_previews_handler)
 		invalidate_all_previews_handler();
-	feedback.edit_message = result.metadata_changed ? "Saved." : "No changes.";
+	feedback.edit_message = localization.text(
+		result.metadata_changed ? Message::FormsMessageSaved
+								: Message::FormsMessageUnchanged);
 	feedback.edit_diagnostics.clear();
 	if (completed_destination == RootDestination::ItemForm)
 		route.finish_form_save(saved_item_id, item_form.mode);
@@ -328,7 +408,7 @@ void EditCoordinator::set_pending_photo_as_main(
 		|| !pending_photos[pending_photo_index].ready_for_import()) {
 		photo_deck.staged_main_index.reset();
 		feedback.photo_message =
-			"Selected staged photo is not ready to become main.";
+			localization.text(Message::FormsPhotosPendingUnavailable);
 		if (refresh_content_handler)
 			refresh_content_handler();
 		return;
@@ -337,8 +417,7 @@ void EditCoordinator::set_pending_photo_as_main(
 	photo_deck.staged_main_index = pending_photo_index;
 	photo_deck.staged_selected	 = true;
 	photo_deck.selected_index	 = pending_photo_index;
-	feedback.photo_message =
-		"Staged photo will become main after the edit is saved.";
+	feedback.photo_message = localization.text(Message::FormsPhotosPendingMain);
 	if (refresh_content_handler)
 		refresh_content_handler();
 }
@@ -365,14 +444,7 @@ void EditCoordinator::reset_item_form() {
 	if (cleanup_item_pending_photos_handler)
 		cleanup_item_pending_photos_handler();
 	clear_edit_feedback();
-	item_form.draft						  = ItemDraft{};
-	item_form.mode						  = FormMode::Create;
-	item_form.storage_candidates_expanded = false;
-	item_form.tag_candidates_expanded	  = false;
-	item_form.listing_expanded			  = false;
-	item_form.finance_expanded			  = false;
-	item_form.photo_deck				  = ManagedPhotoDeckState{};
-	item_form.finance_error.reset();
+	item_form = {};
 	editors.load_item(item_form.draft);
 }
 
@@ -380,18 +452,13 @@ void EditCoordinator::reset_storage_form() {
 	if (cleanup_storage_pending_photos_handler)
 		cleanup_storage_pending_photos_handler();
 	clear_edit_feedback();
-	storage_form.draft						  = StorageDraft{};
-	storage_form.mode						  = FormMode::Create;
-	storage_form.parent_candidates_expanded	  = false;
-	storage_form.tag_candidates_expanded	  = false;
-	storage_form.archive_warning_acknowledged = false;
-	storage_form.photo_deck					  = ManagedPhotoDeckState{};
+	storage_form = {};
 	editors.load_storage(storage_form.draft);
 }
 
 void EditCoordinator::load_item_form_from_record(
 	const persistence::ItemEnvelope& item) {
-	clear_edit_feedback();
+	reset_item_form();
 	item_form.draft = ItemDraft{.existing_id  = item.record.id,
 								.display_name = item.record.display_name,
 								.category	  = item.record.category,
@@ -403,19 +470,15 @@ void EditCoordinator::load_item_form_from_record(
 								.acquisition  = item.record.acquisition,
 								.finance	  = item.record.finance,
 								.warning_acknowledged = true};
-	item_form.finance_error.reset();
 	editors.load_item(item_form.draft);
 	item_form.listing_expanded = !item.record.listing.empty();
 	item_form.finance_expanded =
 		!item.record.acquisition.empty() || !item.record.finance.empty();
-	item_form.storage_candidates_expanded = false;
-	item_form.tag_candidates_expanded	  = false;
-	item_form.photo_deck				  = ManagedPhotoDeckState{};
 }
 
 void EditCoordinator::load_storage_form_from_record(
 	const persistence::StorageEnvelope& storage) {
-	clear_edit_feedback();
+	reset_storage_form();
 	storage_form.draft =
 		StorageDraft{.existing_id		= storage.record.id,
 					 .display_name		= storage.record.display_name,
@@ -427,10 +490,6 @@ void EditCoordinator::load_storage_form_from_record(
 					 .lifecycle_status	= storage.record.lifecycle_status,
 					 .archive_warning_acknowledged = true};
 	editors.load_storage(storage_form.draft);
-	storage_form.parent_candidates_expanded	  = false;
-	storage_form.tag_candidates_expanded	  = false;
-	storage_form.archive_warning_acknowledged = false;
-	storage_form.photo_deck					  = ManagedPhotoDeckState{};
 }
 
 void EditCoordinator::apply_item_save_with_pending_photos_result(
@@ -442,13 +501,14 @@ void EditCoordinator::apply_item_save_with_pending_photos_result(
 		return !source.staged_path.has_value();
 	});
 	if (result.warning_acknowledgement_required()) {
-		feedback.edit_message = "Confirm warning and save again.";
+		feedback.edit_message = localization.text(Message::FormsMessageConfirm);
 		if (refresh_all_handler)
 			refresh_all_handler();
 		return;
 	}
 	if (result.save_result.failed()) {
-		feedback.edit_message = "Save failed.";
+		feedback.edit_message =
+			localization.text(Message::FormsSaveFailedTitle);
 		if (refresh_all_handler)
 			refresh_all_handler();
 		return;
@@ -507,8 +567,9 @@ void EditCoordinator::apply_item_save_with_pending_photos_result(
 	if (invalidate_all_previews_handler)
 		invalidate_all_previews_handler();
 	item_form.photo_deck.staged_main_index.reset();
-	feedback.edit_message =
-		result.save_result.metadata_changed ? "Saved." : "No changes.";
+	feedback.edit_message = localization.text(
+		result.save_result.metadata_changed ? Message::FormsMessageSaved
+											: Message::FormsMessageUnchanged);
 	feedback.edit_diagnostics.clear();
 	route.finish_form_save(item_form.draft.existing_id, item_form.mode,
 						   imported_photo_id);
@@ -525,13 +586,14 @@ void EditCoordinator::apply_storage_save_with_pending_photos_result(
 		return !source.staged_path.has_value();
 	});
 	if (result.warning_acknowledgement_required()) {
-		feedback.edit_message = "Confirm warning and save again.";
+		feedback.edit_message = localization.text(Message::FormsMessageConfirm);
 		if (refresh_all_handler)
 			refresh_all_handler();
 		return;
 	}
 	if (result.save_result.failed()) {
-		feedback.edit_message = "Save failed.";
+		feedback.edit_message =
+			localization.text(Message::FormsSaveFailedTitle);
 		if (refresh_all_handler)
 			refresh_all_handler();
 		return;
@@ -590,8 +652,9 @@ void EditCoordinator::apply_storage_save_with_pending_photos_result(
 	if (invalidate_all_previews_handler)
 		invalidate_all_previews_handler();
 	storage_form.photo_deck.staged_main_index.reset();
-	feedback.edit_message =
-		result.save_result.metadata_changed ? "Saved." : "No changes.";
+	feedback.edit_message = localization.text(
+		result.save_result.metadata_changed ? Message::FormsMessageSaved
+											: Message::FormsMessageUnchanged);
 	feedback.edit_diagnostics.clear();
 	route.finish_form_save(storage_form.draft.existing_id, storage_form.mode,
 						   imported_photo_id);
