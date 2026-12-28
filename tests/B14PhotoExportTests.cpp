@@ -1,51 +1,21 @@
 #include "Catalog/PhotoExport.hpp"
 #include "Platform/JuceAndroidServices.hpp"
 #include "Platform/LinuxFakes.hpp"
+#include "TemporaryDirectory.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
 namespace {
-class TemporaryDirectory final {
-public:
-	explicit TemporaryDirectory(std::string leaf_prefix)
-		: path_value(std::filesystem::temp_directory_path()
-					 / (std::move(leaf_prefix) + "-"
-						+ std::to_string(std::chrono::steady_clock::now()
-											 .time_since_epoch()
-											 .count()))) {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-		std::filesystem::create_directories(path_value);
-	}
-
-	TemporaryDirectory(const TemporaryDirectory&)				 = delete;
-	TemporaryDirectory& operator=(const TemporaryDirectory&)	 = delete;
-	TemporaryDirectory(TemporaryDirectory&&) noexcept			 = delete;
-	TemporaryDirectory& operator=(TemporaryDirectory&&) noexcept = delete;
-
-	~TemporaryDirectory() {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-	}
-
-	[[nodiscard]] const std::filesystem::path& path() const noexcept {
-		return path_value;
-	}
-
-private:
-	std::filesystem::path path_value;
-};
+using shuba::test_support::TemporaryDirectory;
 
 class FailingJpegExportService final
 	: public shuba::platform::JpegExportService {
@@ -210,9 +180,8 @@ TEST_CASE("B14 display decode returns pixels and broken placeholders",
 		harness.use_case(harness.jpeg);
 	shuba::catalog::PhotoDisplayResult displayed =
 		use_case.load_photo_for_display(
-			PhotoDisplayRequest{.current_state = state,
-								.paths		   = harness.paths,
-								.photo_id	   = photo.record.id},
+			PhotoDisplayRequest{.photo = {state, photo.record.id},
+								.paths = harness.paths},
 			harness.progress, harness.cancellation);
 	REQUIRE(displayed.succeeded());
 	REQUIRE(displayed.status == PhotoDisplayStatus::Decoded);
@@ -221,9 +190,8 @@ TEST_CASE("B14 display decode returns pixels and broken placeholders",
 
 	shuba::catalog::PhotoDisplayResult missing =
 		use_case.load_photo_for_display(
-			PhotoDisplayRequest{.current_state = state,
-								.paths		   = harness.paths,
-								.photo_id	   = make_id("photo-missing")},
+			PhotoDisplayRequest{.photo = {state, make_id("photo-missing")},
+								.paths = harness.paths},
 			harness.progress, harness.cancellation);
 	REQUIRE(missing.failed());
 	REQUIRE(missing.status == PhotoDisplayStatus::Broken);
@@ -271,11 +239,10 @@ TEST_CASE(
 		harness.use_case(harness.jpeg);
 	shuba::catalog::PhotoExportResult result = use_case.export_photo_as_jpeg(
 		PhotoExportRequest{
-			.current_state = state,
-			.paths		   = harness.paths,
-			.photo_id	   = photo.record.id,
-			.destination   = make_local_file_destination(destination_path),
-			.jpeg_quality  = 90},
+			.photo		  = {state, photo.record.id},
+			.paths		  = harness.paths,
+			.destination  = make_local_file_destination(destination_path),
+			.jpeg_quality = 90},
 		harness.progress, harness.cancellation);
 
 	REQUIRE(result.succeeded());
@@ -297,6 +264,27 @@ TEST_CASE(
 	REQUIRE(
 		shuba::catalog::suggested_jpeg_export_file_name(state, photo.record.id)
 		== "Export-Owner-photo-1.jpg");
+}
+
+TEST_CASE("B14 JPEG suggestions keep the photo number and extension",
+		  "[b14][photo-export][filename]") {
+	auto item		 = make_item("item-long-name");
+	const auto photo = make_photo("photo-export", item.record.id);
+	for (const auto& owner_name :
+		 {std::string(220, 'A'), std::string{"../.../"},
+		  std::string{"Красная шуба"}}) {
+		CAPTURE(owner_name);
+		item.record.display_name = owner_name;
+		const auto state		 = state_with_photo(item, photo, {});
+		const auto name = shuba::catalog::suggested_jpeg_export_file_name(
+			state, photo.record.id);
+		REQUIRE(name.size()
+				<= shuba::platform::maximum_platform_file_name_length);
+		REQUIRE(name.ends_with("-photo-1.jpg"));
+		REQUIRE(std::filesystem::path{name}.filename() == name);
+		REQUIRE(shuba::platform::sanitize_platform_file_name(name, "fallback")
+				== name);
+	}
 }
 
 TEST_CASE("B14 JPEG export failure leaves destination and metadata unchanged",
@@ -337,11 +325,10 @@ TEST_CASE("B14 JPEG export failure leaves destination and metadata unchanged",
 		harness.use_case(failing_jpeg);
 	shuba::catalog::PhotoExportResult result = use_case.export_photo_as_jpeg(
 		PhotoExportRequest{
-			.current_state = state,
-			.paths		   = harness.paths,
-			.photo_id	   = photo.record.id,
-			.destination   = make_local_file_destination(destination_path),
-			.jpeg_quality  = 90},
+			.photo		  = {state, photo.record.id},
+			.paths		  = harness.paths,
+			.destination  = make_local_file_destination(destination_path),
+			.jpeg_quality = 90},
 		harness.progress, harness.cancellation);
 
 	REQUIRE(result.failed());
@@ -374,11 +361,10 @@ TEST_CASE("B14 export rejects missing media before temp JPEG write",
 		harness.use_case(harness.jpeg);
 	shuba::catalog::PhotoExportResult result = use_case.export_photo_as_jpeg(
 		PhotoExportRequest{
-			.current_state = state,
-			.paths		   = harness.paths,
-			.photo_id	   = photo.record.id,
-			.destination   = make_local_file_destination(destination_path),
-			.jpeg_quality  = 90},
+			.photo		  = {state, photo.record.id},
+			.paths		  = harness.paths,
+			.destination  = make_local_file_destination(destination_path),
+			.jpeg_quality = 90},
 		harness.progress, harness.cancellation);
 
 	REQUIRE(result.failed());
@@ -409,11 +395,10 @@ TEST_CASE("B14 export rejects invalid JPEG quality before temp JPEG write",
 		harness.use_case(harness.jpeg);
 	shuba::catalog::PhotoExportResult result = use_case.export_photo_as_jpeg(
 		PhotoExportRequest{
-			.current_state = state,
-			.paths		   = harness.paths,
-			.photo_id	   = photo.record.id,
-			.destination   = make_local_file_destination(destination_path),
-			.jpeg_quality  = 0},
+			.photo		  = {state, photo.record.id},
+			.paths		  = harness.paths,
+			.destination  = make_local_file_destination(destination_path),
+			.jpeg_quality = 0},
 		harness.progress, harness.cancellation);
 
 	REQUIRE(result.failed());
@@ -423,4 +408,69 @@ TEST_CASE("B14 export rejects invalid JPEG quality before temp JPEG write",
 	REQUIRE_FALSE(result.temp_jpeg_written);
 	REQUIRE_FALSE(result.destination_copied);
 	REQUIRE_FALSE(std::filesystem::exists(destination_path));
+}
+
+TEST_CASE(
+	"A queued media request owns only its selected identity and accepted "
+	"format",
+	"[b14][photo-display][snapshot]") {
+	using namespace shuba;
+	const auto item	 = make_item("item-owner");
+	const auto photo = make_photo("picked", item.record.id);
+	const auto id	 = photo.record.id;
+	auto state = state_with_photo(item, photo, {"media/photos/picked.jxl"});
+	catalog::PhotoMediaSource accepted{state, id};
+	catalog::PhotoMediaSource rejected{state, make_id("absent")};
+	state = {};
+	CHECK(accepted.id() == id);
+	CHECK(accepted.format() == domain::PhotoMediaFormat::JpegXl);
+	CHECK(rejected.id() == make_id("absent"));
+	CHECK_FALSE(rejected.format());
+}
+
+TEST_CASE("B14 preview and export ignore media redirected after loading",
+		  "[b14][photo-export][photo-display][media]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	ExportHarness harness;
+	const auto item	 = make_item("owner");
+	const auto photo = make_photo("redirected", item.record.id);
+	const auto state =
+		state_with_photo(item, photo, {"media/photos/redirected.jxl"});
+	const auto root		   = harness.paths.active_catalog_root;
+	const auto media	   = root / "media/photos/redirected.jxl";
+	const auto kept		   = harness.temporary.path() / "kept";
+	const auto destination = harness.temporary.path() / "export.jpg";
+	write_text(media, "SHUBA-FAKE-JXL\n");
+	SECTION("file") {
+		fs::rename(media, kept);
+		fs::create_symlink(kept, media);
+	}
+	SECTION("photos directory") {
+		fs::rename(media.parent_path(), kept);
+		fs::create_directory_symlink(kept, media.parent_path());
+	}
+	SECTION("media directory") {
+		fs::rename(root / "media", kept);
+		fs::create_directory_symlink(kept, root / "media");
+	}
+	auto photos			 = harness.use_case(harness.jpeg);
+	const auto displayed = photos.load_photo_for_display(
+		{.photo = {state, photo.record.id}, .paths = harness.paths},
+		harness.progress, harness.cancellation);
+	CHECK(displayed.status == catalog::PhotoDisplayStatus::Broken);
+	REQUIRE(displayed.placeholder);
+	CHECK(displayed.placeholder->diagnostic_code
+		  == "photo_display_media_missing");
+	const auto exported = photos.export_photo_as_jpeg(
+		{.photo		   = {state, photo.record.id},
+		 .paths		   = harness.paths,
+		 .destination  = platform::make_local_file_destination(destination),
+		 .jpeg_quality = 90},
+		harness.progress, harness.cancellation);
+	CHECK(exported.category
+		  == core::OperationResultCategory::SourceUnavailable);
+	CHECK_FALSE(exported.temp_jpeg_written);
+	CHECK_FALSE(fs::exists(destination));
+	CHECK(fs::exists(kept));
 }

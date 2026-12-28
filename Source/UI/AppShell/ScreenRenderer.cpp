@@ -1,7 +1,6 @@
 #include "UI/AppShell/ScreenRenderer.hpp"
 
 #include "Localization/Facade.hpp"
-#include "UI/Session/PhotoSession.hpp"
 #include "UI/AppShell/ContentComponent.hpp"
 #include "UI/View/ScreenText.hpp"
 
@@ -12,24 +11,72 @@
 
 namespace shuba::ui {
 namespace {
-constexpr ImagePreviewSize list_preview_target_size{.max_width	= 96U,
-													.max_height = 96U};
-constexpr ImagePreviewSize compact_storage_preview_target_size{
-	.max_width = 128U, .max_height = 128U};
-constexpr ImagePreviewSize detail_preview_target_size{.max_width  = 640U,
-													  .max_height = 420U};
-constexpr ImagePreviewSize edit_photo_deck_preview_target_size{
-	.max_width = 640U, .max_height = 420U};
-constexpr int detail_carousel_height						   = 312;
-constexpr int compact_photo_deck_height						   = 86;
-constexpr int populated_photo_deck_height					   = 410;
-constexpr std::size_t maximum_immediate_current_photo_previews = 3U;
-void append_summary_part(std::string& text, std::string_view part) {
-	if (part.empty())
-		return;
-	if (!text.empty())
-		text += " · ";
-	text += part;
+void set_item_summary(PreviewCardContent& card, const domain::ItemRecord& item,
+					  const catalog::ItemProjection& projection,
+					  const localization::Localization& localization) {
+	using localization::MessageId;
+	card.metadata	  = juce_text(localization.item_status_label(item.status));
+	card.badge_colour = item_status_colour(item.status);
+	card.location_warning =
+		projection.broken_storage_reference || projection.storage_archived;
+	card.media_warning =
+		projection.photo_presence
+		== catalog::PhotoPresenceState::MixedUsableAndBrokenPhotos;
+	if (projection.broken_storage_reference)
+		card.subtitle =
+			juce_text(localization.text(MessageId::CatalogMissingStorage));
+	else if (projection.storage_archived)
+		card.subtitle =
+			juce_text(localization.text(MessageId::CatalogInArchive))
+			+ juce_text(" · ") + juce_text(projection.storage_display_name);
+	else if (!item.storage_id)
+		card.subtitle =
+			juce_text(localization.text(MessageId::CatalogUnassigned));
+	else
+		card.subtitle = juce_text(projection.storage_path_label.empty()
+									  ? projection.storage_display_name
+									  : projection.storage_path_label);
+	const auto& price = item.status == domain::ItemStatus::Sold
+							? item.finance.real_sale_price
+							: item.listing.price;
+	card.extra		  = juce_text(price ? money_summary(price) : item.category);
+}
+
+void set_storage_summary(PreviewCardContent& card,
+						 const domain::StorageRecord& storage,
+						 const catalog::StorageProjection& projection,
+						 const catalog::CatalogRepositoryState& repository,
+						 const localization::Localization& localization) {
+	using localization::MessageId;
+	card.icon = Icon::Storage;
+	card.metadata =
+		juce_text(localization.item_count(projection.nested_item_count));
+	card.badge_colour = accent_colour();
+	card.location_warning =
+		projection.parent_reference_state == domain::ReferenceState::Broken
+		|| projection.has_parent_cycle;
+	card.media_warning =
+		projection.photo_presence
+		== catalog::PhotoPresenceState::MixedUsableAndBrokenPhotos;
+	if (card.location_warning)
+		card.subtitle =
+			juce_text(localization.text(MessageId::CatalogMissingParent));
+	else if (storage.parent_storage_id) {
+		const auto parent = repository.storage_projections.find(
+			storage.parent_storage_id->value());
+		if (parent != repository.storage_projections.end())
+			card.subtitle = juce_text(parent->second.path_label);
+	}
+	if (!card.location_warning && !storage.location.empty()) {
+		if (card.subtitle.isNotEmpty())
+			card.subtitle += juce_text(" · ");
+		card.subtitle += juce_text(storage.location);
+	}
+	if (storage.lifecycle_status == domain::StorageLifecycleStatus::Archived)
+		card.extra = juce_text(
+			localization.storage_lifecycle_label(storage.lifecycle_status));
+	else
+		card.extra = juce_text(storage.storage_type);
 }
 
 [[nodiscard]] juce::String representative_broken_placeholder(
@@ -50,32 +97,22 @@ ScreenRenderer::ScreenRenderer(Dependencies dependencies)
 	, feedback(dependencies.feedback)
 	, backup(dependencies.backup)
 	, photo_display(dependencies.photo_display)
-	, storage_detail(dependencies.storage_detail)
 	, preview_cache(dependencies.preview_cache)
-	, edit_identifiers(dependencies.edit_identifiers)
-	, edit_clock(dependencies.edit_clock)
 	, shell_operation_state(dependencies.shell_operation_state)
 	, localization(dependencies.localization)
 	, content(&dependencies.content)
-	, item_name_editor(dependencies.editors.item_name_editor)
-	, item_category_editor(dependencies.editors.item_category_editor)
-	, item_notes_editor(dependencies.editors.item_notes_editor)
-	, item_listing_marketplace_editor(
-		  dependencies.editors.item_listing_marketplace_editor)
-	, item_listing_url_editor(dependencies.editors.item_listing_url_editor)
-	, item_listing_note_editor(dependencies.editors.item_listing_note_editor)
-	, item_acquisition_source_editor(
-		  dependencies.editors.item_acquisition_source_editor)
-	, storage_name_editor(dependencies.editors.storage_name_editor)
-	, storage_type_editor(dependencies.editors.storage_type_editor)
-	, storage_location_editor(dependencies.editors.storage_location_editor)
-	, storage_notes_editor(dependencies.editors.storage_notes_editor)
+	, editors(dependencies.editors)
 	, catalog_query_provider(std::move(dependencies.queries.catalog_query))
 	, storage_query_provider(std::move(dependencies.queries.storage_query))
 	, select_root_handler(std::move(dependencies.actions.select_root))
+	, show_guides_handler(std::move(dependencies.actions.show_guides))
+	, continue_editing_handler(std::move(dependencies.actions.continue_editing))
+	, discard_changes_handler(std::move(dependencies.actions.discard_changes))
 	, open_item_detail_handler(std::move(dependencies.actions.open_item_detail))
 	, open_storage_detail_handler(
 		  std::move(dependencies.actions.open_storage_detail))
+	, open_report_record_handler(
+		  std::move(dependencies.actions.open_report_record))
 	, open_photo_viewer_handler(
 		  std::move(dependencies.actions.open_photo_viewer))
 	, open_new_item_form_handler(
@@ -104,6 +141,10 @@ ScreenRenderer::ScreenRenderer(Dependencies dependencies)
 		  std::move(dependencies.actions.retry_normal_startup))
 	, confirm_staged_backup_import_handler(
 		  std::move(dependencies.actions.confirm_staged_backup_import))
+	, discard_staged_backup_import_handler(
+		  std::move(dependencies.actions.discard_staged_backup_import))
+	, request_local_catalog_handler(
+		  std::move(dependencies.actions.request_local_catalog))
 	, cleanup_item_pending_photos_handler(
 		  std::move(dependencies.actions.cleanup_item_pending_photos))
 	, cleanup_storage_pending_photos_handler(
@@ -122,14 +163,11 @@ ScreenRenderer::ScreenRenderer(Dependencies dependencies)
 		  std::move(dependencies.actions.confirm_delete_photo))
 	, cancel_delete_photo_handler(
 		  std::move(dependencies.actions.cancel_delete_photo))
-	, apply_catalog_filters_handler(
-		  std::move(dependencies.actions.apply_catalog_filters))
-	, reset_catalog_filters_handler(
-		  std::move(dependencies.actions.reset_catalog_filters))
-	, apply_entity_edit_result_handler(
-		  std::move(dependencies.actions.apply_entity_edit_result))
-	, apply_photo_edit_result_handler(
-		  std::move(dependencies.actions.apply_photo_edit_result))
+	, show_catalog_storages_handler(
+		  std::move(dependencies.actions.show_catalog_storages))
+	, reset_search_handler(std::move(dependencies.actions.reset_search))
+	, request_set_main_photo_handler(
+		  std::move(dependencies.actions.request_set_main_photo))
 	, request_internal_preview_handler(
 		  std::move(dependencies.actions.request_internal_preview))
 	, request_staged_preview_handler(
@@ -140,6 +178,123 @@ ScreenRenderer::ScreenRenderer(Dependencies dependencies)
 		  std::move(dependencies.actions.request_photo_display))
 	, refresh_all_handler(std::move(dependencies.actions.refresh_all))
 	, refresh_content_handler(std::move(dependencies.actions.refresh_content)) {
+}
+
+juce::String ScreenRenderer::screen_title() const {
+	using M			   = localization::MessageId;
+	using D			   = RootDestination;
+	const auto message = [this] {
+		switch (route.destination) {
+			case D::Catalog:
+				return M::NavigationCatalog;
+			case D::Storages:
+				return M::NavigationStorages;
+			case D::Add:
+				return M::NavigationAdd;
+			case D::More:
+				return M::NavigationMore;
+			case D::Settings:
+				return M::SettingsTitle;
+			case D::ItemDetail:
+				return M::TitleItemDetail;
+			case D::StorageDetail:
+				return M::TitleStorageDetail;
+			case D::ItemForm:
+				return item_form.mode == FormMode::Create ? M::TitleAddItem
+														  : M::TitleEditItem;
+			case D::StorageForm:
+				return storage_form.mode == FormMode::Create
+						   ? M::TitleAddStorage
+						   : M::TitleEditStorage;
+			case D::PhotoViewer:
+				return M::TitlePhotoViewer;
+			case D::BackupRecovery:
+				if (backup.pending_import_staging)
+					return M::BackupReviewTitle;
+				if (backup.history)
+					return M::BackupLocalTitle;
+				return session.fatal() ? M::TitleFatalRecovery
+									   : M::TitleBackupRecovery;
+		}
+		return M::NavigationCatalog;
+	}();
+	return juce_text(localization.text(message));
+}
+
+void ScreenRenderer::add_photo_feedback() {
+	using Message	   = localization::MessageId;
+	const auto& issues = feedback.photo_diagnostics;
+	if (feedback.photo_message.empty() && issues.empty())
+		return;
+	auto summary =
+		juce_text(feedback.photo_message.empty()
+					  ? localization.text(Message::PhotosFeedbackReview)
+					  : feedback.photo_message);
+	if (std::ranges::any_of(issues, [](const auto& issue) {
+		return issue.code == "photo_import_duplicate_source_warning";
+	}))
+		summary +=
+			" " + juce_text(localization.text(Message::PhotosDuplicateAdded));
+	auto& result = content->add_label(
+		summary, 46,
+		issues.empty() ? selected_colour() : warning_panel_colour(), true);
+	mark_guide_target(result, GuideTarget::PhotoResult);
+	if (issues.empty())
+		return;
+
+	auto& toggle = content->add_button(
+		juce_text(localization.text(feedback.photo_details_expanded
+										? Message::FeedbackHideDetails
+										: Message::FeedbackShowDetails)),
+		48, feedback.photo_details_expanded ? Icon::Up : Icon::Down);
+	toggle.setEnabled(!shell_operation_state.active());
+	toggle.onClick = [this] {
+		feedback.photo_details_expanded = !feedback.photo_details_expanded;
+		refresh_content();
+	};
+	if (feedback.photo_details_expanded)
+		content->add_label(juce_text(core_diagnostic_summary(issues)), 54,
+						   panel_colour());
+}
+
+void ScreenRenderer::build_screen() {
+	if (route.reviewing_discard && session.ready_for_browsing())
+		return build_discard_review();
+	if (session.ready_for_browsing() && !feedback.edit_message.empty()) {
+		const bool review =
+			feedback.edit_warning || !feedback.edit_diagnostics.empty();
+		content->add_label(juce_text(feedback.edit_message), review ? 84 : 46,
+						   review ? warning_panel_colour() : selected_colour(),
+						   true);
+	}
+	using D = RootDestination;
+	if (route.destination == D::ItemDetail
+		|| route.destination == D::StorageDetail)
+		add_photo_feedback();
+	switch (route.destination) {
+		case D::Catalog:
+			return build_catalog_content();
+		case D::Storages:
+			return build_storages_content();
+		case D::Add:
+			return build_add_content();
+		case D::More:
+			return build_more_content();
+		case D::Settings:
+			return build_settings_content();
+		case D::ItemDetail:
+			return build_item_detail_content();
+		case D::StorageDetail:
+			return build_storage_detail_content();
+		case D::ItemForm:
+			return build_item_form_content();
+		case D::StorageForm:
+			return build_storage_form_content();
+		case D::PhotoViewer:
+			return build_photo_viewer_content();
+		case D::BackupRecovery:
+			return build_backup_recovery_content();
+	}
 }
 
 std::string ScreenRenderer::catalog_query() const {
@@ -161,31 +316,14 @@ ScreenRenderer::build_item_result_preview_card(
 				  localization::MessageId::CatalogPreviewUntitledItem))
 			: juce_text(result.display_title);
 
-	const persistence::ItemEnvelope* item =
+	const auto* item =
 		catalog::find_item_envelope(session.repository, result.record_id);
-	const std::string photo_state =
-		localization.photo_presence_label(result.photo_presence);
-	const std::string status =
-		result.item_status.has_value()
-			? localization.item_status_label(*result.item_status)
-			: std::string{};
-	const std::string details  = first_note_or_tag_summary(item);
-	const std::string warnings = warning_summary(result.warnings, localization);
-	card.content.subtitle =
-		juce_text(localization.item_result_card(localization::ItemResultFields{
-			.title =
-				result.display_title.empty()
-					? std::string_view{localization.text(
-						  localization::MessageId::CatalogPreviewUntitledItem)}
-					: std::string_view{result.display_title},
-			.photo_state = photo_state,
-			.category	 = result.category,
-			.status		 = status,
-			.location	 = result.location_text,
-			.details	 = details,
-			.warnings	 = warnings}));
-	card.content.metadata = juce_text(photo_state);
-
+	const auto projection =
+		session.repository.item_projections.find(result.record_id.value());
+	if (item != nullptr
+		&& projection != session.repository.item_projections.end())
+		set_item_summary(card.content, item->record, projection->second,
+						 localization);
 	apply_representative_preview(result, preview_priority, card);
 	return card;
 }
@@ -201,32 +339,14 @@ ScreenRenderer::build_storage_result_preview_card(
 				  localization::MessageId::CatalogPreviewDefaultStorage))
 			: juce_text(result.display_title);
 
-	const persistence::StorageEnvelope* storage =
+	const auto* storage =
 		catalog::find_storage_envelope(session.repository, result.record_id);
-	const std::string lifecycle = result.storage_lifecycle_status.has_value()
-									  ? localization.storage_lifecycle_label(
-											*result.storage_lifecycle_status)
-									  : std::string{};
-	const std::string details	= first_storage_note_or_tag_summary(storage);
-	const std::string warnings = warning_summary(result.warnings, localization);
-	card.content.subtitle	   = juce_text(
-		localization.storage_result_card(localization::StorageResultFields{
-			.title			 = result.display_title.empty()
-								   ? std::string_view{localization.text(
-										 localization::MessageId::
-											 CatalogPreviewDefaultStorage)}
-								   : std::string_view{result.display_title},
-			.type			 = result.storage_type,
-			.lifecycle		 = lifecycle,
-			.location		 = result.location_text,
-			.direct_children = result.direct_child_count,
-			.direct_items	 = result.direct_item_count,
-			.nested_items	 = result.nested_item_count,
-			.details		 = details,
-			.warnings		 = warnings}));
-	card.content.metadata =
-		juce_text(localization.photo_presence_label(result.photo_presence));
-
+	const auto projection =
+		session.repository.storage_projections.find(result.record_id.value());
+	if (storage != nullptr
+		&& projection != session.repository.storage_projections.end())
+		set_storage_summary(card.content, storage->record, projection->second,
+							session.repository, localization);
 	apply_representative_preview(result, preview_priority, card);
 	return card;
 }
@@ -243,47 +363,9 @@ ScreenRenderer::build_storage_result_compact_card(
 			: juce_text(result.display_title);
 	card.item_count =
 		juce_text(localization.item_count(result.nested_item_count));
+	card.warning = result.warnings.broken_parent_reference
+				   || result.warnings.broken_photos;
 	apply_representative_preview(result, preview_priority, card);
-	return card;
-}
-
-ScreenRenderer::PreviewCardBuildResult
-ScreenRenderer::build_item_preview_card(
-	const persistence::ItemEnvelope& item,
-	const catalog::ItemProjection& projection,
-	ImagePreviewRequestPriority preview_priority) {
-	PreviewCardBuildResult card;
-	card.content.title =
-		item.record.display_name.empty()
-			? juce_text(localization.text(
-				  localization::MessageId::CatalogPreviewUntitledItem))
-			: juce_text(item.record.display_name);
-
-	std::string subtitle;
-	append_summary_part(subtitle, item.record.category);
-	append_summary_part(subtitle,
-						status_text(item.record.status, localization));
-	append_summary_part(subtitle, projection.storage_path_label);
-	append_summary_part(subtitle, first_note_or_tag_summary(&item));
-	card.content.subtitle = juce_text(subtitle);
-
-	std::string metadata =
-		photo_presence_label(projection.photo_presence, localization);
-	if (projection.storage_archived)
-		append_summary_part(
-			metadata, "⚠ "
-						  + localization.catalog_warning_label(
-							  localization::CatalogWarning::ArchivedStorage));
-	if (projection.broken_storage_reference)
-		append_summary_part(
-			metadata, "⚠ "
-						  + localization.catalog_warning_label(
-							  localization::CatalogWarning::BrokenStorage));
-	card.content.metadata = juce_text(metadata);
-
-	apply_representative_preview(
-		projection.photo_presence, projection.representative_photo_id,
-		projection.representative_usable_photo_id, preview_priority, card);
 	return card;
 }
 
@@ -299,38 +381,8 @@ ScreenRenderer::build_storage_preview_card(
 				  localization::MessageId::CatalogPreviewDefaultStorage))
 			: juce_text(storage.record.display_name);
 
-	std::string subtitle;
-	const std::string lifecycle =
-		storage_lifecycle_text(storage.record.lifecycle_status, localization);
-	const std::string details = first_storage_note_or_tag_summary(&storage);
-	const std::string warnings =
-		projection.parent_reference_state == domain::ReferenceState::Broken
-			? localization.catalog_warning_label(
-				  localization::CatalogWarning::BrokenParent)
-			: std::string{};
-	const std::string location = !projection.path_label.empty()
-									 ? projection.path_label
-									 : storage.record.location;
-	subtitle =
-		localization.storage_result_card(localization::StorageResultFields{
-			.title	   = storage.record.display_name.empty()
-							 ? std::string_view{localization.text(
-								   localization::MessageId::
-									   CatalogPreviewDefaultStorage)}
-							 : std::string_view{storage.record.display_name},
-			.type	   = storage.record.storage_type,
-			.lifecycle = lifecycle,
-			.location  = location,
-			.direct_children = projection.direct_child_storage_ids.size(),
-			.direct_items	 = projection.direct_item_count,
-			.nested_items	 = projection.nested_item_count,
-			.details		 = details,
-			.warnings		 = warnings});
-	card.content.subtitle = juce_text(subtitle);
-
-	card.content.metadata = juce_text(
-		photo_presence_label(projection.photo_presence, localization));
-
+	set_storage_summary(card.content, storage.record, projection,
+						session.repository, localization);
 	apply_representative_preview(
 		projection.photo_presence, projection.representative_photo_id,
 		projection.representative_usable_photo_id, preview_priority, card);
@@ -349,6 +401,11 @@ CompactStorageCardContent ScreenRenderer::build_storage_compact_card(
 			: juce_text(storage.record.display_name);
 	card.item_count =
 		juce_text(localization.item_count(projection.nested_item_count));
+	card.warning =
+		projection.parent_reference_state == domain::ReferenceState::Broken
+		|| projection.has_parent_cycle
+		|| projection.photo_presence
+			   == catalog::PhotoPresenceState::MixedUsableAndBrokenPhotos;
 	apply_representative_preview(
 		projection.photo_presence, projection.representative_photo_id,
 		projection.representative_usable_photo_id, preview_priority, card);
@@ -391,12 +448,11 @@ void ScreenRenderer::apply_representative_preview(
 		return;
 	}
 
-	const core::StableIdentifier& photo_id = *representative_usable_photo_id;
-	const ImagePreviewRenderState preview  = load_internal_preview_image(
-		photo_id, list_preview_target_size, preview_priority);
-	card.content.image		 = preview.image;
-	card.content.state		 = preview.state;
-	card.content.placeholder = preview.placeholder;
+	card.content.load_thumbnail =
+		[this, photo_id = *representative_usable_photo_id, preview_priority] {
+		return load_internal_preview_image(photo_id, list_preview_target_size,
+										   preview_priority);
+	};
 }
 
 void ScreenRenderer::apply_representative_preview(
@@ -416,16 +472,14 @@ void ScreenRenderer::apply_representative_preview(
 		return;
 	}
 
-	const core::StableIdentifier& photo_id = *representative_usable_photo_id;
-	const ImagePreviewRenderState preview  = load_internal_preview_image(
-		photo_id, compact_storage_preview_target_size, preview_priority);
-	card.image		 = preview.image;
-	card.state		 = preview.state;
-	card.placeholder = preview.placeholder;
+	card.load_thumbnail = [this, photo_id = *representative_usable_photo_id,
+						   preview_priority] {
+		return load_internal_preview_image(
+			photo_id, compact_storage_preview_target_size, preview_priority);
+	};
 }
 
-ScreenRenderer::ImagePreviewRenderState
-ScreenRenderer::load_internal_preview_image(
+ImagePreviewRenderState ScreenRenderer::load_internal_preview_image(
 	const core::StableIdentifier& photo_id, ImagePreviewSize target_size,
 	ImagePreviewRequestPriority priority) {
 	ImagePreviewRenderState state;
@@ -465,8 +519,7 @@ ScreenRenderer::load_internal_preview_image(
 	return state;
 }
 
-ScreenRenderer::ImagePreviewRenderState
-ScreenRenderer::load_staged_preview_image(
+ImagePreviewRenderState ScreenRenderer::load_staged_preview_image(
 	const PendingPhotoSource& source, ImagePreviewSize target_size,
 	ImagePreviewRequestPriority priority) {
 	ImagePreviewRenderState state;
@@ -506,217 +559,6 @@ ScreenRenderer::load_staged_preview_image(
 	return state;
 }
 
-std::vector<StagedPhotoCardEntry>
-ScreenRenderer::build_staged_photo_card_entries(
-	std::span<const PendingPhotoSource> sources, ImagePreviewSize target_size,
-	std::optional<std::size_t> immediate_preview_index,
-	bool load_default_previews) {
-	std::vector<StagedPhotoCardEntry> entries;
-	entries.reserve(sources.size());
-	for (std::size_t index = 0; index < sources.size(); ++index) {
-		const PendingPhotoSource& source = sources[index];
-		StagedPhotoCardEntry entry;
-		entry.source		   = source;
-		const bool should_load = immediate_preview_index.has_value()
-									 ? *immediate_preview_index == index
-									 : load_default_previews;
-		if (should_load) {
-			const ImagePreviewRenderState preview = load_staged_preview_image(
-				source, target_size, ImagePreviewRequestPriority::High);
-			entry.image		  = preview.image;
-			entry.placeholder = preview.placeholder;
-			entry.state		  = preview.state;
-		} else {
-			entry.state		  = PreviewImageVisualState::Loading;
-			entry.placeholder = "Select this staged photo to load preview.";
-		}
-		entries.push_back(std::move(entry));
-	}
-	return entries;
-}
-
-std::vector<CurrentPhotoCardEntry>
-ScreenRenderer::build_current_photo_card_entries(
-	const domain::PhotoOwner& owner, ImagePreviewSize target_size,
-	std::optional<std::size_t> immediate_preview_index,
-	bool load_default_previews) {
-	std::vector<CurrentPhotoCardEntry> entries;
-	const catalog::OwnerPhotoProjection* projection =
-		owner_photo_projection(session.repository, owner);
-	if (projection == nullptr || projection->ordered_photo_ids.empty())
-		return entries;
-
-	entries.reserve(projection->ordered_photo_ids.size());
-	std::size_t decode_candidate_count{};
-	for (std::size_t photo_index = 0U;
-		 photo_index < projection->ordered_photo_ids.size(); ++photo_index) {
-		const core::StableIdentifier& photo_id =
-			projection->ordered_photo_ids[photo_index];
-		const persistence::PhotoEnvelope* photo =
-			catalog::find_photo_envelope(session.repository, photo_id);
-		CurrentPhotoCardEntry entry{.photo_id = photo_id};
-		entry.title	  = photo == nullptr
-							? juce::String{"Missing photo record"}
-							: juce_text(photo_summary(
-								  *photo, photo_index + 1U,
-								  projection->ordered_photo_ids.size()));
-		entry.is_main = photo != nullptr && photo->record.is_main;
-		entry.delete_confirmation_requested =
-			photo_display.pending_delete_photo_id.has_value()
-			&& *photo_display.pending_delete_photo_id == photo_id;
-		const bool usable_photo =
-			std::ranges::find(projection->usable_photo_ids, photo_id)
-			!= projection->usable_photo_ids.end();
-		if (!usable_photo) {
-			entry.state		  = PreviewImageVisualState::Broken;
-			entry.placeholder = "Photo media needs attention.";
-			entries.push_back(std::move(entry));
-			continue;
-		}
-
-		ImagePreviewRequestPriority priority{ImagePreviewRequestPriority::Low};
-		if (immediate_preview_index.has_value()
-			&& *immediate_preview_index == photo_index) {
-			priority = ImagePreviewRequestPriority::High;
-		} else if (load_default_previews
-				   && decode_candidate_count
-						  < maximum_immediate_current_photo_previews) {
-			priority = ImagePreviewRequestPriority::Normal;
-		}
-		if (!immediate_preview_index.has_value())
-			++decode_candidate_count;
-		ImagePreviewRenderState preview =
-			load_internal_preview_image(photo_id, target_size, priority);
-		entry.image		  = preview.image;
-		entry.placeholder = preview.placeholder;
-		entry.state		  = preview.state;
-		entries.push_back(std::move(entry));
-	}
-	return entries;
-}
-
-std::size_t ScreenRenderer::current_photo_count_for_owner(
-	const std::optional<domain::PhotoOwner>& owner) const {
-	if (!owner.has_value())
-		return 0U;
-	const catalog::OwnerPhotoProjection* projection =
-		owner_photo_projection(session.repository, *owner);
-	return projection == nullptr ? 0U : projection->ordered_photo_ids.size();
-}
-
-void ScreenRenderer::add_photo_management_deck(
-	std::optional<domain::PhotoOwner> owner,
-	std::span<const PendingPhotoSource> pending_sources,
-	ManagedPhotoDeckState& deck_state,
-	std::function<void()> add_staged_handler,
-	std::function<void()> clear_staged_handler,
-	std::function<void(std::size_t)> remove_staged_handler,
-	std::function<void(std::size_t)> set_main_staged_handler) {
-	const std::size_t current_count = current_photo_count_for_owner(owner);
-	const std::size_t staged_count	= pending_sources.size();
-	if (deck_state.staged_main_index.has_value()
-		&& (*deck_state.staged_main_index >= staged_count
-			|| !pending_sources[*deck_state.staged_main_index]
-					.ready_for_import())) {
-		deck_state.staged_main_index.reset();
-	}
-	bool staged_selected = deck_state.staged_selected;
-	if (!staged_selected && current_count == 0U && staged_count > 0U)
-		staged_selected = true;
-	if (staged_selected && staged_count == 0U && current_count > 0U)
-		staged_selected = false;
-	const std::size_t selected_count =
-		staged_selected ? staged_count : current_count;
-	const std::size_t selected_index =
-		selected_count == 0U
-			? 0U
-			: std::min(deck_state.selected_index, selected_count - 1U);
-	deck_state.staged_selected = staged_selected;
-	deck_state.selected_index  = selected_index;
-
-	std::vector<CurrentPhotoCardEntry> current_entries;
-	if (owner.has_value()) {
-		current_entries = build_current_photo_card_entries(
-			*owner, edit_photo_deck_preview_target_size,
-			!staged_selected && current_count > 0U
-				? std::optional<std::size_t>{selected_index}
-				: std::nullopt,
-			false);
-	}
-	std::vector<StagedPhotoCardEntry> staged_entries =
-		build_staged_photo_card_entries(
-			pending_sources, edit_photo_deck_preview_target_size,
-			staged_selected && staged_count > 0U
-				? std::optional<std::size_t>{selected_index}
-				: std::nullopt,
-			false);
-	for (std::size_t index = 0; index < staged_entries.size(); ++index) {
-		StagedPhotoCardEntry& entry = staged_entries[index];
-		entry.main_after_save		= deck_state.staged_main_index.has_value()
-									  && *deck_state.staged_main_index == index;
-		entry.can_set_main_after_save =
-			owner.has_value() && entry.source.ready_for_import();
-	}
-
-	ManagedPhotoDeckModel model{
-		.current_entries   = std::move(current_entries),
-		.staged_entries	   = std::move(staged_entries),
-		.staged_selected   = staged_selected,
-		.selected_index	   = selected_index,
-		.mutations_enabled = !shell_operation_state.active()};
-	ManagedPhotoDeckHandlers handlers{
-		.select_current =
-			[this, &deck_state](std::size_t index) {
-		deck_state.staged_selected = false;
-		deck_state.selected_index  = index;
-		refresh_content();
-	},
-		.select_staged =
-			[this, &deck_state](std::size_t index) {
-		deck_state.staged_selected = true;
-		deck_state.selected_index  = index;
-		refresh_content();
-	},
-		.add_staged	   = std::move(add_staged_handler),
-		.clear_staged  = std::move(clear_staged_handler),
-		.remove_staged = std::move(remove_staged_handler),
-		.set_main_current =
-			[this, &deck_state](const core::StableIdentifier& photo_id) {
-		deck_state.staged_main_index.reset();
-		EntityEditResult result = set_main_photo_in_session(
-			EntityEditRequest{.current_session = session,
-							  .identifiers	   = edit_identifiers,
-							  .clock		   = edit_clock},
-			photo_id);
-		apply_photo_edit_result(std::move(result), photo_id);
-	},
-		.set_main_staged =
-			[this, &deck_state,
-			 set_main_staged_handler = std::move(set_main_staged_handler)](
-				std::size_t index) mutable {
-		deck_state.staged_main_index = index;
-		if (set_main_staged_handler)
-			set_main_staged_handler(index);
-		else
-			refresh_content();
-	},
-		.request_delete_current =
-			[this](const core::StableIdentifier& photo_id) {
-		request_delete_photo(photo_id);
-	},
-		.confirm_delete_current =
-			[this](const core::StableIdentifier& photo_id) {
-		confirm_delete_photo(photo_id);
-	},
-		.cancel_delete_current = [this] { cancel_delete_photo(); }};
-
-	const bool has_any_photos = current_count > 0U || staged_count > 0U;
-	content->add_managed_photo_deck(std::move(model), std::move(handlers),
-									localization,
-									has_any_photos ? populated_photo_deck_height
-												   : compact_photo_deck_height);
-}
-
 std::optional<core::StableIdentifier>
 ScreenRenderer::selected_photo_id_for_owner(
 	const domain::PhotoOwner& owner) const {
@@ -735,134 +577,80 @@ ScreenRenderer::selected_photo_id_for_owner(
 	return first_viewable_photo_id(session.repository, owner);
 }
 
-std::optional<core::StableIdentifier>
-ScreenRenderer::selected_usable_photo_id_for_owner(
-	const domain::PhotoOwner& owner) const {
-	const catalog::OwnerPhotoProjection* projection =
-		owner_photo_projection(session.repository, owner);
-	if (projection == nullptr)
-		return std::nullopt;
-
-	std::optional<core::StableIdentifier> selected_photo_id =
-		selected_photo_id_for_owner(owner);
-	if (selected_photo_id.has_value()
-		&& std::ranges::find(projection->usable_photo_ids, *selected_photo_id)
-			   != projection->usable_photo_ids.end()) {
-		return selected_photo_id;
-	}
-
-	return projection->representative_usable_photo_id;
-}
-
-void ScreenRenderer::add_owner_photo_carousel(
-	const domain::PhotoOwner& owner, catalog::PhotoPresenceState photo_presence,
-	juce::String empty_title, juce::String empty_caption) {
-	const catalog::OwnerPhotoProjection* projection =
-		owner_photo_projection(session.repository, owner);
-	if (projection == nullptr || projection->ordered_photo_ids.empty()) {
-		PhotoCarouselSlide slide;
-		slide.title	  = std::move(empty_title);
-		slide.caption = std::move(empty_caption);
-		slide.placeholder =
-			localization.text(localization::MessageId::PreviewPlaceholderEmpty);
-		slide.state = PreviewImageVisualState::Empty;
-		slide.action_label =
-			juce_text(localization.text(localization::MessageId::PhotoAdd));
-		slide.action_handler = [this, owner] { request_add_photos(owner); };
-		std::vector<PhotoCarouselSlide> slides;
-		slides.push_back(std::move(slide));
-		content->add_photo_carousel(std::move(slides), 0U, localization, {},
-									[this, owner] {
-			request_add_photos(owner);
-		}, detail_carousel_height);
-		return;
-	}
-
-	const std::optional<core::StableIdentifier> selected_photo_id =
-		selected_photo_id_for_owner(owner);
-	const std::optional<std::size_t> selected_index =
-		selected_photo_id.has_value()
-			? find_photo_index_in_order(projection->ordered_photo_ids,
-										*selected_photo_id)
-			: std::nullopt;
-	const std::size_t carousel_index = selected_index.value_or(0U);
-	std::vector<PhotoCarouselSlide> slides;
-	slides.reserve(projection->ordered_photo_ids.size());
-	const std::string owner_text = owner_caption(session.repository, owner);
-	for (std::size_t slide_index = 0U;
-		 slide_index < projection->ordered_photo_ids.size(); ++slide_index) {
-		const core::StableIdentifier& photo_id =
-			projection->ordered_photo_ids[slide_index];
-		const persistence::PhotoEnvelope* photo =
-			catalog::find_photo_envelope(session.repository, photo_id);
-		PhotoCarouselSlide slide;
-		if (photo != nullptr) {
-			slide.title =
-				juce_text(photo_summary(*photo, slide_index + 1U,
-										projection->ordered_photo_ids.size()));
-		} else {
-			slide.title = "Missing photo record";
+void ScreenRenderer::add_owner_photos(const domain::PhotoOwner& owner) {
+	using Message		   = localization::MessageId;
+	const auto enabled	   = !shell_operation_state.active();
+	const auto* projection = owner_photo_projection(session.repository, owner);
+	if (const auto selected = selected_photo_id_for_owner(owner);
+		selected && projection) {
+		const auto& ids = projection->ordered_photo_ids;
+		const auto index =
+			find_photo_index_in_order(ids, *selected).value_or(0);
+		const auto is_usable = [projection](const core::StableIdentifier& id) {
+			return std::ranges::find(projection->usable_photo_ids, id)
+				   != projection->usable_photo_ids.end();
+		};
+		const auto usable = is_usable(*selected);
+		PhotoCarouselSlide slide{.state = PreviewImageVisualState::Broken,
+								 .index = index,
+								 .count = ids.size()};
+		if (usable) {
+			const auto preview =
+				load_internal_preview_image(*selected, detail_preview_size,
+											ImagePreviewRequestPriority::High);
+			slide.image = preview.image;
+			slide.state = preview.state;
 		}
-		slide.caption =
-			juce_text(owner_text
-					  + " · Tap preview to open viewer. Swipe or use buttons.");
-		slide.placeholder = "Preview loads when this photo is selected.";
-		slide.state		  = PreviewImageVisualState::Loading;
-		const bool usable_photo =
-			std::ranges::find(projection->usable_photo_ids, photo_id)
-			!= projection->usable_photo_ids.end();
-		if (!usable_photo) {
-			slide.state = PreviewImageVisualState::Broken;
-			slide.placeholder =
-				representative_broken_placeholder(photo_presence);
-		} else if (slide_index == carousel_index) {
-			ImagePreviewRenderState preview = load_internal_preview_image(
-				photo_id, detail_preview_target_size,
-				ImagePreviewRequestPriority::High);
-			slide.image		  = preview.image;
-			slide.placeholder = preview.placeholder;
-			slide.state		  = preview.state;
-		} else {
-			const bool adjacent =
-				projection->ordered_photo_ids.size() > 1U
-				&& (slide_index + 1U == carousel_index
-					|| slide_index == carousel_index + 1U
-					|| (carousel_index == 0U
-						&& slide_index + 1U
-							   == projection->ordered_photo_ids.size())
-					|| (slide_index == 0U
-						&& carousel_index + 1U
-							   == projection->ordered_photo_ids.size()));
-			if (adjacent) {
-				ImagePreviewRenderState preview = load_internal_preview_image(
-					photo_id, detail_preview_target_size,
+		// Only the neighbours can be reached by the next swipe. Avoid
+		// allocating slides or inspecting media for the rest of the album.
+		const auto prefetch = [this,
+							   is_usable](const core::StableIdentifier& id) {
+			if (is_usable(id))
+				(void)load_internal_preview_image(
+					id, detail_preview_size,
 					ImagePreviewRequestPriority::Normal);
-				slide.image		  = preview.image;
-				slide.placeholder = preview.placeholder;
-				slide.state		  = preview.state;
-			}
+		};
+		if (ids.size() > 1)
+			prefetch(ids[(index + 1) % ids.size()]);
+		if (ids.size() > 2)
+			prefetch(ids[index == 0 ? ids.size() - 1 : index - 1]);
+		auto select = [this, owner](std::size_t selected_index) {
+			const auto* current =
+				owner_photo_projection(session.repository, owner);
+			if (!current || selected_index >= current->ordered_photo_ids.size())
+				return;
+			route.selected_photo_owner = owner;
+			route.selected_photo_id =
+				current->ordered_photo_ids[selected_index];
+			photo_display.displayed_photo_id.reset();
+			refresh_content();
+		};
+		const bool failed = slide.state == PreviewImageVisualState::Broken;
+		const auto height =
+			ids.size() == 1 && failed
+				? 92
+				: std::clamp(content->viewport_height_hint() * 4 / 10, 170, 336)
+					  + (ids.size() > 1 ? 54 : 0);
+		auto& carousel = content->add_photo_carousel(
+			std::move(slide), localization, std::move(select),
+			[this, owner, selected] { open_photo_viewer(owner, selected); },
+			height);
+		mark_guide_target(carousel, GuideTarget::Carousel);
+		carousel.setEnabled(enabled);
+		if (usable && !failed) {
+			auto& save = content->add_button(
+				juce_text(localization.text(Message::DetailsExportPhoto)), 52,
+				Icon::Export);
+			save.setEnabled(enabled);
+			mark_guide_target(save, GuideTarget::AlbumExport);
+			save.onClick = [this, id = *selected] { request_export_photo(id); };
 		}
-		slides.push_back(std::move(slide));
 	}
-
-	content->add_photo_carousel(
-		std::move(slides), carousel_index, localization,
-		[this, owner](std::size_t selected_index_value) {
-		const catalog::OwnerPhotoProjection* current_projection =
-			owner_photo_projection(session.repository, owner);
-		if (current_projection == nullptr
-			|| selected_index_value
-				   >= current_projection->ordered_photo_ids.size()) {
-			return;
-		}
-		route.selected_photo_owner = owner;
-		route.selected_photo_id =
-			current_projection->ordered_photo_ids[selected_index_value];
-		photo_display.displayed_photo_id.reset();
-		refresh_all();
-	}, [this, owner] {
-		open_photo_viewer(owner, selected_photo_id_for_owner(owner));
-	}, detail_carousel_height);
+	auto& add = content->add_button(
+		juce_text(localization.text(Message::PhotoAdd)), 52, Icon::Camera);
+	mark_guide_target(add, GuideTarget::AddPhotos);
+	add.onClick = [this, owner] { request_add_photos(owner); };
+	add.setEnabled(enabled);
 }
 
 void ScreenRenderer::select_root(RootDestination destination) {
@@ -889,9 +677,14 @@ void ScreenRenderer::open_photo_viewer(
 }
 
 void ScreenRenderer::open_new_item_form(
-	std::optional<core::StableIdentifier> storage_id) {
-	if (open_new_item_form_handler)
-		open_new_item_form_handler(std::move(storage_id));
+	std::optional<core::StableIdentifier> storage_id, bool start_with_photos) {
+	if (!open_new_item_form_handler)
+		return;
+	// Opening the form rebuilds the list and destroys the calling button.
+	open_new_item_form_handler(std::move(storage_id));
+	if (start_with_photos && route.destination == RootDestination::ItemForm
+		&& item_form.mode == FormMode::Create)
+		request_add_pending_item_photos();
 }
 
 void ScreenRenderer::open_existing_item_form(
@@ -1010,25 +803,19 @@ void ScreenRenderer::cancel_delete_photo() {
 		cancel_delete_photo_handler();
 }
 
-void ScreenRenderer::apply_catalog_filters() {
-	if (apply_catalog_filters_handler)
-		apply_catalog_filters_handler();
+void ScreenRenderer::show_catalog_storages() {
+	if (show_catalog_storages_handler)
+		show_catalog_storages_handler();
 }
 
-void ScreenRenderer::reset_catalog_filters() {
-	if (reset_catalog_filters_handler)
-		reset_catalog_filters_handler();
+void ScreenRenderer::reset_search() {
+	if (reset_search_handler)
+		reset_search_handler();
 }
 
-void ScreenRenderer::apply_entity_edit_result(EntityEditResult result) {
-	if (apply_entity_edit_result_handler)
-		apply_entity_edit_result_handler(std::move(result));
-}
-
-void ScreenRenderer::apply_photo_edit_result(
-	EntityEditResult result, const core::StableIdentifier& selected_photo_id) {
-	if (apply_photo_edit_result_handler)
-		apply_photo_edit_result_handler(std::move(result), selected_photo_id);
+void ScreenRenderer::request_set_main_photo(const core::StableIdentifier& id) {
+	if (request_set_main_photo_handler)
+		request_set_main_photo_handler(id);
 }
 
 void ScreenRenderer::refresh_all() {

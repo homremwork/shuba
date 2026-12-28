@@ -4,13 +4,13 @@
 #include "Core/Clock.hpp"
 #include "Core/Identifier.hpp"
 #include "Platform/PlatformServices.hpp"
+#include "UI/AppShell/FormEditors.hpp"
 #include "UI/AppShell/OperationRunner.hpp"
 #include "UI/AppShell/State.hpp"
 #include "UI/Session/CatalogSessionState.hpp"
 #include "UI/Session/EntityEditTypes.hpp"
 #include "UI/Session/ImagePreviewSession.hpp"
 #include "UI/View/Primitives/Forms.hpp"
-#include "UI/View/Primitives/PhotoManagement.hpp"
 #include "UI/View/Primitives/Previews.hpp"
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -48,22 +48,15 @@ struct ItemDetailAction final {
 	const catalog::ItemProjection& projection,
 	const catalog::CatalogRepositoryState& repository);
 
+inline constexpr ImagePreviewSize list_preview_target_size{.max_width  = 96U,
+														   .max_height = 96U};
+inline constexpr ImagePreviewSize compact_storage_preview_target_size{
+	.max_width = 128U, .max_height = 128U};
+inline constexpr ImagePreviewSize detail_preview_size{.max_width  = 640U,
+													  .max_height = 420U};
+
 class ScreenRenderer final {
 public:
-	struct Editors final {
-		juce::TextEditor& item_name_editor;
-		juce::TextEditor& item_category_editor;
-		juce::TextEditor& item_notes_editor;
-		juce::TextEditor& item_listing_marketplace_editor;
-		juce::TextEditor& item_listing_url_editor;
-		juce::TextEditor& item_listing_note_editor;
-		juce::TextEditor& item_acquisition_source_editor;
-		juce::TextEditor& storage_name_editor;
-		juce::TextEditor& storage_type_editor;
-		juce::TextEditor& storage_location_editor;
-		juce::TextEditor& storage_notes_editor;
-	};
-
 	struct Queries final {
 		std::function<std::string()> catalog_query;
 		std::function<std::string()> storage_query;
@@ -71,8 +64,14 @@ public:
 
 	struct Actions final {
 		std::function<void(RootDestination)> select_root;
+		std::function<void()> show_guides;
+		std::function<void()> continue_editing;
+		std::function<void()> discard_changes;
 		std::function<void(core::StableIdentifier)> open_item_detail;
 		std::function<void(core::StableIdentifier)> open_storage_detail;
+		std::function<void(const domain::PhotoOwner&,
+						   const std::optional<core::StableIdentifier>&)>
+			open_report_record;
 		std::function<void(const domain::PhotoOwner&,
 						   const std::optional<core::StableIdentifier>&)>
 			open_photo_viewer;
@@ -91,6 +90,8 @@ public:
 		std::function<void()> request_import_backup;
 		std::function<void()> retry_normal_startup;
 		std::function<void()> confirm_staged_backup_import;
+		std::function<void()> discard_staged_backup_import;
+		std::function<void(std::optional<std::size_t>)> request_local_catalog;
 		std::function<void()> cleanup_item_pending_photos;
 		std::function<void()> cleanup_storage_pending_photos;
 		std::function<void(std::size_t)> remove_item_pending_photo;
@@ -100,11 +101,10 @@ public:
 		std::function<void(const core::StableIdentifier&)> request_delete_photo;
 		std::function<void(const core::StableIdentifier&)> confirm_delete_photo;
 		std::function<void()> cancel_delete_photo;
-		std::function<void()> apply_catalog_filters;
-		std::function<void()> reset_catalog_filters;
-		std::function<void(EntityEditResult)> apply_entity_edit_result;
-		std::function<void(EntityEditResult, const core::StableIdentifier&)>
-			apply_photo_edit_result;
+		std::function<void()> show_catalog_storages;
+		std::function<void()> reset_search;
+		std::function<void(const core::StableIdentifier&)>
+			request_set_main_photo;
 		std::function<void(core::StableIdentifier, ImagePreviewSize,
 						   ImagePreviewRequestPriority)>
 			request_internal_preview;
@@ -128,20 +128,21 @@ public:
 		FeedbackState& feedback;
 		BackupState& backup;
 		PhotoDisplayState& photo_display;
-		StorageDetailState& storage_detail;
 		ImagePreviewCache& preview_cache;
-		core::IdentifierSource& edit_identifiers;
-		core::Clock& edit_clock;
 		OperationState& shell_operation_state;
 		localization::Localization& localization;
+		// Aggregate initialization requires this reference.
+		// cppcheck-suppress uninitMemberVarNoCtor
 		ContentComponent& content;
-		Editors editors;
+		FormEditors& editors;
 		Queries queries;
 		Actions actions;
 	};
 
 	explicit ScreenRenderer(Dependencies dependencies);
 
+	[[nodiscard]] juce::String screen_title() const;
+	void build_screen();
 	void build_catalog_content();
 	void build_filter_panel();
 	void build_storages_content();
@@ -153,17 +154,17 @@ public:
 	void build_backup_recovery_content();
 	void build_add_content();
 	void build_more_content();
+	void build_settings_content();
 
 private:
+	void build_storage_filter_panel();
+	void add_classification_filters(bool storages);
+	void add_photo_filter(catalog::SearchPhotoPresenceFilter& current);
+	void add_archive_filter(bool& include_archived);
+	void add_active_filters(bool storages);
 	struct PreviewCardBuildResult final {
 		PreviewCardContent content;
 	};
-	struct ImagePreviewRenderState final {
-		juce::Image image;
-		juce::String placeholder;
-		PreviewImageVisualState state{PreviewImageVisualState::Loading};
-	};
-
 	[[nodiscard]] std::string catalog_query() const;
 	[[nodiscard]] std::string storage_query() const;
 	[[nodiscard]] PreviewCardBuildResult build_item_result_preview_card(
@@ -174,10 +175,6 @@ private:
 		ImagePreviewRequestPriority preview_priority);
 	[[nodiscard]] CompactStorageCardContent build_storage_result_compact_card(
 		const catalog::SearchResult& result,
-		ImagePreviewRequestPriority preview_priority);
-	[[nodiscard]] PreviewCardBuildResult build_item_preview_card(
-		const persistence::ItemEnvelope& item,
-		const catalog::ItemProjection& projection,
 		ImagePreviewRequestPriority preview_priority);
 	[[nodiscard]] PreviewCardBuildResult build_storage_preview_card(
 		const persistence::StorageEnvelope& storage,
@@ -215,17 +212,22 @@ private:
 	[[nodiscard]] ImagePreviewRenderState load_staged_preview_image(
 		const PendingPhotoSource& source, ImagePreviewSize target_size,
 		ImagePreviewRequestPriority priority);
-	[[nodiscard]] std::vector<StagedPhotoCardEntry>
-	build_staged_photo_card_entries(
-		std::span<const PendingPhotoSource> sources,
-		ImagePreviewSize target_size,
-		std::optional<std::size_t> immediate_preview_index,
-		bool load_default_previews);
-	[[nodiscard]] std::vector<CurrentPhotoCardEntry>
-	build_current_photo_card_entries(
-		const domain::PhotoOwner& owner, ImagePreviewSize target_size,
-		std::optional<std::size_t> immediate_preview_index,
-		bool load_default_previews);
+	void add_item_results(juce::String title,
+						  std::span<const catalog::SearchResult> results,
+						  catalog::SearchOrder& order, ResultListState& list,
+						  std::size_t preview_candidate_count);
+	void add_storage_contents(const catalog::StorageProjection& projection);
+	void add_storage_link(const core::StableIdentifier& storage_id);
+	void add_list_heading(juce::String title, std::size_t count,
+						  catalog::SearchOrder& order, ResultListState& list);
+	void add_more_results(std::size_t count, ResultListState& list);
+	void add_empty_results(bool storages, bool new_catalog);
+	void add_identity_fields(domain::PhotoOwnerType owner);
+	void add_storage_selector(domain::PhotoOwnerType owner);
+	void add_tag_fields(domain::PhotoOwnerType owner);
+	void add_listing_and_finance_fields();
+	void add_photo_feedback();
+	void build_discard_review();
 	void add_photo_management_deck(
 		std::optional<domain::PhotoOwner> owner,
 		std::span<const PendingPhotoSource> pending_sources,
@@ -234,23 +236,17 @@ private:
 		std::function<void()> clear_staged_handler,
 		std::function<void(std::size_t)> remove_staged_handler,
 		std::function<void(std::size_t)> set_main_staged_handler);
-	[[nodiscard]] std::size_t current_photo_count_for_owner(
-		const std::optional<domain::PhotoOwner>& owner) const;
-	void add_owner_photo_carousel(const domain::PhotoOwner& owner,
-								  catalog::PhotoPresenceState photo_presence,
-								  juce::String empty_title,
-								  juce::String empty_caption);
+	void add_owner_photos(const domain::PhotoOwner& owner);
 	[[nodiscard]] std::optional<core::StableIdentifier>
 	selected_photo_id_for_owner(const domain::PhotoOwner& owner) const;
-	[[nodiscard]] std::optional<core::StableIdentifier>
-	selected_usable_photo_id_for_owner(const domain::PhotoOwner& owner) const;
 	void select_root(RootDestination destination);
 	void open_item_detail(core::StableIdentifier item_id);
 	void open_storage_detail(core::StableIdentifier storage_id);
 	void open_photo_viewer(
 		const domain::PhotoOwner& owner,
 		const std::optional<core::StableIdentifier>& requested_photo_id);
-	void open_new_item_form(std::optional<core::StableIdentifier> storage_id);
+	void open_new_item_form(std::optional<core::StableIdentifier> storage_id,
+							bool start_with_photos = false);
 	void open_existing_item_form(core::StableIdentifier item_id);
 	void open_new_storage_form(std::optional<core::StableIdentifier> parent_id);
 	void open_existing_storage_form(core::StableIdentifier storage_id);
@@ -262,6 +258,10 @@ private:
 	void request_export_diagnostic_archive();
 	void request_import_backup();
 	void retry_normal_startup();
+	void add_backup_details();
+	void add_recovery_records();
+	void build_backup_review();
+	void build_local_catalogs();
 	void confirm_staged_backup_import();
 	void cleanup_item_pending_photos();
 	void cleanup_storage_pending_photos();
@@ -272,11 +272,9 @@ private:
 	void request_delete_photo(const core::StableIdentifier& photo_id);
 	void confirm_delete_photo(const core::StableIdentifier& photo_id);
 	void cancel_delete_photo();
-	void apply_catalog_filters();
-	void reset_catalog_filters();
-	void apply_entity_edit_result(EntityEditResult result);
-	void apply_photo_edit_result(
-		EntityEditResult result,
+	void show_catalog_storages();
+	void reset_search();
+	void request_set_main_photo(
 		const core::StableIdentifier& selected_photo_id);
 	void refresh_all();
 	void refresh_content();
@@ -289,29 +287,22 @@ private:
 	FeedbackState& feedback;
 	BackupState& backup;
 	PhotoDisplayState& photo_display;
-	StorageDetailState& storage_detail;
 	ImagePreviewCache& preview_cache;
-	core::IdentifierSource& edit_identifiers;
-	core::Clock& edit_clock;
 	OperationState& shell_operation_state;
 	localization::Localization& localization;
 	ContentComponent* content{};
-	juce::TextEditor& item_name_editor;
-	juce::TextEditor& item_category_editor;
-	juce::TextEditor& item_notes_editor;
-	juce::TextEditor& item_listing_marketplace_editor;
-	juce::TextEditor& item_listing_url_editor;
-	juce::TextEditor& item_listing_note_editor;
-	juce::TextEditor& item_acquisition_source_editor;
-	juce::TextEditor& storage_name_editor;
-	juce::TextEditor& storage_type_editor;
-	juce::TextEditor& storage_location_editor;
-	juce::TextEditor& storage_notes_editor;
+	FormEditors& editors;
 	std::function<std::string()> catalog_query_provider;
 	std::function<std::string()> storage_query_provider;
 	std::function<void(RootDestination)> select_root_handler;
+	std::function<void()> show_guides_handler;
+	std::function<void()> continue_editing_handler;
+	std::function<void()> discard_changes_handler;
 	std::function<void(core::StableIdentifier)> open_item_detail_handler;
 	std::function<void(core::StableIdentifier)> open_storage_detail_handler;
+	std::function<void(const domain::PhotoOwner&,
+					   const std::optional<core::StableIdentifier>&)>
+		open_report_record_handler;
 	std::function<void(const domain::PhotoOwner&,
 					   const std::optional<core::StableIdentifier>&)>
 		open_photo_viewer_handler;
@@ -332,6 +323,9 @@ private:
 	std::function<void()> request_import_backup_handler;
 	std::function<void()> retry_normal_startup_handler;
 	std::function<void()> confirm_staged_backup_import_handler;
+	std::function<void()> discard_staged_backup_import_handler;
+	std::function<void(std::optional<std::size_t>)>
+		request_local_catalog_handler;
 	std::function<void()> cleanup_item_pending_photos_handler;
 	std::function<void()> cleanup_storage_pending_photos_handler;
 	std::function<void(std::size_t)> remove_item_pending_photo_handler;
@@ -343,11 +337,10 @@ private:
 	std::function<void(const core::StableIdentifier&)>
 		confirm_delete_photo_handler;
 	std::function<void()> cancel_delete_photo_handler;
-	std::function<void()> apply_catalog_filters_handler;
-	std::function<void()> reset_catalog_filters_handler;
-	std::function<void(EntityEditResult)> apply_entity_edit_result_handler;
-	std::function<void(EntityEditResult, const core::StableIdentifier&)>
-		apply_photo_edit_result_handler;
+	std::function<void()> show_catalog_storages_handler;
+	std::function<void()> reset_search_handler;
+	std::function<void(const core::StableIdentifier&)>
+		request_set_main_photo_handler;
 	std::function<void(core::StableIdentifier, ImagePreviewSize,
 					   ImagePreviewRequestPriority)>
 		request_internal_preview_handler;

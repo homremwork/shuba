@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstdint>
 #include <fstream>
 #include <iomanip>
@@ -56,7 +57,18 @@ constexpr auto quarantine_directory_path =
 [[nodiscard]] bool is_metadata_temp_name(
 	const std::filesystem::path& filename) {
 	const auto text = filename.string();
-	return text.starts_with('.') && text.ends_with(".tmp");
+	if (!text.starts_with('.') || !text.ends_with(".tmp"))
+		return false;
+	for (const auto path : canonical_metadata_paths()) {
+		const auto prefix =
+			"." + std::filesystem::path{path}.filename().string() + ".";
+		if (text.starts_with(prefix) && text.size() > prefix.size() + 4
+			&& core::validate_file_safe_identifier_text(
+				std::string_view{text}.substr(prefix.size(),
+											  text.size() - prefix.size() - 4)))
+			return true;
+	}
+	return false;
 }
 
 [[nodiscard]] std::uint64_t absolute_milliseconds(std::int64_t value) noexcept {
@@ -163,9 +175,28 @@ constexpr auto quarantine_directory_path =
 	return {};
 }
 
+namespace fs = std::filesystem;
+
+// A missing path is expected on first launch. A symlink (including a broken
+// one) or an unreadable path must never be treated as an empty directory.
+[[nodiscard]] fs::file_type path_kind(const fs::path& path) {
+	std::error_code error;
+	return fs::symlink_status(path, error).type();
+}
+
+[[nodiscard]] bool directory_or_missing(const fs::path& path) {
+	const auto kind = path_kind(path);
+	return kind == fs::file_type::not_found || kind == fs::file_type::directory;
+}
+
 [[nodiscard]] std::optional<core::Diagnostic> create_directories_or_diagnostic(
 	const std::filesystem::path& path, std::string code, std::string message) {
 	auto error = std::error_code{};
+	if (!directory_or_missing(path.parent_path())
+		|| !directory_or_missing(path))
+		return filesystem_diagnostic(
+			core::DiagnosticSeverity::WriteBlockingError, std::move(code),
+			std::move(message), path, error);
 	std::filesystem::create_directories(path, error);
 	if (!error)
 		return std::nullopt;
@@ -177,7 +208,7 @@ constexpr auto quarantine_directory_path =
 
 [[nodiscard]] std::optional<core::Diagnostic> write_text_file(
 	const std::filesystem::path& path, std::string_view text) {
-	auto output = std::ofstream{path, std::ios::binary | std::ios::trunc};
+	auto output = std::ofstream{path, std::ios::binary | std::ios::noreplace};
 	if (!output.is_open()) {
 		return make_diagnostic(
 			core::DiagnosticSeverity::WriteBlockingError, "temp_write_failed",
@@ -208,32 +239,6 @@ constexpr auto quarantine_directory_path =
 	return std::nullopt;
 }
 
-[[nodiscard]] std::optional<std::string> read_text_file(
-	const std::filesystem::path& path, core::Diagnostic& diagnostic) {
-	auto input = std::ifstream{path, std::ios::binary};
-	if (!input.is_open()) {
-		diagnostic = make_diagnostic(
-			core::DiagnosticSeverity::WriteBlockingError,
-			"temp_validation_read_failed",
-			"Temporary metadata file could not be reopened for validation.",
-			path_text(path));
-		return std::nullopt;
-	}
-
-	auto buffer = std::ostringstream{};
-	buffer << input.rdbuf();
-	if (input.bad()) {
-		diagnostic = make_diagnostic(
-			core::DiagnosticSeverity::WriteBlockingError,
-			"temp_validation_read_failed",
-			"Temporary metadata file could not be read for validation.",
-			path_text(path));
-		return std::nullopt;
-	}
-
-	return buffer.str();
-}
-
 void remove_temp_if_owned(const std::filesystem::path& temp_path) noexcept {
 	auto ignored = std::error_code{};
 	std::filesystem::remove(temp_path, ignored);
@@ -258,6 +263,20 @@ void remove_temp_if_owned(const std::filesystem::path& temp_path) noexcept {
 	const auto temp_path   = metadata_temp_file_path(
 		active_catalog_root, relative_target_path, group_name);
 
+	const auto target_kind = path_kind(target_path);
+	if (active_catalog_root.empty()
+		|| !directory_or_missing(active_catalog_root)
+		|| !directory_or_missing(target_path.parent_path())
+		|| (target_kind != fs::file_type::not_found
+			&& target_kind != fs::file_type::regular)) {
+		return make_failure(
+			core::OperationResultCategory::DestinationUnavailable,
+			make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
+							"metadata_target_status_failed",
+							"Metadata must use a regular file in the catalog.",
+							path_text(target_path)),
+			temp_path);
+	}
 	auto result = CatalogStorageResult{.temp_path = temp_path};
 
 	if (auto diagnostic = create_directories_or_diagnostic(
@@ -299,13 +318,18 @@ void remove_temp_if_owned(const std::filesystem::path& temp_path) noexcept {
 	}
 
 	if (validator) {
-		auto read_diagnostic = core::Diagnostic{};
-		const auto temp_text = read_text_file(temp_path, read_diagnostic);
-		if (!temp_text) {
+		const auto temp_text =
+			read_catalog_text(active_catalog_root, temp_path);
+		if (!temp_text || *temp_text != content) {
 			remove_temp_if_owned(temp_path);
 			return make_failure(
 				core::OperationResultCategory::TemporaryStorageFailure,
-				std::move(read_diagnostic), temp_path);
+				make_diagnostic(
+					core::DiagnosticSeverity::WriteBlockingError,
+					"temp_validation_read_failed",
+					"Temporary metadata did not match the complete write.",
+					path_text(temp_path)),
+				temp_path);
 		}
 
 		if (auto validation_diagnostic = validator(*temp_text)) {
@@ -364,8 +388,13 @@ struct PreviousCopyAttempt final {
 								active_catalog_root, group_name)};
 
 	auto error = std::error_code{};
-	std::filesystem::create_directories(attempt.directory, error);
-	if (error) {
+	const auto root = attempt.directory.parent_path();
+	const bool safe_root =
+		directory_or_missing(root.parent_path()) && directory_or_missing(root);
+	if (safe_root)
+		fs::create_directories(root, error);
+	if (!safe_root || error
+		|| !fs::create_directory(attempt.directory, error)) {
 		attempt.diagnostics.push_back(filesystem_diagnostic(
 			core::DiagnosticSeverity::RecoverableWarning,
 			"previous_copy_failed",
@@ -381,8 +410,8 @@ struct PreviousCopyAttempt final {
 			std::filesystem::path{std::string{relative_text}};
 		const auto source_path = active_catalog_root / relative_path;
 		error.clear();
-		const auto source_exists = std::filesystem::exists(source_path, error);
-		if (error || !source_exists)
+		if (path_kind(source_path.parent_path()) != fs::file_type::directory
+			|| path_kind(source_path) != fs::file_type::regular)
 			continue;
 
 		const auto destination_path = attempt.directory / relative_path;
@@ -395,9 +424,8 @@ struct PreviousCopyAttempt final {
 		}
 
 		error.clear();
-		std::filesystem::copy_file(
-			source_path, destination_path,
-			std::filesystem::copy_options::overwrite_existing, error);
+		std::filesystem::copy_file(source_path, destination_path,
+								   std::filesystem::copy_options::none, error);
 		if (error) {
 			++failed_count;
 			continue;
@@ -422,59 +450,6 @@ struct PreviousCopyAttempt final {
 			+ "; expected=" + std::to_string(canonical_metadata_paths().size())
 			+ "; directory=" + path_text(attempt.directory)));
 	return attempt;
-}
-
-[[nodiscard]] std::optional<core::Diagnostic> cleanup_previous_copy_retention(
-	const std::filesystem::path& active_catalog_root, std::size_t retention) {
-	const auto copies_root = active_catalog_root
-							 / std::filesystem::path{std::string{
-								 previous_data_copies_directory_path}};
-
-	auto error = std::error_code{};
-	if (!std::filesystem::exists(copies_root, error))
-		return std::nullopt;
-	if (error)
-		return filesystem_diagnostic(
-			core::DiagnosticSeverity::RecoverableWarning,
-			"previous_copy_retention_failed",
-			"Previous metadata copy root status could not be checked.",
-			copies_root, error);
-
-	auto groups	  = std::vector<std::filesystem::path>{};
-	auto iterator = std::filesystem::directory_iterator{copies_root, error};
-	if (error)
-		return filesystem_diagnostic(
-			core::DiagnosticSeverity::RecoverableWarning,
-			"previous_copy_retention_failed",
-			"Previous metadata copy groups could not be listed.", copies_root,
-			error);
-
-	for (const auto& entry : iterator) {
-		error.clear();
-		if (entry.is_directory(error) && !error)
-			groups.push_back(entry.path());
-	}
-
-	if (groups.size() <= retention)
-		return std::nullopt;
-
-	std::ranges::sort(groups, [](const auto& left, const auto& right) {
-		return left.filename().string() < right.filename().string();
-	});
-
-	const auto remove_count = groups.size() - retention;
-	for (auto index = std::size_t{}; index < remove_count; ++index) {
-		error.clear();
-		std::filesystem::remove_all(groups[index], error);
-		if (error)
-			return filesystem_diagnostic(
-				core::DiagnosticSeverity::RecoverableWarning,
-				"previous_copy_retention_failed",
-				"Old previous metadata copy group could not be removed.",
-				groups[index], error);
-	}
-
-	return std::nullopt;
 }
 
 [[nodiscard]] std::optional<core::Diagnostic> validate_manifest_text(
@@ -527,11 +502,62 @@ void append_cleanup_warning(CatalogStorageResult& result, std::string code,
 		std::move(message), path, error));
 }
 
+[[nodiscard]] CatalogStorageResult interrupted_replacement_error(
+	const fs::path& path, const std::error_code& error = {}) {
+	return make_failure(
+		core::OperationResultCategory::ReplacementFailure,
+		filesystem_diagnostic(core::DiagnosticSeverity::FatalCatalogError,
+							  "catalog-replacement-interrupted-blocked",
+							  "The previous catalog could not be restored "
+							  "safely. The remaining files have been kept.",
+							  path, error));
+}
+
+// The Android and test providers may have recreated media/photos before
+// startup. Only remove these known, empty directories, never a file, link
+// or a tree. The final rename can replace an empty directory atomically.
+[[nodiscard]] bool clear_empty_media_directories(const fs::path& root,
+												 std::error_code& error) {
+	const auto media = root / "media";
+	if (!directory_or_missing(media) || !directory_or_missing(media / "photos"))
+		return false;
+	for (const auto& path : {media / "photos", media}) {
+		if (path_kind(path) == fs::file_type::not_found)
+			continue;
+		if (!fs::remove(path, error) || error)
+			return false;
+	}
+	return true;
+}
+
+void prune_empty_replacement_jobs(const fs::path& work) {
+	if (path_kind(work) != fs::file_type::directory)
+		return;
+	std::error_code error;
+	for (fs::directory_iterator it{work, error}, end; !error && it != end;
+		 it.increment(error)) {
+		if (path_kind(it->path()) != fs::file_type::directory
+			|| !core::validate_file_safe_identifier_text(
+				it->path().filename().string()))
+			continue;
+		// Never recurse. A nonempty job may be the only pre-import catalog.
+		std::error_code ignored;
+		fs::remove(it->path(), ignored);
+	}
+}
+
 void cleanup_directory_contents(
 	CatalogStorageResult& result, const std::filesystem::path& directory,
 	const std::vector<std::filesystem::path>& protected_paths) {
 	result.cleanup_attempted = true;
-	auto error				 = std::error_code{};
+	if (!directory_or_missing(directory)
+		|| !directory_or_missing(directory.parent_path())) {
+		append_cleanup_warning(result, "temp_cleanup_failed",
+							   "Temporary cleanup requires a real directory.",
+							   directory, {});
+		return;
+	}
+	auto error = std::error_code{};
 	std::filesystem::create_directories(directory, error);
 	if (error) {
 		append_cleanup_warning(
@@ -570,7 +596,8 @@ void cleanup_metadata_temp_files(CatalogStorageResult& result,
 								 const std::filesystem::path& directory) {
 	result.cleanup_attempted = true;
 	auto error				 = std::error_code{};
-	if (!std::filesystem::exists(directory, error) || error)
+	if (path_kind(directory) != fs::file_type::directory
+		|| !directory_or_missing(directory.parent_path()))
 		return;
 
 	auto iterator = std::filesystem::directory_iterator{directory, error};
@@ -583,11 +610,12 @@ void cleanup_metadata_temp_files(CatalogStorageResult& result,
 	}
 
 	for (const auto& entry : iterator) {
-		if (!is_metadata_temp_name(entry.path().filename()))
+		if (!is_metadata_temp_name(entry.path().filename())
+			|| path_kind(entry.path()) != fs::file_type::regular)
 			continue;
 
 		error.clear();
-		std::filesystem::remove_all(entry.path(), error);
+		std::filesystem::remove(entry.path(), error);
 		if (error) {
 			append_cleanup_warning(
 				result, "temp_cleanup_failed",
@@ -606,7 +634,9 @@ void cleanup_metadata_temp_files(CatalogStorageResult& result,
 		const auto path	  = active_catalog_root
 							/ std::filesystem::path{std::string{relative_text}};
 		auto error		  = std::error_code{};
-		const auto exists = std::filesystem::exists(path, error);
+		const auto status = fs::symlink_status(path, error);
+		if (status.type() == fs::file_type::not_found)
+			continue;
 		if (error) {
 			diagnostic = filesystem_diagnostic(
 				core::DiagnosticSeverity::WriteBlockingError,
@@ -616,8 +646,7 @@ void cleanup_metadata_temp_files(CatalogStorageResult& result,
 			return true;
 		}
 
-		if (exists)
-			return true;
+		return true;
 	}
 
 	return false;
@@ -635,6 +664,7 @@ void cleanup_metadata_temp_files(CatalogStorageResult& result,
 
 	const auto target_path = active_catalog_root / relative_target_path;
 	if (auto diagnostic = replace_temp_file(*prepared.temp_path, target_path)) {
+		remove_temp_if_owned(*prepared.temp_path);
 		return make_failure(core::OperationResultCategory::ReplacementFailure,
 							std::move(*diagnostic), prepared.temp_path);
 	}
@@ -643,17 +673,19 @@ void cleanup_metadata_temp_files(CatalogStorageResult& result,
 	return prepared;
 }
 
-void cleanup_partial_active_catalog(
-	const std::filesystem::path& active_catalog_root,
-	CatalogStorageResult& result) {
-	auto error = std::error_code{};
-	std::filesystem::remove_all(active_catalog_root, error);
-	if (error)
-		result.add_diagnostic(filesystem_diagnostic(
-			core::DiagnosticSeverity::RecoverableWarning,
-			"partial_init_cleanup_failed",
-			"Partial empty catalog initialization could not be cleaned up.",
-			active_catalog_root, error));
+void cleanup_initialized_files(const std::vector<fs::path>& created,
+							   CatalogStorageResult& result) {
+	for (const auto& file : created) {
+		std::error_code error;
+		fs::remove(file, error);
+		if (error)
+			result.add_diagnostic(filesystem_diagnostic(
+				core::DiagnosticSeverity::RecoverableWarning,
+				"partial_init_cleanup_failed",
+				"A new catalog file could not be removed after initialization "
+				"failed.",
+				file, error));
+	}
 }
 }	 // namespace
 
@@ -706,6 +738,90 @@ std::string previous_copy_group_name(
 	return output.str();
 }
 
+std::optional<core::EpochMilliseconds> previous_copy_time(
+	std::string_view name) noexcept {
+	// Match exactly the positive/negative, zero-padded group name written by
+	// previous_copy_group_name. Ignore user-created or malformed directories.
+	if (name.size() <= 22 || (name.front() != 'p' && name.front() != 'n')
+		|| name[21] != '-'
+		|| !core::validate_file_safe_identifier_text(name.substr(22)))
+		return std::nullopt;
+	std::uint64_t magnitude{};
+	const auto* end	  = name.data() + 21;
+	const auto parsed = std::from_chars(name.data() + 1, end, magnitude);
+	if (parsed.ec != std::errc{} || parsed.ptr != end)
+		return std::nullopt;
+	using Millis	   = core::EpochMilliseconds;
+	using Rep		   = Millis::rep;
+	constexpr auto max = static_cast<std::uint64_t>(Millis::max().count());
+	if (name.front() == 'p') {
+		if (magnitude > max)
+			return std::nullopt;
+		return Millis{static_cast<Rep>(magnitude)};
+	}
+	if (magnitude == 0 || magnitude > max + 1)
+		return std::nullopt;
+	if (magnitude == max + 1)
+		return Millis::min();
+	return Millis{-static_cast<Rep>(magnitude)};
+}
+
+std::optional<core::Diagnostic> prune_previous_copies(
+	const fs::path& created_copy, std::size_t retention) {
+	const auto root		= created_copy.parent_path();
+	const auto rollback = root.filename() == catalog_rollbacks_directory_name;
+	std::error_code error;
+	const auto warning = [&](const fs::path& path) {
+		return filesystem_diagnostic(
+			core::DiagnosticSeverity::RecoverableWarning,
+			rollback ? "catalog-rollback-retention-failed"
+					 : "previous_copy_retention_failed",
+			"Some old catalog copies could not be removed.", path, error);
+	};
+	if ((!rollback
+		 && root.filename()
+				!= fs::path{previous_data_copies_directory_path}.filename())
+		|| path_kind(root) != fs::file_type::directory
+		|| path_kind(created_copy) != fs::file_type::directory
+		|| !previous_copy_time(created_copy.filename().string()))
+		return warning(root);
+	struct Entry final {
+		core::EpochMilliseconds time;
+		fs::path path;
+	};
+	std::vector<Entry> older;
+	for (fs::directory_iterator it{root, error}, end; !error && it != end;
+		 it.increment(error)) {
+		if (it->path() == created_copy
+			|| path_kind(it->path()) != fs::file_type::directory)
+			continue;
+		if (const auto time =
+				previous_copy_time(it->path().filename().string()))
+			older.push_back({*time, it->path()});
+	}
+	if (error)
+		return warning(root);
+	if (older.size() < retention)
+		return std::nullopt;
+	// The device clock may have gone backwards or reused a timestamp. Always
+	// reserve the first slot for the copy made by this successful operation.
+	std::ranges::sort(older, [](const Entry& a, const Entry& b) {
+		return a.time != b.time ? a.time > b.time : a.path > b.path;
+	});
+	for (std::size_t index = retention == 0 ? 0 : retention - 1;
+		 index < older.size(); ++index) {
+		fs::remove_all(older[index].path, error);
+		if (error)
+			return warning(older[index].path);
+	}
+	if (retention == 0) {
+		fs::remove_all(created_copy, error);
+		if (error)
+			return warning(created_copy);
+	}
+	return std::nullopt;
+}
+
 std::filesystem::path previous_metadata_copy_directory(
 	const std::filesystem::path& active_catalog_root,
 	std::string_view group_name) {
@@ -727,6 +843,15 @@ std::filesystem::path metadata_temp_file_path(
 
 CatalogStorageResult initialize_empty_catalog(
 	const EmptyCatalogInitializationRequest& request) {
+	if (request.app_private_root.empty()
+		|| !core::validate_file_safe_identifier_text(
+			request.operation_id.value()))
+		return make_failure(
+			core::OperationResultCategory::ValidationFailure,
+			make_diagnostic(core::DiagnosticSeverity::ActionValidationError,
+							"invalid_initialization_target",
+							"A private root and a file-safe operation "
+							"identifier are required."));
 	const auto layout = make_catalog_container_layout(request.app_private_root);
 	const auto group_name =
 		previous_copy_group_name(request.created_at, request.operation_id);
@@ -783,7 +908,6 @@ CatalogStorageResult initialize_empty_catalog(
 			auto result = make_failure(
 				core::OperationResultCategory::DestinationUnavailable,
 				std::move(*diagnostic));
-			cleanup_partial_active_catalog(layout.active_catalog_root, result);
 			return result;
 		}
 	}
@@ -797,7 +921,6 @@ CatalogStorageResult initialize_empty_catalog(
 			make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
 							"manifest_serialization_failed",
 							"Empty catalog manifest could not be serialized."));
-		cleanup_partial_active_catalog(layout.active_catalog_root, result);
 		return result;
 	}
 
@@ -808,7 +931,6 @@ CatalogStorageResult initialize_empty_catalog(
 			make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
 							"settings_serialization_failed",
 							"Empty catalog settings could not be serialized."));
-		cleanup_partial_active_catalog(layout.active_catalog_root, result);
 		return result;
 	}
 
@@ -830,16 +952,20 @@ CatalogStorageResult initialize_empty_catalog(
 							MetadataTextValidator{validate_empty_jsonl_text}}}};
 
 	auto result = CatalogStorageResult{};
+	// The path provider may already own media and startup reports in this
+	// root. Roll back only canonical files written by this initialization.
+	std::vector<fs::path> created;
 	for (const auto& [relative_path, text_and_validator] : files) {
 		const auto& [text, validator] = text_and_validator;
 		auto written =
 			write_initial_file(layout.active_catalog_root, relative_path, text,
 							   group_name, validator);
 		if (written.failed()) {
-			cleanup_partial_active_catalog(layout.active_catalog_root, written);
+			cleanup_initialized_files(created, written);
 			return written;
 		}
 
+		created.push_back(layout.active_catalog_root / relative_path);
 		result.changed_canonical_file = true;
 	}
 
@@ -889,6 +1015,7 @@ CatalogStorageResult commit_metadata_file(
 	}
 
 	if (auto diagnostic = replace_temp_file(*result.temp_path, target_path)) {
+		remove_temp_if_owned(*result.temp_path);
 		result.category = core::OperationResultCategory::ReplacementFailure;
 		result.add_diagnostic(std::move(*diagnostic));
 		return result;
@@ -896,14 +1023,135 @@ CatalogStorageResult commit_metadata_file(
 
 	result.changed_canonical_file = true;
 
-	if (request.create_previous_copy && request.previous_copy_retention > 0U) {
-		if (auto diagnostic = cleanup_previous_copy_retention(
-				request.active_catalog_root, request.previous_copy_retention)) {
+	if (result.previous_copy_created && result.previous_copy_directory
+		&& request.previous_copy_retention > 0U) {
+		if (auto diagnostic =
+				prune_previous_copies(*result.previous_copy_directory,
+									  request.previous_copy_retention)) {
 			result.add_diagnostic(std::move(*diagnostic));
 		}
 	}
 
 	return result;
+}
+
+bool is_real_directory(const fs::path& root, const fs::path& directory) {
+	if (path_kind(root) != fs::file_type::directory)
+		return false;
+	if (directory == root)
+		return true;
+	const auto relative = directory.lexically_relative(root);
+	if (relative.empty())
+		return false;
+	auto current = root;
+	for (const auto& part : relative) {
+		if (part.empty() || part == ".." || part == ".")
+			return false;
+		current /= part;
+		if (path_kind(current) != fs::file_type::directory)
+			return false;
+	}
+	return true;
+}
+
+std::optional<std::string> read_catalog_text(const fs::path& root,
+											 const fs::path& path) {
+	if (!is_real_directory(root, path.parent_path())
+		|| path_kind(path) != fs::file_type::regular)
+		return std::nullopt;
+
+	std::error_code error;
+	const auto bytes = fs::file_size(path, error);
+	std::string text;
+	if (error || bytes > text.max_size()
+		|| bytes > static_cast<std::uintmax_t>(
+			   std::numeric_limits<std::streamsize>::max()))
+		return std::nullopt;
+
+	std::ifstream input(path, std::ios::binary);
+	if (!input)
+		return std::nullopt;
+	text.resize(static_cast<std::size_t>(bytes));
+	// Streaming the file buffer into an ostringstream can silently retain a
+	// prefix on a read failure. Check both the full length and the final EOF.
+	if (!input.read(text.data(), static_cast<std::streamsize>(bytes))
+		|| input.peek() != std::char_traits<char>::eof() || input.bad())
+		return std::nullopt;
+	return text;
+}
+
+bool is_regular_catalog_tree(const fs::path& root) {
+	if (path_kind(root) != fs::file_type::directory)
+		return false;
+	std::error_code error;
+	for (fs::recursive_directory_iterator it{root, error}, end;
+		 !error && it != end; it.increment(error)) {
+		const auto status = it->symlink_status(error);
+		if (error
+			|| (!fs::is_regular_file(status) && !fs::is_directory(status)))
+			return false;
+	}
+	return !error;
+}
+
+CatalogStorageResult recover_interrupted_catalog_replacement(
+	const std::filesystem::path& app_private_root) {
+	const auto layout  = make_catalog_container_layout(app_private_root);
+	const auto& active = layout.active_catalog_root;
+	if (app_private_root.empty() || !directory_or_missing(app_private_root)
+		|| !directory_or_missing(active)
+		|| !directory_or_missing(layout.operation_tmp_root))
+		return interrupted_replacement_error(app_private_root);
+	const auto work =
+		layout.operation_tmp_root / replacement_work_directory_name;
+	if (path_kind(work) == fs::file_type::not_found)
+		return {};
+	core::Diagnostic existing;
+	if (active_catalog_contains_canonical_metadata(active, existing)) {
+		if (!existing.code.empty())
+			return interrupted_replacement_error(active);
+		// Even incomplete active metadata takes precedence. Recovery must
+		// never roll a later edit back or silently choose between catalogs.
+		return {};
+	}
+	if (path_kind(work) != fs::file_type::directory)
+		return interrupted_replacement_error(work);
+
+	std::optional<fs::path> parked;
+	std::error_code error;
+	for (fs::directory_iterator it{work, error}, end; !error && it != end;
+		 it.increment(error)) {
+		if (path_kind(it->path()) != fs::file_type::directory)
+			return interrupted_replacement_error(it->path());
+		const auto candidate = it->path() / parked_catalog_directory_name;
+		const auto kind		 = path_kind(candidate);
+		if (kind == fs::file_type::not_found)
+			continue;
+		if (parked || kind != fs::file_type::directory
+			|| !core::validate_file_safe_identifier_text(
+				it->path().filename().string())
+			|| path_kind(candidate / manifest_file_path)
+				   != fs::file_type::regular
+			|| !is_regular_catalog_tree(candidate))
+			return interrupted_replacement_error(candidate);
+		parked = candidate;
+	}
+	if (error)
+		return interrupted_replacement_error(work, error);
+	if (!parked)
+		return {};
+	if (!clear_empty_media_directories(active, error))
+		return interrupted_replacement_error(active, error);
+
+	fs::rename(*parked, active, error);
+	if (error)
+		return interrupted_replacement_error(active, error);
+	return {.diagnostics			= {make_diagnostic(
+				   core::DiagnosticSeverity::RecoverableWarning,
+				   "catalog-replacement-interrupted-restored",
+				   "An interrupted import left no active catalog. The previous "
+						   "catalog was restored.")},
+			.changed_canonical_file = true};
 }
 
 CatalogStorageResult cleanup_startup_temporary_files(
@@ -918,8 +1166,15 @@ CatalogStorageResult cleanup_startup_temporary_files(
 									   active_catalog_tmp_directory_path}},
 							   request.protected_paths);
 	result.operation_tmp_cleanup_attempted = true;
+	auto protected_paths				   = request.protected_paths;
+	const auto work =
+		layout.operation_tmp_root / replacement_work_directory_name;
+	protected_paths.push_back(work);
+	if (directory_or_missing(layout.operation_tmp_root)
+		&& !path_has_cleanup_protection(work, request.protected_paths))
+		prune_empty_replacement_jobs(work);
 	cleanup_directory_contents(result, layout.operation_tmp_root,
-							   request.protected_paths);
+							   protected_paths);
 	result.metadata_temp_cleanup_attempted = true;
 	cleanup_metadata_temp_files(result, layout.active_catalog_root);
 	cleanup_metadata_temp_files(

@@ -6,12 +6,14 @@
 #include "Core/OperationGate.hpp"
 #include "Core/Result.hpp"
 #include "Persistence/CatalogStorage.hpp"
+#include "Persistence/JsonlCatalog.hpp"
 #include "Platform/PlatformServices.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -65,6 +67,7 @@ struct PhotoImportRequest final {
 	platform::AppPrivatePaths paths;
 	domain::PhotoOwner owner;
 	std::vector<platform::ContentSourceDescriptor> sources;
+	std::span<const persistence::QuarantineEntry> retained_quarantine;
 	persistence::MetadataTextValidator photo_table_validator;
 	bool create_previous_copy{true};
 };

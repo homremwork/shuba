@@ -29,6 +29,7 @@ public:
 		platform::DocumentExportService& document_export_service;
 		localization::Localization& localization;
 		std::function<void()> refresh_content;
+		std::function<void(ImagePreviewSize)> preview_ready;
 	};
 
 	explicit PreviewScheduler(Dependencies dependencies);

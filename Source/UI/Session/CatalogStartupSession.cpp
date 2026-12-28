@@ -3,8 +3,11 @@
 #include "UI/Session/AndroidPreviousExitArtifacts.hpp"
 #include "UI/Session/StartupRecoverySession.hpp"
 
+#include "Catalog/PhotoMediaFiles.hpp"
 #include "Persistence/CatalogStorage.hpp"
 #include "Persistence/MetadataSchema.hpp"
+
+#include <BinaryData.h>
 
 #include <algorithm>
 #include <array>
@@ -13,7 +16,6 @@
 #include <fstream>
 #include <optional>
 #include <span>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -22,7 +24,6 @@
 
 namespace shuba::ui {
 namespace {
-using shuba::catalog::CatalogMediaSnapshot;
 using shuba::catalog::expected_photo_media_file_name;
 using shuba::core::Diagnostic;
 using shuba::core::DiagnosticSeverity;
@@ -170,6 +171,33 @@ void append_core_diagnostics(CatalogSessionState& state,
 		.previous_attempt_count	 = previous_attempt_count};
 }
 
+struct StartupInspection final {
+	StartupAttemptMarkerReadResult marker;
+	bool blocked{};
+};
+
+[[nodiscard]] StartupInspection inspect_before_initialization(
+	const platform::AppPrivatePaths& paths, bool honor_safe_mode, bool retry) {
+	StartupInspection result;
+	if (honor_safe_mode) {
+		result.marker = read_startup_attempt_marker(paths);
+		if (!retry && result.marker.safe_mode_required())
+			return result;
+	}
+	// Before writing a new marker or sweeping operation-tmp, repair the
+	// gap between the two directory renames. A restored root brings its
+	// own crash marker, which must receive the usual safe mode handling.
+	auto restored = persistence::recover_interrupted_catalog_replacement(
+		paths.app_private_root);
+	if (restored.changed_canonical_file && honor_safe_mode)
+		result.marker = read_startup_attempt_marker(paths);
+	result.marker.diagnostics.insert(result.marker.diagnostics.end(),
+									 restored.diagnostics.begin(),
+									 restored.diagnostics.end());
+	result.blocked = restored.failed();
+	return result;
+}
+
 [[nodiscard]] CatalogSessionState invoke_catalog_session_loader(
 	const GuardedCatalogSessionLoadRequest& request,
 	const platform::AppPrivatePaths& paths) {
@@ -201,27 +229,15 @@ void append_core_diagnostics(CatalogSessionState& state,
 	std::string_view relative_path, std::vector<JsonlDiagnostic>& diagnostics) {
 	const std::filesystem::path path =
 		active_catalog_root / std::filesystem::path{std::string{relative_path}};
-	std::ifstream input{path, std::ios::binary};
-	if (!input) {
+	auto text = persistence::read_catalog_text(active_catalog_root, path);
+	if (!text)
 		diagnostics.push_back(make_load_diagnostic(
 			LoadDiagnosticSeverity::Fatal, "canonical_file_unavailable",
 			std::string{relative_path},
-			"Canonical catalog metadata file could not be opened.",
+			"Canonical catalog metadata must be a readable regular file in the "
+			"catalog.",
 			path.string()));
-		return std::nullopt;
-	}
-
-	std::ostringstream buffer;
-	buffer << input.rdbuf();
-	if (input.bad()) {
-		diagnostics.push_back(make_load_diagnostic(
-			LoadDiagnosticSeverity::Fatal, "canonical_file_read_failed",
-			std::string{relative_path},
-			"Canonical catalog metadata file could not be read completely.",
-			path.string()));
-		return std::nullopt;
-	}
-	return buffer.str();
+	return text;
 }
 
 void parse_singleton_metadata(CatalogSessionState& state,
@@ -245,9 +261,10 @@ void parse_singleton_metadata(CatalogSessionState& state,
 			std::move(details)));
 	}
 
-	const persistence::SchemaReadResult<persistence::SettingsRecord> settings =
-		persistence::parse_settings_json(settings_json);
-	if (!settings.succeeded()) {
+	auto settings = persistence::parse_settings_json(settings_json);
+	if (settings.succeeded()) {
+		state.settings = std::move(*settings.value);
+	} else {
 		std::string details;
 		if (settings.diagnostic) {
 			details = settings.diagnostic->message + ": "
@@ -259,54 +276,6 @@ void parse_singleton_metadata(CatalogSessionState& state,
 			"Catalog settings could not be parsed as first-version metadata.",
 			std::move(details)));
 	}
-}
-
-[[nodiscard]] CatalogMediaSnapshot scan_photo_media(
-	const std::filesystem::path& active_catalog_root,
-	std::vector<Diagnostic>& diagnostics) {
-	CatalogMediaSnapshot snapshot;
-	const std::filesystem::path media_directory =
-		active_catalog_root
-		/ std::filesystem::path{
-			std::string{persistence::photo_media_directory_path}};
-
-	std::error_code error;
-	const bool exists = std::filesystem::exists(media_directory, error);
-	if (error) {
-		snapshot.complete_scan_available = false;
-		diagnostics.push_back(make_diagnostic(
-			DiagnosticSeverity::DegradedLoad, "media_scan_unavailable",
-			"Photo media directory status could not be checked.",
-			error.message()));
-		return snapshot;
-	}
-	if (!exists)
-		return snapshot;
-
-	std::filesystem::directory_iterator iterator{media_directory, error};
-	if (error) {
-		snapshot.complete_scan_available = false;
-		diagnostics.push_back(make_diagnostic(
-			DiagnosticSeverity::DegradedLoad, "media_scan_unavailable",
-			"Photo media directory could not be scanned.", error.message()));
-		return snapshot;
-	}
-
-	for (const std::filesystem::directory_entry& entry : iterator) {
-		error.clear();
-		if (!entry.is_regular_file(error) || error)
-			continue;
-
-		std::filesystem::path relative_path =
-			std::filesystem::path{
-				std::string{persistence::photo_media_directory_path}}
-			/ entry.path().filename();
-		snapshot.readable_photo_media_files.push_back(
-			relative_path.generic_string());
-	}
-
-	std::ranges::sort(snapshot.readable_photo_media_files);
-	return snapshot;
 }
 
 [[nodiscard]] StableIdentifier stable_id(std::string text) {
@@ -469,21 +438,39 @@ void parse_singleton_metadata(CatalogSessionState& state,
 				.timestamps	  = timestamps(now)}}};
 }
 
+// Use the same on-disk format and decoder as imported photos. The other
+// two records intentionally exercise the missing-media recovery workflow.
+[[nodiscard]] std::string_view demo_media(std::string_view photo_id) {
+	using namespace ShubaBinaryData;
+	if (photo_id == "photo-red-dress-main")
+		return {dress_jxl, dress_jxlSize};
+	if (photo_id == "photo-sneakers-main")
+		return {sneakers_jxl, sneakers_jxlSize};
+	if (photo_id == "photo-sold-coat-usable")
+		return {coat_jxl, coat_jxlSize};
+	if (photo_id == "photo-wardrobe-main")
+		return {wardrobe_jxl, wardrobe_jxlSize};
+	return {};
+}
+
 [[nodiscard]] persistence::PhotoEnvelope demo_photo(
 	std::string id, PhotoOwnerType owner_type, std::string owner_id,
 	std::int64_t sort_order, bool is_main, EpochMilliseconds now) {
+	const auto media = demo_media(id);
 	return persistence::PhotoEnvelope{
-		.record =
-			domain::PhotoRecord{.id			   = stable_id(std::move(id)),
-								.owner_type	   = owner_type,
-								.owner_id	   = stable_id(std::move(owner_id)),
-								.sort_order	   = sort_order,
-								.is_main	   = is_main,
-								.width		   = 1200,
-								.height		   = 1600,
-								.encoded_bytes = std::uint64_t{32},
-								.source_mime_type = "image/jpeg",
-								.timestamps		  = timestamps(now)}};
+		.record = domain::PhotoRecord{
+			.id				  = stable_id(std::move(id)),
+			.owner_type		  = owner_type,
+			.owner_id		  = stable_id(std::move(owner_id)),
+			.sort_order		  = sort_order,
+			.is_main		  = is_main,
+			.width			  = 480,
+			.height			  = 640,
+			.encoded_bytes	  = media.empty()
+									? std::nullopt
+									: std::optional<std::uint64_t>{media.size()},
+			.source_mime_type = "image/png",
+			.timestamps		  = timestamps(now)}};
 }
 
 [[nodiscard]] std::vector<persistence::PhotoEnvelope> demo_photos(
@@ -502,13 +489,6 @@ void parse_singleton_metadata(CatalogSessionState& state,
 					   "storage-wardrobe", 1000, true, now)};
 }
 
-[[nodiscard]] bool photo_has_demo_media(std::string_view photo_id) {
-	return photo_id == "photo-red-dress-main"
-		   || photo_id == "photo-sneakers-main"
-		   || photo_id == "photo-sold-coat-usable"
-		   || photo_id == "photo-wardrobe-main";
-}
-
 [[nodiscard]] std::optional<Diagnostic> write_demo_media(
 	const std::filesystem::path& active_catalog_root,
 	std::span<const persistence::PhotoEnvelope> photos) {
@@ -516,37 +496,35 @@ void parse_singleton_metadata(CatalogSessionState& state,
 		active_catalog_root
 		/ std::filesystem::path{
 			std::string{persistence::photo_media_directory_path}};
-	std::error_code error;
-	std::filesystem::create_directories(media_directory, error);
-	if (error) {
-		return make_diagnostic(DiagnosticSeverity::RecoverableWarning,
-							   "debug_demo_media_unavailable",
-							   "Debug demo photo media directory could not be "
-							   "created.",
-							   error.message());
+	if (!catalog::prepare_photo_directory(active_catalog_root)) {
+		return make_diagnostic(
+			DiagnosticSeverity::RecoverableWarning,
+			"debug_demo_media_unavailable",
+			"Debug demo photo media directory could not be created.",
+			media_directory.string());
 	}
 
 	for (const persistence::PhotoEnvelope& photo : photos) {
-		if (!photo_has_demo_media(photo.record.id.value()))
+		const auto bytes = demo_media(photo.record.id.value());
+		if (bytes.empty())
 			continue;
 
 		const std::filesystem::path path =
 			media_directory / expected_photo_media_file_name(photo.record.id);
-		std::ofstream output{path, std::ios::binary | std::ios::trunc};
+		std::ofstream output{path, std::ios::binary | std::ios::noreplace};
 		if (!output) {
-			return make_diagnostic(
-				DiagnosticSeverity::RecoverableWarning,
-				"debug_demo_media_unavailable",
-				"Debug demo photo media placeholder could not be created.",
-				path.string());
+			return make_diagnostic(DiagnosticSeverity::RecoverableWarning,
+								   "debug_demo_media_unavailable",
+								   "Demo photo could not be created.",
+								   path.string());
 		}
-		output << "debug-demo-jxl-placeholder\n";
+		output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+		output.close();
 		if (!output) {
-			return make_diagnostic(
-				DiagnosticSeverity::RecoverableWarning,
-				"debug_demo_media_unavailable",
-				"Debug demo photo media placeholder could not be written.",
-				path.string());
+			return make_diagnostic(DiagnosticSeverity::RecoverableWarning,
+								   "debug_demo_media_unavailable",
+								   "Demo photo could not be written.",
+								   path.string());
 		}
 	}
 	return std::nullopt;
@@ -555,7 +533,7 @@ void parse_singleton_metadata(CatalogSessionState& state,
 [[nodiscard]] std::optional<Diagnostic> write_demo_marker(
 	const std::filesystem::path& active_catalog_root) {
 	std::ofstream output{marker_path(active_catalog_root),
-						 std::ios::binary | std::ios::trunc};
+						 std::ios::binary | std::ios::noreplace};
 	if (!output) {
 		return make_diagnostic(DiagnosticSeverity::RecoverableWarning,
 							   "debug_demo_marker_unavailable",
@@ -629,31 +607,6 @@ void parse_singleton_metadata(CatalogSessionState& state,
 			.operation_id		  = std::move(operation_id),
 			.validator			  = std::move(validator),
 			.create_previous_copy = false});
-}
-
-void append_jsonl_technical_details(
-	std::vector<std::string>& details,
-	std::span<const JsonlDiagnostic> diagnostics) {
-	for (const JsonlDiagnostic& diagnostic : diagnostics) {
-		std::string line = diagnostic.code + ": " + diagnostic.message;
-		if (!diagnostic.path.empty())
-			line += " · path=" + diagnostic.path;
-		if (diagnostic.line)
-			line += " · line=" + std::to_string(*diagnostic.line);
-		if (!diagnostic.details.empty())
-			line += " · " + diagnostic.details;
-		details.push_back(std::move(line));
-	}
-}
-
-void append_core_technical_details(std::vector<std::string>& details,
-								   std::span<const Diagnostic> diagnostics) {
-	for (const Diagnostic& diagnostic : diagnostics) {
-		std::string line = diagnostic.code + ": " + diagnostic.message;
-		if (!diagnostic.technical_details.empty())
-			line += " · " + diagnostic.technical_details;
-		details.push_back(std::move(line));
-	}
 }
 
 [[nodiscard]] CatalogStorageResult seed_debug_demo_catalog(
@@ -738,26 +691,42 @@ void append_core_technical_details(std::vector<std::string>& details,
 	return result;
 }
 
-void load_canonical_catalog(CatalogSessionState& state) {
-	if (!state.paths)
-		return;
+void refresh_projections(CatalogSessionState& state,
+						 const std::filesystem::path& root) {
+	auto scan = catalog::scan_photo_media_files(root);
+	const bool media_scan_degraded =
+		scan.issue != catalog::PhotoScanIssue::None;
+	if (media_scan_degraded)
+		state.startup_diagnostics.push_back(make_diagnostic(
+			DiagnosticSeverity::DegradedLoad, "media_scan_unavailable",
+			"Some photo media paths could not be read as regular files in the "
+			"catalog.",
+			(root / persistence::photo_media_directory_path).string()));
+	state.repository = catalog::build_catalog_repository(
+		catalog::make_catalog_repository_input(state.load_result,
+											   std::move(scan.media)));
+	state.search_index = catalog::build_search_index(state.repository);
+	state.load_status  = combine_load_status(
+		 state.load_result.load_status, state.load_result.diagnostics,
+		 !state.repository.diagnostics.empty(), media_scan_degraded);
+	state.load_result.load_status = state.load_status;
+	if (state.load_status == CatalogLoadStatus::Fatal)
+		state.source = CatalogSessionStartupSource::LoadFailed;
+}
 
+void load_canonical_catalog(CatalogSessionState& state,
+							const std::filesystem::path& root) {
 	std::vector<JsonlDiagnostic> singleton_diagnostics;
-	const std::optional<std::string> manifest_json =
-		read_text_file(state.paths->active_catalog_root,
-					   persistence::manifest_file_path, singleton_diagnostics);
-	const std::optional<std::string> settings_json =
-		read_text_file(state.paths->active_catalog_root,
-					   persistence::settings_file_path, singleton_diagnostics);
-	const std::optional<std::string> items_jsonl = read_text_file(
-		state.paths->active_catalog_root, persistence::items_data_file_path,
-		singleton_diagnostics);
-	const std::optional<std::string> storages_jsonl = read_text_file(
-		state.paths->active_catalog_root, persistence::storages_data_file_path,
-		singleton_diagnostics);
-	const std::optional<std::string> photos_jsonl = read_text_file(
-		state.paths->active_catalog_root, persistence::photos_data_file_path,
-		singleton_diagnostics);
+	const std::optional<std::string> manifest_json = read_text_file(
+		root, persistence::manifest_file_path, singleton_diagnostics);
+	const std::optional<std::string> settings_json = read_text_file(
+		root, persistence::settings_file_path, singleton_diagnostics);
+	auto items_jsonl = read_text_file(root, persistence::items_data_file_path,
+									  singleton_diagnostics);
+	auto storages_jsonl = read_text_file(
+		root, persistence::storages_data_file_path, singleton_diagnostics);
+	auto photos_jsonl = read_text_file(root, persistence::photos_data_file_path,
+									   singleton_diagnostics);
 
 	if (manifest_json && settings_json) {
 		parse_singleton_metadata(state, *manifest_json, *settings_json,
@@ -765,27 +734,15 @@ void load_canonical_catalog(CatalogSessionState& state) {
 	}
 
 	CatalogJsonlDocuments documents{
-		.items_jsonl	= items_jsonl.value_or(""),
-		.storages_jsonl = storages_jsonl.value_or(""),
-		.photos_jsonl	= photos_jsonl.value_or("")};
+		.items_jsonl	= std::move(items_jsonl).value_or(""),
+		.storages_jsonl = std::move(storages_jsonl).value_or(""),
+		.photos_jsonl	= std::move(photos_jsonl).value_or("")};
 	state.load_result = persistence::load_catalog_jsonl(documents);
 	state.load_result.diagnostics.insert(state.load_result.diagnostics.end(),
 										 singleton_diagnostics.begin(),
 										 singleton_diagnostics.end());
 
-	CatalogMediaSnapshot media = scan_photo_media(
-		state.paths->active_catalog_root, state.startup_diagnostics);
-	const bool media_scan_degraded = !media.complete_scan_available;
-	state.repository			   = catalog::build_catalog_repository(
-		catalog::make_catalog_repository_input(state.load_result,
-											   std::move(media)));
-	state.search_index = catalog::build_search_index(state.repository);
-	state.load_status  = combine_load_status(
-		state.load_result.load_status, state.load_result.diagnostics,
-		!state.repository.diagnostics.empty(), media_scan_degraded);
-	state.load_result.load_status = state.load_status;
-	if (state.load_status == CatalogLoadStatus::Fatal)
-		state.source = CatalogSessionStartupSource::LoadFailed;
+	refresh_projections(state, root);
 }
 }	 // namespace
 
@@ -854,18 +811,18 @@ CatalogSessionState load_catalog_session(
 										 paths.diagnostics.begin(),
 										 paths.diagnostics.end());
 	}
-	if (request.honor_startup_safe_mode) {
-		StartupAttemptMarkerReadResult marker_result =
-			read_startup_attempt_marker(*state.paths);
-		state.startup_diagnostics.insert(state.startup_diagnostics.end(),
-										 marker_result.diagnostics.begin(),
-										 marker_result.diagnostics.end());
-		if (marker_result.safe_mode_required()) {
-			marker_result.diagnostics = std::move(state.startup_diagnostics);
-			return make_startup_crash_safe_mode_session(
-				std::move(*state.paths), std::move(marker_result),
-				request.clock.now());
-		}
+	auto inspection = inspect_before_initialization(
+		*state.paths, request.honor_startup_safe_mode, false);
+	append_core_diagnostics(state, inspection.marker.diagnostics);
+	if (inspection.blocked) {
+		state.source = CatalogSessionStartupSource::LoadFailed;
+		return state;
+	}
+	if (inspection.marker.safe_mode_required()) {
+		inspection.marker.diagnostics = std::move(state.startup_diagnostics);
+		return make_startup_crash_safe_mode_session(
+			std::move(*state.paths), std::move(inspection.marker),
+			request.clock.now());
 	}
 
 	CatalogStorageResult cleanup = persistence::cleanup_startup_temporary_files(
@@ -914,7 +871,7 @@ CatalogSessionState load_catalog_session(
 			marker_exists(state.paths->active_catalog_root);
 	}
 
-	load_canonical_catalog(state);
+	load_canonical_catalog(state, state.paths->active_catalog_root);
 	return state;
 }
 
@@ -943,11 +900,19 @@ CatalogSessionState load_guarded_catalog_session(
 		return state;
 	}
 
-	StartupAttemptMarkerReadResult marker_result =
-		read_startup_attempt_marker(*paths.value);
+	auto inspection = inspect_before_initialization(
+		*paths.value, true, request.retry_requested_by_user);
+	auto& marker_result = inspection.marker;
 	marker_result.diagnostics.insert(marker_result.diagnostics.begin(),
 									 paths.diagnostics.begin(),
 									 paths.diagnostics.end());
+	if (inspection.blocked) {
+		CatalogSessionState state;
+		state.source			  = CatalogSessionStartupSource::LoadFailed;
+		state.paths				  = std::move(*paths.value);
+		state.startup_diagnostics = std::move(marker_result.diagnostics);
+		return state;
+	}
 	if (request.android_previous_exit_service != nullptr
 		&& (marker_result.safe_mode_required()
 			|| request.retry_requested_by_user)) {
@@ -1010,17 +975,72 @@ CatalogSessionState load_guarded_catalog_session(
 	}
 }
 
+void refresh_catalog_after_commit(
+	CatalogSessionState& state,
+	const std::filesystem::path& active_catalog_root) {
+	if (!state.load_result.diagnostics.empty()) {
+		load_canonical_catalog(state, active_catalog_root);
+		return;
+	}
+	// Repository and media warnings may have been fixed by the edit.
+	state.load_result.load_status = CatalogLoadStatus::Normal;
+	refresh_projections(state, active_catalog_root);
+}
+
 CatalogSessionState reload_catalog_session(CatalogSessionState session) {
-	session.source = CatalogSessionStartupSource::ExistingCatalog;
-	session.existing_canonical_metadata = true;
-	session.initialized_empty_catalog	= false;
-	session.demo_catalog_seeded			= false;
-	load_canonical_catalog(session);
+	// A replacement is a different catalog. No old identifier, startup
+	// warnings, demo flag or in-memory projections belong to this session.
+	session = CatalogSessionState{
+		.source = CatalogSessionStartupSource::ExistingCatalog,
+		.paths	= std::move(session.paths),
+		.existing_canonical_metadata = true};
+	if (session.paths) {
+		session.demo_catalog_active =
+			marker_exists(session.paths->active_catalog_root);
+		load_canonical_catalog(session, session.paths->active_catalog_root);
+	}
 	return session;
 }
 
+std::string recovery_technical_line(const persistence::JsonlDiagnostic& issue) {
+	std::string line = issue.code + " · " + issue.message;
+	if (!issue.path.empty())
+		line += " · path=" + issue.path;
+	if (issue.line)
+		line += " · line=" + std::to_string(*issue.line);
+	if (!issue.details.empty())
+		line += " · " + issue.details;
+	return line;
+}
+
+std::string recovery_technical_line(const core::Diagnostic& issue) {
+	auto line = issue.code + " · " + issue.message;
+	if (!issue.technical_details.empty())
+		line += " · " + issue.technical_details;
+	return line;
+}
+
+std::string recovery_technical_line(const catalog::DerivedDiagnostic& issue) {
+	auto line = issue.code + " · " + issue.subject_id + " · " + issue.message;
+	if (!issue.details.empty())
+		line += " · " + issue.details;
+	return line;
+}
+
+bool CatalogSessionState::previous_catalog_restored() const noexcept {
+	return std::ranges::any_of(startup_diagnostics, [](const auto& issue) {
+		return issue.code == "catalog-replacement-interrupted-restored";
+	});
+}
+
+bool CatalogSessionState::interrupted_replacement_blocked() const noexcept {
+	return std::ranges::any_of(startup_diagnostics, [](const auto& issue) {
+		return issue.code == "catalog-replacement-interrupted-blocked";
+	});
+}
+
 CatalogRecoveryUiSummary make_recovery_ui_summary(
-	const CatalogSessionState& session) {
+	const CatalogSessionState& session, bool include_technical_details) {
 	CatalogRecoveryUiSummary summary{
 		.load_status	= session.load_status,
 		.startup_source = session.source,
@@ -1058,10 +1078,15 @@ CatalogRecoveryUiSummary make_recovery_ui_summary(
 								RecoveryAction::ExportDiagnosticArchive};
 	}
 
-	append_jsonl_technical_details(summary.technical_details,
-								   session.load_result.diagnostics);
-	append_core_technical_details(summary.technical_details,
-								  session.startup_diagnostics);
+	if (!include_technical_details)
+		return summary;
+	const auto append = [&](const auto& issues) {
+		for (const auto& issue : issues)
+			summary.technical_details.push_back(recovery_technical_line(issue));
+	};
+	append(session.repository.diagnostics);
+	append(session.load_result.diagnostics);
+	append(session.startup_diagnostics);
 	return summary;
 }
 }	 // namespace shuba::ui

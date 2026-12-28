@@ -16,6 +16,10 @@
 namespace shuba::persistence {
 inline constexpr auto catalog_rollbacks_directory_name =
 	std::string_view{"catalog-rollbacks"};
+inline constexpr std::string_view replacement_work_directory_name{
+	"catalog-replacement"};
+inline constexpr std::string_view parked_catalog_directory_name{
+	"active-before-replacement"};
 inline constexpr auto operation_tmp_directory_name =
 	std::string_view{"operation-tmp"};
 inline constexpr auto data_directory_path	= std::string_view{"data"};
@@ -92,6 +96,10 @@ struct CatalogStartupCleanupRequest final {
 [[nodiscard]] std::string previous_copy_group_name(
 	core::EpochMilliseconds timestamp,
 	const core::OperationIdentifier& operation_id);
+[[nodiscard]] std::optional<core::EpochMilliseconds> previous_copy_time(
+	std::string_view name) noexcept;
+[[nodiscard]] std::optional<core::Diagnostic> prune_previous_copies(
+	const std::filesystem::path& created_copy, std::size_t retention);
 [[nodiscard]] std::filesystem::path previous_metadata_copy_directory(
 	const std::filesystem::path& active_catalog_root,
 	std::string_view group_name);
@@ -104,6 +112,18 @@ struct CatalogStartupCleanupRequest final {
 	const EmptyCatalogInitializationRequest& request);
 [[nodiscard]] CatalogStorageResult commit_metadata_file(
 	const CatalogMetadataCommitRequest& request);
+// The root and each directory through the requested path must be physical
+// directories. The two paths are expressed relative to the same base.
+[[nodiscard]] bool is_real_directory(const std::filesystem::path& root,
+									 const std::filesystem::path& directory);
+// Read exactly one regular file under root. An empty file is a valid result.
+[[nodiscard]] std::optional<std::string> read_catalog_text(
+	const std::filesystem::path& root, const std::filesystem::path& path);
+// Only real directories and regular files may be promoted or copied as a
+// catalog.
+[[nodiscard]] bool is_regular_catalog_tree(const std::filesystem::path& root);
+[[nodiscard]] CatalogStorageResult recover_interrupted_catalog_replacement(
+	const std::filesystem::path& app_private_root);
 [[nodiscard]] CatalogStorageResult cleanup_startup_temporary_files(
 	const std::filesystem::path& app_private_root);
 [[nodiscard]] CatalogStorageResult cleanup_startup_temporary_files(

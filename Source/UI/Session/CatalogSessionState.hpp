@@ -5,6 +5,7 @@
 #include "Core/Identifier.hpp"
 #include "Core/Result.hpp"
 #include "Persistence/JsonlCatalog.hpp"
+#include "Persistence/MetadataSchema.hpp"
 #include "Platform/PlatformServices.hpp"
 
 #include <cstdint>
@@ -45,6 +46,7 @@ struct CatalogSessionState final {
 		CatalogSessionStartupSource::PathResolutionFailed};
 	std::optional<platform::AppPrivatePaths> paths;
 	std::optional<core::StableIdentifier> catalog_id;
+	persistence::SettingsRecord settings;
 	bool existing_canonical_metadata{};
 	bool initialized_empty_catalog{};
 	bool demo_catalog_seeded{};
@@ -57,6 +59,8 @@ struct CatalogSessionState final {
 	catalog::SearchIndex search_index;
 
 	[[nodiscard]] bool ready_for_browsing() const noexcept;
+	[[nodiscard]] bool previous_catalog_restored() const noexcept;
+	[[nodiscard]] bool interrupted_replacement_blocked() const noexcept;
 	[[nodiscard]] bool degraded() const noexcept;
 	[[nodiscard]] bool fatal() const noexcept;
 };

@@ -1,6 +1,7 @@
 #include "Persistence/CatalogStorage.hpp"
 #include "Platform/JuceHashing.hpp"
 #include "Platform/LinuxFakes.hpp"
+#include "TemporaryDirectory.hpp"
 #include "UI/Session/CatalogStartupSession.hpp"
 #include "UI/Session/EntityEditSession.hpp"
 #include "UI/Session/PhotoSession.hpp"
@@ -15,42 +16,11 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
 namespace {
-class TemporaryDirectory final {
-public:
-	explicit TemporaryDirectory(std::string leaf_name)
-		: root_path(std::filesystem::temp_directory_path()
-					/ std::move(leaf_name)) {
-		reset();
-	}
-
-	TemporaryDirectory(const TemporaryDirectory&)			 = delete;
-	TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
-
-	~TemporaryDirectory() {
-		std::error_code ignored;
-		std::filesystem::remove_all(root_path, ignored);
-	}
-
-	[[nodiscard]] const std::filesystem::path& path() const noexcept {
-		return root_path;
-	}
-
-private:
-	void reset() {
-		if (!root_path.filename().string().starts_with("shuba-b19-"))
-			throw std::logic_error{"unsafe B19 temporary directory name"};
-
-		std::filesystem::remove_all(root_path);
-		std::filesystem::create_directories(root_path);
-	}
-
-	std::filesystem::path root_path;
-};
+using shuba::test_support::TemporaryDirectory;
 
 [[nodiscard]] shuba::core::StableIdentifier make_id(std::string text) {
 	std::optional<shuba::core::StableIdentifier> identifier =
@@ -277,6 +247,85 @@ TEST_CASE("B19 imports photos through session and rebuilds photo projections") {
 	REQUIRE_FALSE(progress.events().empty());
 }
 
+TEST_CASE("B19 photo imports, main selection and deletion retain damaged rows",
+		  "[recovery][photo]") {
+	using namespace shuba;
+	TemporaryDirectory temporary{"shuba-b19-preserve-quarantine"};
+	platform::LinuxFakePathProvider paths{temporary.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	identifiers.script_stable_identifier("catalog-b19-damaged");
+	identifiers.script_operation_identifier("operation-init-damaged");
+	core::ManualClock clock{core::EpochMilliseconds{1000}};
+	auto session = load_session(paths, identifiers, clock);
+	identifiers.script_stable_identifier("box");
+	identifiers.script_operation_identifier("operation-box");
+	const auto storage = ui::save_storage_draft(
+		edit_request(session, identifiers, clock),
+		{.display_name = "Bedroom", .storage_type = "Box"});
+	REQUIRE(storage.succeeded());
+	const auto root			  = session.paths->active_catalog_root;
+	const auto photos		  = root / "data/photos.jsonl";
+	const auto media		  = root / "media/photos/first.jxl";
+	const std::string damaged = "{\"damaged\":true}\nnot-json\n";
+	write_text(photos, damaged);
+	session = load_session(paths, identifiers, clock);
+	REQUIRE(session.degraded());
+	import_two_photos_into_owner(
+		session, temporary, identifiers, clock,
+		{.type = domain::PhotoOwnerType::Storage, .id = make_id("box")},
+		"operation-photos", "first", "second", "quarantine");
+	CHECK(session.degraded());
+	CHECK(session.load_result.photos.summary.rejected_lines == 2U);
+	CHECK(read_text(photos).ends_with(damaged));
+	REQUIRE(std::filesystem::exists(media));
+
+	identifiers.script_operation_identifier("operation-change-main");
+	const auto selected = ui::set_main_photo_in_session(
+		edit_request(session, identifiers, clock), make_id("second"));
+	REQUIRE(selected.succeeded());
+	CHECK(selected.session.degraded());
+	CHECK(selected.session.load_result.photos.summary.rejected_lines == 2U);
+	CHECK(read_text(photos).ends_with(damaged));
+
+	SECTION("an unrelated bad row survives a metadata-first delete") {
+		identifiers.script_operation_identifier("operation-delete");
+		const auto deleted = ui::delete_photo_in_session(
+			edit_request(selected.session, identifiers, clock),
+			make_id("first"));
+		REQUIRE(deleted.succeeded());
+		CHECK_FALSE(std::filesystem::exists(media));
+		CHECK(read_text(photos).ends_with(damaged));
+		const auto reopened = load_session(paths, identifiers, clock);
+		CHECK(reopened.degraded());
+		REQUIRE(reopened.repository.photos.size() == 1U);
+		CHECK(reopened.repository.photos.front().record.id
+			  == make_id("second"));
+		CHECK(reopened.load_result.photos.quarantine_entries
+			  == deleted.session.load_result.photos.quarantine_entries);
+		REQUIRE(reopened.load_result.photos.quarantine_entries.size() == 2U);
+		CHECK(reopened.load_result.photos.quarantine_entries.front().line
+			  == 2U);
+	}
+
+	SECTION(
+		"deleting an accepted photo cannot promote its quarantined duplicate") {
+		const auto original	  = read_text(photos);
+		const auto first_line = original.substr(0, original.find('\n') + 1U);
+		REQUIRE(first_line.find("first") != std::string::npos);
+		write_text(photos, original + first_line);
+		const auto with_duplicate = load_session(paths, identifiers, clock);
+		REQUIRE(with_duplicate.load_result.photos.summary.rejected_lines == 3U);
+		identifiers.script_operation_identifier("operation-delete-duplicate");
+		const auto deleted = ui::delete_photo_in_session(
+			edit_request(with_duplicate, identifiers, clock), make_id("first"));
+		REQUIRE(deleted.failed());
+		CHECK_FALSE(deleted.metadata_changed);
+		CHECK(read_text(photos) == original + first_line);
+		CHECK(std::filesystem::exists(media));
+		CHECK(deleted.session.repository.photos.size() == 2U);
+	}
+}
+
 TEST_CASE("B19 set-main updates only photo metadata and keeps owner data") {
 	TemporaryDirectory temporary{"shuba-b19-set-main"};
 	shuba::platform::LinuxFakePathProvider path_provider{temporary.path()};
@@ -362,6 +411,36 @@ TEST_CASE("B19 set-main updates only photo metadata and keeps owner data") {
 	REQUIRE(photos_text.find(R"("id":"photo-b19-main-b")")
 			!= std::string::npos);
 	REQUIRE(photos_text.find(R"("isMain":true)") != std::string::npos);
+
+	// Older catalogs can contain more than one main flag. Re-selecting
+	// either photo must resolve the conflict without losing the other.
+	const auto path	 = session.paths->active_catalog_root / "data/photos.jsonl";
+	auto conflicting = main_set.session.repository.photos;
+	conflicting[0].record.is_main = true;
+	const auto written = shuba::persistence::write_photo_jsonl(conflicting);
+	REQUIRE(written);
+	write_text(path, written.text);
+	const auto damaged = load_session(path_provider, identifiers, clock);
+	REQUIRE(damaged.repository.item_photo_projections.at("item-b19-main")
+				.has_multiple_main_photos);
+	identifiers.script_operation_identifier("operation-repair-main");
+	const auto repair = shuba::ui::set_main_photo_in_session(
+		edit_request(damaged, identifiers, clock), make_id("photo-b19-main-a"));
+	REQUIRE(repair.succeeded());
+	CHECK(repair.metadata_changed);
+	const auto reloaded = load_session(path_provider, identifiers, clock);
+	REQUIRE(reloaded.repository.photos.size() == 2);
+	CHECK(reloaded.repository.photos[0].record.is_main);
+	CHECK_FALSE(reloaded.repository.photos[1].record.is_main);
+	CHECK_FALSE(reloaded.repository.item_photo_projections.at("item-b19-main")
+					.has_multiple_main_photos);
+	CHECK(read_text(session.paths->active_catalog_root / "data/items.jsonl")
+		  == item_text_before);
+	const auto again = shuba::ui::set_main_photo_in_session(
+		edit_request(reloaded, identifiers, clock),
+		make_id("photo-b19-main-a"));
+	CHECK(again.succeeded());
+	CHECK_FALSE(again.metadata_changed);
 }
 
 TEST_CASE("B19 deletes one photo metadata-first and preserves owner data") {
@@ -654,9 +733,20 @@ TEST_CASE("B19 delete photo reports orphan media warning after cleanup failure",
 		/ "media/photos/photo-b19-delete-media-failure-b.jxl";
 	REQUIRE(std::filesystem::exists(deleted_media_path));
 	REQUIRE(std::filesystem::exists(remaining_media_path));
-	std::filesystem::remove(deleted_media_path);
-	std::filesystem::create_directory(deleted_media_path);
-	REQUIRE(std::filesystem::is_directory(deleted_media_path));
+	const auto outside = temporary.path() / "kept-outside";
+	SECTION("an unexpected directory is left intact") {
+		std::filesystem::remove(deleted_media_path);
+		std::filesystem::create_directory(deleted_media_path);
+	}
+	SECTION("an external file is never removed through a linked parent") {
+		std::filesystem::rename(deleted_media_path.parent_path(), outside);
+		std::filesystem::create_directory_symlink(
+			outside, deleted_media_path.parent_path());
+	}
+	SECTION("an unexpected symbolic link is left untouched") {
+		std::filesystem::rename(deleted_media_path, outside);
+		std::filesystem::create_symlink(outside, deleted_media_path);
+	}
 
 	identifiers.script_operation_identifier(
 		"operation-delete-b19-media-cleanup-failure");
@@ -675,7 +765,7 @@ TEST_CASE("B19 delete photo reports orphan media warning after cleanup failure",
 				.at("item-b19-delete-media-failure")
 				.representative_photo_id
 			== make_id("photo-b19-delete-media-failure-b"));
-	REQUIRE(std::filesystem::is_directory(deleted_media_path));
+	REQUIRE(std::filesystem::exists(deleted_media_path));
 	REQUIRE(std::filesystem::exists(remaining_media_path));
 	REQUIRE(read_text(deleted.session.paths->active_catalog_root
 					  / "data/items.jsonl")

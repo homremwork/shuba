@@ -1,8 +1,8 @@
 #include "Catalog/CatalogRepository.hpp"
 
 #include <algorithm>
-#include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -16,26 +16,6 @@ struct PhotoGroup final {
 	core::StableIdentifier owner_id;
 	std::vector<const domain::PhotoRecord*> photos;
 };
-
-struct StoragePathBuildContext final {
-	StoragePathBuildContext(
-		const CatalogRepositoryState& state_value,
-		const std::set<std::string>& cycle_storage_ids_value,
-		std::map<std::string, std::vector<std::string>>& path_cache_value)
-		: state(state_value)
-		, cycle_storage_ids(cycle_storage_ids_value)
-		, path_cache(path_cache_value) {}
-
-	const CatalogRepositoryState& state;
-	const std::set<std::string>& cycle_storage_ids;
-	std::map<std::string, std::vector<std::string>>& path_cache;
-};
-
-[[nodiscard]] bool stable_id_less(
-	const core::StableIdentifier& left,
-	const core::StableIdentifier& right) noexcept {
-	return left.value() < right.value();
-}
 
 [[nodiscard]] std::string owner_key(domain::PhotoOwnerType owner_type,
 									const core::StableIdentifier& owner_id) {
@@ -99,92 +79,39 @@ void append_diagnostic(std::vector<DerivedDiagnostic>& diagnostics,
 	return label;
 }
 
-[[nodiscard]] std::vector<std::string> build_storage_path_segments(
-	StoragePathBuildContext& context, const std::string& storage_id,
-	std::set<std::string>& visiting_ids) {
-	const std::map<std::string, std::vector<std::string>>::const_iterator
-		cached = context.path_cache.find(storage_id);
-	if (cached != context.path_cache.end())
-		return cached->second;
-
-	const persistence::StorageEnvelope* storage =
-		storage_by_id(context.state, storage_id);
-	if (storage == nullptr)
-		return {};
-
-	std::vector<std::string> segments;
-	if (context.cycle_storage_ids.contains(storage_id)
-		|| !storage->record.parent_storage_id
-		|| visiting_ids.contains(storage_id)) {
-		segments.push_back(storage->record.display_name);
-		context.path_cache.emplace(storage_id, segments);
-		return segments;
-	}
-
-	const std::string parent_id = storage->record.parent_storage_id->value();
-	if (context.cycle_storage_ids.contains(parent_id)
-		|| storage_by_id(context.state, parent_id) == nullptr) {
-		segments.push_back(storage->record.display_name);
-		context.path_cache.emplace(storage_id, segments);
-		return segments;
-	}
-
-	visiting_ids.insert(storage_id);
-	segments = build_storage_path_segments(context, parent_id, visiting_ids);
-	visiting_ids.erase(storage_id);
-	segments.push_back(storage->record.display_name);
-	context.path_cache.emplace(storage_id, segments);
-	return segments;
-}
-
+// Each storage has at most one parent. A walk that reaches an active
+// storage has found a cycle; only the repeated suffix belongs to it.
+// Keep the walk on the heap so imported depth cannot exhaust the stack.
 [[nodiscard]] std::set<std::string> detect_storage_cycle_ids(
 	const CatalogRepositoryState& state) {
-	std::map<std::string, std::string> existing_parent_by_storage_id;
-	for (const persistence::StorageEnvelope& storage : state.storages) {
-		if (storage.record.parent_storage_id
-			&& state.storage_index_by_id.contains(
-				storage.record.parent_storage_id->value())) {
-			existing_parent_by_storage_id.emplace(
-				storage.record.id.value(),
-				storage.record.parent_storage_id->value());
+	enum class Visit { Unseen, Active, Done };
+	std::vector<Visit> visited(state.storages.size());
+	std::vector<std::size_t> chain;
+	std::set<std::string> cycles;
+	for (std::size_t start = 0; start < visited.size(); ++start) {
+		if (visited[start] == Visit::Done)
+			continue;
+		chain.clear();
+		auto index = start;
+		while (visited[index] == Visit::Unseen) {
+			visited[index] = Visit::Active;
+			chain.push_back(index);
+			const auto& parent = state.storages[index].record.parent_storage_id;
+			if (!parent)
+				break;
+			const auto next = state.storage_index_by_id.find(parent->value());
+			if (next == state.storage_index_by_id.end())
+				break;
+			index = next->second;
+			if (visited[index] == Visit::Active)
+				for (auto it = std::ranges::find(chain, index);
+					 it != chain.end(); ++it)
+					cycles.insert(state.storages[*it].record.id.value());
 		}
+		for (auto current : chain)
+			visited[current] = Visit::Done;
 	}
-
-	std::map<std::string, int> color_by_storage_id;
-	for (const persistence::StorageEnvelope& storage : state.storages)
-		color_by_storage_id.emplace(storage.record.id.value(), 0);
-
-	std::vector<std::string> stack;
-	std::set<std::string> cycle_storage_ids;
-
-	std::function<void(const std::string&)> visit = [&](const std::string& id) {
-		color_by_storage_id[id] = 1;
-		stack.push_back(id);
-
-		const std::map<std::string, std::string>::const_iterator parent =
-			existing_parent_by_storage_id.find(id);
-		if (parent != existing_parent_by_storage_id.end()) {
-			const std::string& parent_id = parent->second;
-			const int parent_color		 = color_by_storage_id[parent_id];
-			if (parent_color == 0) {
-				visit(parent_id);
-			} else if (parent_color == 1) {
-				const std::vector<std::string>::const_iterator
-					first_cycle_entry =
-						std::find(stack.cbegin(), stack.cend(), parent_id);
-				cycle_storage_ids.insert(first_cycle_entry, stack.cend());
-			}
-		}
-
-		stack.pop_back();
-		color_by_storage_id[id] = 2;
-	};
-
-	for (const persistence::StorageEnvelope& storage : state.storages)
-		if (color_by_storage_id[storage.record.id.value()] == 0)
-			visit(storage.record.id.value());
-
-	return cycle_storage_ids;
+	return cycles;
 }
 
 [[nodiscard]] PhotoPresenceState classify_photo_presence(
@@ -275,48 +202,46 @@ void append_diagnostic(std::vector<DerivedDiagnostic>& diagnostics,
 								.presence = PhotoPresenceState::NoPhotoRecords};
 }
 
-void append_sorted_id(std::vector<core::StableIdentifier>& ids,
-					  const core::StableIdentifier& id) {
-	ids.push_back(id);
-	std::sort(ids.begin(), ids.end(), stable_id_less);
-}
-
-[[nodiscard]] std::vector<core::StableIdentifier> collect_nested_descendants(
-	const std::map<std::string, StorageProjection>& projections,
-	const core::StableIdentifier& storage_id) {
-	std::vector<core::StableIdentifier> descendants;
-	const std::map<std::string, StorageProjection>::const_iterator found =
-		projections.find(storage_id.value());
-	if (found == projections.end())
-		return descendants;
-
-	for (const core::StableIdentifier& child_id :
-		 found->second.direct_child_storage_ids) {
-		descendants.push_back(child_id);
-		std::vector<core::StableIdentifier> child_descendants =
-			collect_nested_descendants(projections, child_id);
-		descendants.insert(descendants.end(), child_descendants.begin(),
-						   child_descendants.end());
+// Visit children in stable identifier order. Each ancestor receives its
+// already-sorted descendant list in that same pass. Broken and cyclic
+// links are intentionally excluded from paths, counts and search scopes.
+void build_storage_paths(CatalogRepositoryState& state) {
+	struct Node final {
+		StorageProjection* projection{};
+		const std::string* name{};
+		Node* parent{};
+	};
+	std::vector<Node> nodes(state.storages.size());
+	for (const auto& [id, index] : state.storage_index_by_id) {
+		auto& current	= state.storage_projections.at(id);
+		auto& node		= nodes[index];
+		node.projection = &current;
+		node.name		= &state.storages[index].record.display_name;
+		if (!current.parent_storage_id || current.has_parent_cycle
+			|| current.parent_reference_state
+				   != domain::ReferenceState::Resolved)
+			continue;
+		const auto& parent_id = current.parent_storage_id->value();
+		auto& parent		  = state.storage_projections.at(parent_id);
+		if (!parent.has_parent_cycle) {
+			node.parent = &nodes[state.storage_index_by_id.at(parent_id)];
+			parent.direct_child_storage_ids.push_back(current.id);
+		}
 	}
 
-	std::sort(descendants.begin(), descendants.end(), stable_id_less);
-	return descendants;
-}
-
-[[nodiscard]] std::uint64_t nested_item_count_for_storage(
-	const std::map<std::string, StorageProjection>& projections,
-	const core::StableIdentifier& storage_id) {
-	const std::map<std::string, StorageProjection>::const_iterator found =
-		projections.find(storage_id.value());
-	if (found == projections.end())
-		return 0;
-
-	std::uint64_t count = found->second.direct_item_count;
-	for (const core::StableIdentifier& child_id :
-		 found->second.direct_child_storage_ids) {
-		count += nested_item_count_for_storage(projections, child_id);
+	for (const auto& [id, index] : state.storage_index_by_id) {
+		auto& node	  = nodes[index];
+		auto& current = *node.projection;
+		auto& path	  = current.path_segments;
+		path.push_back(*node.name);
+		for (auto* parent = node.parent; parent; parent = parent->parent) {
+			path.push_back(*parent->name);
+			parent->projection->nested_descendant_storage_ids.push_back(
+				current.id);
+		}
+		std::ranges::reverse(path);
+		current.path_label = join_path_segments(path);
 	}
-	return count;
 }
 
 void add_tag_key_hint(std::vector<std::string>& hints,
@@ -543,8 +468,6 @@ CatalogRepositoryState build_catalog_repository(CatalogRepositoryInput input) {
 			"Storage parent cycle prevents normal path derivation.");
 	}
 
-	std::map<std::string, std::vector<std::string>> path_cache;
-	StoragePathBuildContext path_context{state, cycle_storage_ids, path_cache};
 	for (const persistence::StorageEnvelope& storage : state.storages) {
 		domain::ReferenceState parent_state = domain::ReferenceState::Absent;
 		if (storage.record.parent_storage_id) {
@@ -561,9 +484,6 @@ CatalogRepositoryState build_catalog_repository(CatalogRepositoryInput input) {
 			}
 		}
 
-		std::set<std::string> visiting_path_ids;
-		std::vector<std::string> path_segments = build_storage_path_segments(
-			path_context, storage.record.id.value(), visiting_path_ids);
 		const std::map<std::string, OwnerPhotoProjection>::const_iterator
 			photos =
 				state.storage_photo_projections.find(storage.record.id.value());
@@ -579,8 +499,6 @@ CatalogRepositoryState build_catalog_repository(CatalogRepositoryInput input) {
 				.id						= storage.record.id,
 				.parent_reference_state = parent_state,
 				.parent_storage_id		= storage.record.parent_storage_id,
-				.path_segments			= path_segments,
-				.path_label				= join_path_segments(path_segments),
 				.photo_presence			= photo_projection.presence,
 				.representative_photo_id =
 					photo_projection.representative_photo_id,
@@ -591,24 +509,7 @@ CatalogRepositoryState build_catalog_repository(CatalogRepositoryInput input) {
 				.visible_by_default = !domain::is_archived(storage.record)});
 	}
 
-	for (const persistence::StorageEnvelope& storage : state.storages) {
-		if (!storage.record.parent_storage_id)
-			continue;
-		if (!state.storage_index_by_id.contains(
-				storage.record.parent_storage_id->value()))
-			continue;
-		if (cycle_storage_ids.contains(storage.record.id.value())
-			|| cycle_storage_ids.contains(
-				storage.record.parent_storage_id->value()))
-			continue;
-
-		std::map<std::string, StorageProjection>::iterator parent =
-			state.storage_projections.find(
-				storage.record.parent_storage_id->value());
-		if (parent != state.storage_projections.end())
-			append_sorted_id(parent->second.direct_child_storage_ids,
-							 storage.record.id);
-	}
+	build_storage_paths(state);
 
 	for (const persistence::ItemEnvelope& item : state.items) {
 		domain::ReferenceState storage_state = domain::ReferenceState::Absent;
@@ -669,12 +570,11 @@ CatalogRepositoryState build_catalog_repository(CatalogRepositoryInput input) {
 				.visible_by_default = !domain::is_archived(item.record)});
 	}
 
-	for (std::pair<const std::string, StorageProjection>& entry :
-		 state.storage_projections) {
-		entry.second.nested_descendant_storage_ids = collect_nested_descendants(
-			state.storage_projections, entry.second.id);
-		entry.second.nested_item_count = nested_item_count_for_storage(
-			state.storage_projections, entry.second.id);
+	for (auto& [id, storage] : state.storage_projections) {
+		storage.nested_item_count = storage.direct_item_count;
+		for (const auto& child : storage.nested_descendant_storage_ids)
+			storage.nested_item_count +=
+				state.storage_projections.at(child.value()).direct_item_count;
 	}
 
 	for (const std::pair<const std::string, ItemProjection>& entry :

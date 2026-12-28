@@ -14,6 +14,8 @@
               file="Source/Catalog/BackupArchive.cpp"/>
         <FILE id="backuparchive_hpp" name="BackupArchive.hpp" compile="0" resource="0"
               file="Source/Catalog/BackupArchive.hpp"/>
+        <FILE id="backupworkspace_hpp" name="BackupWorkspace.hpp" compile="0"
+              resource="0" file="Source/Catalog/BackupWorkspace.hpp"/>
         <FILE id="catalogreplacement_cpp" name="CatalogReplacement.cpp" compile="1"
               resource="0" file="Source/Catalog/CatalogReplacement.cpp"/>
         <FILE id="catalogreplacement_hpp" name="CatalogReplacement.hpp" compile="0"
@@ -22,6 +24,10 @@
               resource="0" file="Source/Catalog/CatalogRepository.cpp"/>
         <FILE id="catalogrepo_hpp" name="CatalogRepository.hpp" compile="0"
               resource="0" file="Source/Catalog/CatalogRepository.hpp"/>
+        <FILE id="localcopies_cpp" name="LocalCatalogCopies.cpp" compile="1"
+              resource="0" file="Source/Catalog/LocalCatalogCopies.cpp"/>
+        <FILE id="localcopies_hpp" name="LocalCatalogCopies.hpp" compile="0"
+              resource="0" file="Source/Catalog/LocalCatalogCopies.hpp"/>
         <FILE id="photoexport_cpp" name="PhotoExport.cpp" compile="1" resource="0"
               file="Source/Catalog/PhotoExport.cpp"/>
         <FILE id="photoexport_hpp" name="PhotoExport.hpp" compile="0" resource="0"
@@ -30,6 +36,10 @@
               file="Source/Catalog/PhotoImport.cpp"/>
         <FILE id="photoimport_hpp" name="PhotoImport.hpp" compile="0" resource="0"
               file="Source/Catalog/PhotoImport.hpp"/>
+        <FILE id="photomedia_cpp" name="PhotoMediaFiles.cpp" compile="1" resource="0"
+              file="Source/Catalog/PhotoMediaFiles.cpp"/>
+        <FILE id="photomedia_hpp" name="PhotoMediaFiles.hpp" compile="0" resource="0"
+              file="Source/Catalog/PhotoMediaFiles.hpp"/>
         <FILE id="catalogsearch_cpp" name="Search.cpp" compile="1" resource="0"
               file="Source/Catalog/Search.cpp"/>
         <FILE id="catalogsearch_hpp" name="Search.hpp" compile="0" resource="0"
@@ -48,6 +58,7 @@
               file="Source/Core/OperationGate.hpp"/>
         <FILE id="resultcpp" name="Result.cpp" compile="1" resource="0" file="Source/Core/Result.cpp"/>
         <FILE id="resulthpp" name="Result.hpp" compile="0" resource="0" file="Source/Core/Result.hpp"/>
+        <FILE id="utf8hpp" name="Utf8.hpp" compile="0" resource="0" file="Source/Core/Utf8.hpp"/>
       </GROUP>
       <GROUP id="domain01" name="Domain">
         <FILE id="domaincpp" name="Domain.cpp" compile="1" resource="0" file="Source/Domain/Domain.cpp"/>
@@ -76,6 +87,8 @@
               resource="0" file="Source/Localization/CatalogDefinition.cpp"/>
         <FILE id="localizationformatting_cpp" name="Formatting.cpp" compile="1"
               resource="0" file="Source/Localization/Formatting.cpp"/>
+        <FILE id="localizationguidemessages_hpp" name="GuideMessages.hpp" compile="0"
+              resource="0" file="Source/Localization/GuideMessages.hpp"/>
         <FILE id="localizationmessagecatalog_hpp" name="MessageCatalog.hpp"
               compile="0" resource="0" file="Source/Localization/MessageCatalog.hpp"/>
         <FILE id="localizationmessagecatalog_cpp" name="MessageCatalog.cpp"
@@ -88,6 +101,14 @@
               resource="0" file="Source/Localization/EmbeddedCatalog.cpp"/>
         <FILE id="embeddedcataloghpp" name="EmbeddedCatalog.hpp" compile="0"
               resource="0" file="Source/Localization/EmbeddedCatalog.hpp"/>
+      </GROUP>
+      <GROUP id="demomedia01" name="Demo Media">
+        <FILE id="demodress" name="dress.jxl" compile="0" resource="1" file="Assets/Demo/dress.jxl"/>
+        <FILE id="democoat" name="coat.jxl" compile="0" resource="1" file="Assets/Demo/coat.jxl"/>
+        <FILE id="demosneakers" name="sneakers.jxl" compile="0" resource="1"
+              file="Assets/Demo/sneakers.jxl"/>
+        <FILE id="demowardrobe" name="wardrobe.jxl" compile="0" resource="1"
+              file="Assets/Demo/wardrobe.jxl"/>
       </GROUP>
       <GROUP id="localizationresources01" name="Localization Resources">
         <FILE id="russianproductioncatalog" name="ru.po" compile="0" resource="1"
@@ -112,6 +133,10 @@
               resource="0" file="Source/Platform/AndroidPreviousExit.cpp"/>
         <FILE id="androidpreviousexithpp" name="AndroidPreviousExit.hpp" compile="0"
               resource="0" file="Source/Platform/AndroidPreviousExit.hpp"/>
+        <FILE id="contenttransfercpp" name="ContentTransfer.cpp" compile="1"
+              resource="0" file="Source/Platform/ContentTransfer.cpp"/>
+        <FILE id="contenttransferhpp" name="ContentTransfer.hpp" compile="0"
+              resource="0" file="Source/Platform/ContentTransfer.hpp"/>
         <FILE id="jxlcodeccpp" name="JpegXlPhotoCodec.cpp" compile="1" resource="0"
               file="Source/Platform/JpegXlPhotoCodec.cpp"/>
         <FILE id="jxlcodechpp" name="JpegXlPhotoCodec.hpp" compile="0" resource="0"
@@ -130,6 +155,10 @@
               resource="0" file="Source/Platform/JuceZipArchive.cpp"/>
         <FILE id="juceziparchivehpp" name="JuceZipArchive.hpp" compile="0"
               resource="0" file="Source/Platform/JuceZipArchive.hpp"/>
+        <FILE id="zipreadercpp" name="ZipReader.cpp" compile="1" resource="0"
+              file="Source/Platform/ZipReader.cpp"/>
+        <FILE id="zipreaderhpp" name="ZipReader.hpp" compile="0" resource="0"
+              file="Source/Platform/ZipReader.hpp"/>
         <FILE id="juceandroidcpp" name="JuceAndroidServices.cpp" compile="1"
               resource="0" file="Source/Platform/JuceAndroidServices.cpp"/>
         <FILE id="juceandroidhpp" name="JuceAndroidServices.hpp" compile="0"
@@ -164,10 +193,16 @@
               resource="0" file="Source/UI/AppShell/RouteCoordinator.cpp"/>
         <FILE id="routecoordinatorhpp" name="RouteCoordinator.hpp" compile="0"
               resource="0" file="Source/UI/AppShell/RouteCoordinator.hpp"/>
+        <FILE id="backupactionscpp" name="BackupActions.cpp" compile="1" resource="0"
+              file="Source/UI/AppShell/BackupActions.cpp"/>
         <FILE id="editcoordinatorcpp" name="EditCoordinator.cpp" compile="1"
               resource="0" file="Source/UI/AppShell/EditCoordinator.cpp"/>
         <FILE id="editcoordinatorhpp" name="EditCoordinator.hpp" compile="0"
               resource="0" file="Source/UI/AppShell/EditCoordinator.hpp"/>
+        <FILE id="formeditorscpp" name="FormEditors.cpp" compile="1" resource="0"
+              file="Source/UI/AppShell/FormEditors.cpp"/>
+        <FILE id="formeditorshpp" name="FormEditors.hpp" compile="0" resource="0"
+              file="Source/UI/AppShell/FormEditors.hpp"/>
         <FILE id="photocoordinatorcpp" name="PhotoCoordinator.cpp" compile="1"
               resource="0" file="Source/UI/AppShell/PhotoCoordinator.cpp"/>
         <FILE id="photocoordinatorhpp" name="PhotoCoordinator.hpp" compile="0"
@@ -195,6 +230,10 @@
           <GROUP id="uiviewprimitives01" name="Primitives">
             <FILE id="palettecpp" name="Palette.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Palette.cpp"/>
             <FILE id="palettehpp" name="Palette.hpp" compile="0" resource="0" file="Source/UI/View/Primitives/Palette.hpp"/>
+            <FILE id="iconscpp" name="Icons.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Icons.cpp"/>
+            <FILE id="iconshpp" name="Icons.hpp" compile="0" resource="0" file="Source/UI/View/Primitives/Icons.hpp"/>
+            <FILE id="themecpp" name="Theme.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Theme.cpp"/>
+            <FILE id="themehpp" name="Theme.hpp" compile="0" resource="0" file="Source/UI/View/Primitives/Theme.hpp"/>
             <FILE id="touchguardscpp" name="TouchGuards.cpp" compile="1" resource="0"
                   file="Source/UI/View/Primitives/TouchGuards.cpp"/>
             <FILE id="touchguardshpp" name="TouchGuards.hpp" compile="0" resource="0"
@@ -209,25 +248,69 @@
                   file="Source/UI/View/Primitives/Previews.cpp"/>
             <FILE id="previewshpp" name="Previews.hpp" compile="0" resource="0"
                   file="Source/UI/View/Primitives/Previews.hpp"/>
+            <FILE id="choicelistcpp" name="ChoiceList.cpp" compile="1" resource="0"
+                  file="Source/UI/View/Primitives/ChoiceList.cpp"/>
+            <FILE id="choicelisthpp" name="ChoiceList.hpp" compile="0" resource="0"
+                  file="Source/UI/View/Primitives/ChoiceList.hpp"/>
             <FILE id="formscpp" name="Forms.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Forms.cpp"/>
             <FILE id="formshpp" name="Forms.hpp" compile="0" resource="0" file="Source/UI/View/Primitives/Forms.hpp"/>
-            <FILE id="photomanagementcpp" name="PhotoManagement.cpp" compile="1"
-                  resource="0" file="Source/UI/View/Primitives/PhotoManagement.cpp"/>
-            <FILE id="photomanagementhpp" name="PhotoManagement.hpp" compile="0"
-                  resource="0" file="Source/UI/View/Primitives/PhotoManagement.hpp"/>
+            <FILE id="detailscpp" name="Details.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Details.cpp"/>
+            <FILE id="detailshpp" name="Details.hpp" compile="0" resource="0" file="Source/UI/View/Primitives/Details.hpp"/>
+            <FILE id="fieldcpp" name="Field.cpp" compile="1" resource="0" file="Source/UI/View/Primitives/Field.cpp"/>
+            <FILE id="fieldhpp" name="Field.hpp" compile="0" resource="0" file="Source/UI/View/Primitives/Field.hpp"/>
+            <FILE id="operationprogresscpp" name="OperationProgress.cpp" compile="1"
+                  resource="0" file="Source/UI/View/Primitives/OperationProgress.cpp"/>
+            <FILE id="operationprogresshpp" name="OperationProgress.hpp" compile="0"
+                  resource="0" file="Source/UI/View/Primitives/OperationProgress.hpp"/>
           </GROUP>
+          <FILE id="choicestatehpp" name="ChoiceState.hpp" compile="0" resource="0"
+                file="Source/UI/View/ChoiceState.hpp"/>
+          <FILE id="guidetargethpp" name="GuideTarget.hpp" compile="0" resource="0"
+                file="Source/UI/View/GuideTarget.hpp"/>
+          <FILE id="operationpresentationcpp" name="OperationPresentation.cpp"
+                compile="1" resource="0" file="Source/UI/View/OperationPresentation.cpp"/>
+          <FILE id="operationpresentationhpp" name="OperationPresentation.hpp"
+                compile="0" resource="0" file="Source/UI/View/OperationPresentation.hpp"/>
           <FILE id="screentextcpp" name="ScreenText.cpp" compile="1" resource="0"
                 file="Source/UI/View/ScreenText.cpp"/>
           <FILE id="screentexthpp" name="ScreenText.hpp" compile="0" resource="0"
                 file="Source/UI/View/ScreenText.hpp"/>
         </GROUP>
+        <GROUP id="uiguide001" name="Guide">
+          <FILE id="guidebookcpp" name="GuideBook.cpp" compile="1" resource="0"
+                file="Source/UI/Guide/GuideBook.cpp"/>
+          <FILE id="guidebookhpp" name="GuideBook.hpp" compile="0" resource="0"
+                file="Source/UI/Guide/GuideBook.hpp"/>
+          <FILE id="guidedirectorycpp" name="GuideDirectory.cpp" compile="1"
+                resource="0" file="Source/UI/Guide/GuideDirectory.cpp"/>
+          <FILE id="guidedirectoryhpp" name="GuideDirectory.hpp" compile="0"
+                resource="0" file="Source/UI/Guide/GuideDirectory.hpp"/>
+          <FILE id="guideexamplecpp" name="GuideExample.cpp" compile="1" resource="0"
+                file="Source/UI/Guide/GuideExample.cpp"/>
+          <FILE id="guideexamplehpp" name="GuideExample.hpp" compile="0" resource="0"
+                file="Source/UI/Guide/GuideExample.hpp"/>
+          <FILE id="guideoverlaycpp" name="GuideOverlay.cpp" compile="1" resource="0"
+                file="Source/UI/Guide/GuideOverlay.cpp"/>
+          <FILE id="guideoverlayhpp" name="GuideOverlay.hpp" compile="0" resource="0"
+                file="Source/UI/Guide/GuideOverlay.hpp"/>
+        </GROUP>
         <GROUP id="uiscreens01" name="Screens">
           <FILE id="catalogscreenscpp" name="CatalogScreens.cpp" compile="1"
                 resource="0" file="Source/UI/Screens/CatalogScreens.cpp"/>
-          <FILE id="formandphotoscreenscpp" name="FormAndPhotoScreens.cpp" compile="1"
-                resource="0" file="Source/UI/Screens/FormAndPhotoScreens.cpp"/>
+          <FILE id="catalogsettingsscreencpp" name="CatalogSettingsScreen.cpp"
+                compile="1" resource="0" file="Source/UI/Screens/CatalogSettingsScreen.cpp"/>
+          <FILE id="formandphotoscreenscpp" name="FormScreens.cpp" compile="1"
+                resource="0" file="Source/UI/Screens/FormScreens.cpp"/>
+          <FILE id="formphotoscpp" name="FormPhotos.cpp" compile="1" resource="0"
+                file="Source/UI/Screens/FormPhotos.cpp"/>
+          <FILE id="photoviewerscreencpp" name="PhotoViewerScreen.cpp" compile="1"
+                resource="0" file="Source/UI/Screens/PhotoViewerScreen.cpp"/>
+          <FILE id="itemfinancecpp" name="ItemFinance.cpp" compile="1" resource="0"
+                file="Source/UI/Screens/ItemFinance.cpp"/>
           <FILE id="maintenancescreenscpp" name="MaintenanceScreens.cpp" compile="1"
                 resource="0" file="Source/UI/Screens/MaintenanceScreens.cpp"/>
+          <FILE id="recoveryreportcpp" name="RecoveryReport.cpp" compile="1"
+                resource="0" file="Source/UI/Screens/RecoveryReport.cpp"/>
           <FILE id="storagescreenscpp" name="StorageScreens.cpp" compile="1"
                 resource="0" file="Source/UI/Screens/StorageScreens.cpp"/>
         </GROUP>
@@ -238,6 +321,10 @@
                 compile="0" resource="0" file="Source/UI/Session/AndroidPreviousExitArtifacts.hpp"/>
           <FILE id="catalogsessionstatehpp" name="CatalogSessionState.hpp" compile="0"
                 resource="0" file="Source/UI/Session/CatalogSessionState.hpp"/>
+          <FILE id="catalogsettingssessioncpp" name="CatalogSettingsSession.cpp"
+                compile="1" resource="0" file="Source/UI/Session/CatalogSettingsSession.cpp"/>
+          <FILE id="catalogsettingssessionhpp" name="CatalogSettingsSession.hpp"
+                compile="0" resource="0" file="Source/UI/Session/CatalogSettingsSession.hpp"/>
           <FILE id="catalogstartupsessioncpp" name="CatalogStartupSession.cpp"
                 compile="1" resource="0" file="Source/UI/Session/CatalogStartupSession.cpp"/>
           <FILE id="catalogstartupsessionhpp" name="CatalogStartupSession.hpp"
@@ -254,6 +341,10 @@
                 resource="0" file="Source/UI/Session/EntityEditSession.cpp"/>
           <FILE id="entityeditsessionhpp" name="EntityEditSession.hpp" compile="0"
                 resource="0" file="Source/UI/Session/EntityEditSession.hpp"/>
+          <FILE id="itemfinancefieldscpp" name="ItemFinanceFields.cpp" compile="1"
+                resource="0" file="Source/UI/Session/ItemFinanceFields.cpp"/>
+          <FILE id="itemfinancefieldshpp" name="ItemFinanceFields.hpp" compile="0"
+                resource="0" file="Source/UI/Session/ItemFinanceFields.hpp"/>
           <FILE id="photosessioncpp" name="PhotoSession.cpp" compile="1" resource="0"
                 file="Source/UI/Session/PhotoSession.cpp"/>
           <FILE id="backuprecoverysessioncpp" name="BackupRecoverySession.cpp"

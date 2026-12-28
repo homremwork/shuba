@@ -10,6 +10,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <utility>
@@ -41,7 +42,8 @@ public:
 		, jpeg_export_service(dependencies.jpeg_export_service)
 		, document_export_service(dependencies.document_export_service)
 		, localization(dependencies.localization)
-		, refresh_content_handler(std::move(dependencies.refresh_content)) {
+		, refresh_content_handler(std::move(dependencies.refresh_content))
+		, preview_ready_handler(std::move(dependencies.preview_ready)) {
 		worker = std::thread([this] { worker_loop(); });
 	}
 
@@ -51,9 +53,8 @@ public:
 			const std::lock_guard<std::mutex> lock{mutex};
 			stopping = true;
 			queued_preview_jobs.clear();
-			queued_display_jobs.clear();
+			queued_display_job.reset();
 			pending_preview_jobs.clear();
-			pending_display_photo_ids.clear();
 		}
 		condition.notify_all();
 		if (worker.joinable())
@@ -97,17 +98,17 @@ public:
 				raise_queued_preview_priority(identity, priority);
 				return;
 			}
-			InternalPreviewJob job{.repository	= session.repository,
-								   .paths		= *session.paths,
-								   .photo_id	= std::move(photo_id),
-								   .target_size = target_size,
-								   .identity	= identity,
-								   .priority	= priority,
-								   .generation	= preview_generation};
+			const auto request_id = ++next_preview_id;
+			InternalPreviewJob job{
+				.request  = {.photo = {session.repository, std::move(photo_id)},
+							 .paths = *session.paths,
+							 .target_size = target_size},
+				.identity = identity,
+				.priority = priority,
+				.generation = request_id};
 			queued_preview_jobs.push_back(PreviewJob{std::move(job)});
-			pending_preview_jobs.push_back(
-				PendingPreviewJob{.identity	  = std::move(identity),
-								  .generation = preview_generation});
+			pending_preview_jobs.push_back(PendingPreviewJob{
+				.identity = std::move(identity), .generation = request_id});
 		}
 		condition.notify_one();
 	}
@@ -115,6 +116,8 @@ public:
 	void enqueue_staged_preview(PendingPhotoSource source,
 								ImagePreviewSize target_size,
 								ImagePreviewRequestPriority priority) {
+		if (!session.paths)
+			return;
 		ImagePreviewRequestIdentity identity =
 			make_staged_photo_preview_identity(source, target_size);
 		if (preview_cache.contains(identity))
@@ -129,15 +132,16 @@ public:
 				raise_queued_preview_priority(identity, priority);
 				return;
 			}
-			StagedPreviewJob job{.source	  = std::move(source),
+			const auto request_id = ++next_preview_id;
+			StagedPreviewJob job{.paths		  = *session.paths,
+								 .source	  = std::move(source),
 								 .target_size = target_size,
 								 .identity	  = identity,
 								 .priority	  = priority,
-								 .generation  = preview_generation};
+								 .generation  = request_id};
 			queued_preview_jobs.push_back(PreviewJob{std::move(job)});
-			pending_preview_jobs.push_back(
-				PendingPreviewJob{.identity	  = std::move(identity),
-								  .generation = preview_generation});
+			pending_preview_jobs.push_back(PendingPreviewJob{
+				.identity = std::move(identity), .generation = request_id});
 		}
 		condition.notify_one();
 	}
@@ -152,34 +156,34 @@ public:
 			const std::uint64_t generation =
 				++photo_display.display_request_generation;
 			photo_display.requested_display_photo_id = photo_id;
-			DisplayJob job{.repository = session.repository,
-						   .paths	   = *session.paths,
-						   .photo_id   = std::move(photo_id),
-						   .generation = generation};
-			queued_display_jobs.push_back(std::move(job));
-			pending_display_photo_ids.push_back(
-				queued_display_jobs.back().photo_id);
+			// A swipe can supersede an earlier selection before its decode
+			// begins.
+			queued_display_job = DisplayJob{
+				.request = {.photo = {session.repository, std::move(photo_id)},
+							.paths = *session.paths},
+				.generation = generation};
 		}
 		condition.notify_one();
 	}
 
 	void cancel_display_requests() {
 		const std::lock_guard<std::mutex> lock{mutex};
-		queued_display_jobs.clear();
-		pending_display_photo_ids.clear();
+		queued_display_job.reset();
+		if (photo_display.requested_display_photo_id) {
+			++photo_display.display_request_generation;
+			photo_display.requested_display_photo_id.reset();
+		}
 	}
 
 	void invalidate_all() {
 		{
 			const std::lock_guard<std::mutex> lock{mutex};
-			++preview_generation;
 			++photo_display.display_request_generation;
 			photo_display.requested_display_photo_id.reset();
 			photo_display.displayed_photo_id.reset();
 			queued_preview_jobs.clear();
-			queued_display_jobs.clear();
+			queued_display_job.reset();
 			pending_preview_jobs.clear();
-			pending_display_photo_ids.clear();
 			preview_failures.clear();
 		}
 		preview_cache.clear();
@@ -190,7 +194,6 @@ public:
 			const std::lock_guard<std::mutex> lock{mutex};
 			if (stopping)
 				return;
-			++preview_generation;
 			queued_preview_jobs.clear();
 			pending_preview_jobs.clear();
 			preview_failures.clear();
@@ -201,7 +204,6 @@ public:
 	void invalidate_internal_photo(const core::StableIdentifier& photo_id) {
 		preview_cache.remove_internal_photo(photo_id);
 		const std::lock_guard<std::mutex> lock{mutex};
-		++preview_generation;
 		if (photo_display.requested_display_photo_id == photo_id
 			|| photo_display.displayed_photo_id == photo_id) {
 			++photo_display.display_request_generation;
@@ -218,16 +220,15 @@ public:
 			return job.identity().kind == ImagePreviewRequestKind::InternalPhoto
 				   && job.identity().source_key == photo_id.value();
 		});
-		std::erase_if(queued_display_jobs, [&photo_id](const DisplayJob& job) {
-			return job.photo_id == photo_id;
-		});
+		if (queued_display_job
+			&& queued_display_job->request.photo.id() == photo_id)
+			queued_display_job.reset();
 		std::erase_if(pending_preview_jobs,
 					  [&photo_id](const PendingPreviewJob& pending) {
 			return pending.identity.kind
 					   == ImagePreviewRequestKind::InternalPhoto
 				   && pending.identity.source_key == photo_id.value();
 		});
-		std::erase(pending_display_photo_ids, photo_id);
 	}
 
 	void invalidate_staged_photo(const std::filesystem::path& staged_path) {
@@ -238,7 +239,6 @@ public:
 				ImagePreviewSize{.max_width = 1U, .max_height = 1U});
 		const std::string source_key = path_identity.source_key;
 		const std::lock_guard<std::mutex> lock{mutex};
-		++preview_generation;
 		std::erase_if(preview_failures,
 					  [&source_key](const PreviewFailure& failure) {
 			return failure.identity.kind == ImagePreviewRequestKind::StagedPhoto
@@ -282,10 +282,7 @@ private:
 	};
 
 	struct InternalPreviewJob final {
-		catalog::CatalogRepositoryState repository;
-		platform::AppPrivatePaths paths;
-		core::StableIdentifier photo_id;
-		ImagePreviewSize target_size;
+		InternalPhotoPreviewLoadRequest request;
 		ImagePreviewRequestIdentity identity;
 		ImagePreviewRequestPriority priority{
 			ImagePreviewRequestPriority::Normal};
@@ -293,6 +290,7 @@ private:
 	};
 
 	struct StagedPreviewJob final {
+		platform::AppPrivatePaths paths;
 		PendingPhotoSource source;
 		ImagePreviewSize target_size;
 		ImagePreviewRequestIdentity identity;
@@ -325,9 +323,7 @@ private:
 	};
 
 	struct DisplayJob final {
-		catalog::CatalogRepositoryState repository;
-		platform::AppPrivatePaths paths;
-		core::StableIdentifier photo_id;
+		catalog::PhotoDisplayRequest request;
 		std::uint64_t generation{};
 	};
 
@@ -361,14 +357,15 @@ private:
 		}) != pending_jobs.end();
 	}
 
-	void erase_pending_preview_job(const ImagePreviewRequestIdentity& identity,
-								   std::uint64_t generation) {
-		std::erase_if(
-			pending_preview_jobs,
-			[&identity, generation](const PendingPreviewJob& pending) {
-			return pending.identity == identity
-				   && pending.generation == generation;
-		});
+	// Invalidation removes only the affected request. Matching its unique
+	// serial also protects a retry of the same identity from a late completion.
+	[[nodiscard]] bool take_pending_preview(
+		const ImagePreviewRequestIdentity& identity, std::uint64_t generation) {
+		return std::erase_if(pending_preview_jobs,
+							 [&](const PendingPreviewJob& pending) {
+			return pending.generation == generation
+				   && pending.identity == identity;
+		}) != 0;
 	}
 
 	[[nodiscard]] bool has_preview_failure(
@@ -404,10 +401,6 @@ private:
 			found->raise_priority(priority);
 	}
 
-	[[nodiscard]] bool stale_generation(std::uint64_t generation) const {
-		return generation != preview_generation;
-	}
-
 	void worker_loop() {
 		for (;;) {
 			std::optional<DisplayJob> display_job;
@@ -415,14 +408,14 @@ private:
 			{
 				std::unique_lock<std::mutex> lock{mutex};
 				condition.wait(lock, [this] {
-					return stopping || !queued_display_jobs.empty()
+					return stopping || queued_display_job.has_value()
 						   || !queued_preview_jobs.empty();
 				});
 				if (stopping)
 					return;
-				if (!queued_display_jobs.empty()) {
-					display_job = std::move(queued_display_jobs.front());
-					queued_display_jobs.erase(queued_display_jobs.begin());
+				if (queued_display_job.has_value()) {
+					display_job =
+						std::exchange(queued_display_job, std::nullopt);
 				} else if (!queued_preview_jobs.empty()) {
 					std::vector<PreviewJob>::iterator best =
 						std::ranges::max_element(queued_preview_jobs,
@@ -437,7 +430,7 @@ private:
 			}
 
 			if (display_job.has_value()) {
-				process_display_job(std::move(*display_job));
+				process_display_job(*display_job);
 				continue;
 			}
 
@@ -468,11 +461,7 @@ private:
 			identifiers, gate, internal_photo_codec, jpeg_export_service,
 			document_export_service};
 		InternalPhotoPreviewLoadResult loaded = load_internal_photo_preview(
-			InternalPhotoPreviewLoadRequest{.current_state = job.repository,
-											.paths		   = job.paths,
-											.photo_id	   = job.photo_id,
-											.target_size   = job.target_size},
-			worker_cache, export_use_case, progress, cancellation);
+			job.request, worker_cache, export_use_case, progress, cancellation);
 		return PreviewResult{.identity	  = std::move(job.identity),
 							 .pixels	  = std::move(loaded.pixels),
 							 .placeholder = std::move(loaded.placeholder),
@@ -491,7 +480,8 @@ private:
 			.maximum_pixel_bytes =
 				preview_cache.settings().maximum_pixel_bytes}};
 		StagedPhotoPreviewLoadResult loaded = load_staged_photo_preview(
-			StagedPhotoPreviewLoadRequest{.source	   = job.source,
+			StagedPhotoPreviewLoadRequest{.paths	   = job.paths,
+										  .source	   = job.source,
 										  .identifiers = identifiers,
 										  .target_size = job.target_size},
 			worker_cache, source_decode_service, progress, cancellation);
@@ -504,7 +494,7 @@ private:
 							 .generation  = job.generation};
 	}
 
-	void process_display_job(DisplayJob job) {
+	void process_display_job(const DisplayJob& job) {
 		WorkerIdentifierSource identifiers;
 		core::OperationGate gate;
 		platform::ProgressCollector progress;
@@ -513,12 +503,9 @@ private:
 			identifiers, gate, internal_photo_codec, jpeg_export_service,
 			document_export_service};
 		catalog::PhotoDisplayResult result =
-			export_use_case.load_photo_for_display(
-				catalog::PhotoDisplayRequest{.current_state = job.repository,
-											 .paths			= job.paths,
-											 .photo_id		= job.photo_id},
-				progress, cancellation);
-		post_display_result(DisplayResult{.photo_id	  = std::move(job.photo_id),
+			export_use_case.load_photo_for_display(job.request, progress,
+												   cancellation);
+		post_display_result(DisplayResult{.photo_id	  = job.request.photo.id(),
 										  .result	  = std::move(result),
 										  .generation = job.generation});
 	}
@@ -554,31 +541,43 @@ private:
 	void apply_preview_result(PreviewResult result) {
 		{
 			const std::lock_guard<std::mutex> lock{mutex};
-			erase_pending_preview_job(result.identity, result.generation);
-			if (stopping || stale_generation(result.generation))
+			if (stopping
+				|| !take_pending_preview(result.identity, result.generation))
 				return;
 		}
-		if (result.succeeded && result.pixels.has_value()) {
-			preview_cache.put(std::move(result.identity),
-							  std::move(*result.pixels));
-		} else if (!result.cancelled) {
+		const auto target_size = result.identity.target_size;
+		const bool stored =
+			result.succeeded && result.pixels.has_value()
+			&& preview_cache.put(result.identity, std::move(*result.pixels));
+		if (!stored && !result.cancelled) {
 			juce::String message = placeholder_text(localization);
 			const std::lock_guard<std::mutex> lock{mutex};
 			put_preview_failure(std::move(result.identity), std::move(message));
 		}
-		if (refresh_content_handler)
+		if (preview_ready_handler)
+			preview_ready_handler(target_size);
+		else if (refresh_content_handler)
 			refresh_content_handler();
 	}
 
 	void apply_display_result(DisplayResult result) {
 		{
 			const std::lock_guard<std::mutex> lock{mutex};
-			std::erase(pending_display_photo_ids, result.photo_id);
 			if (stopping)
 				return;
 		}
 		if (photo_display.requested_display_photo_id == result.photo_id
 			&& photo_display.display_request_generation == result.generation) {
+			if (result.result.status == catalog::PhotoDisplayStatus::Decoded) {
+				const std::lock_guard<std::mutex> lock{mutex};
+				std::erase_if(preview_failures,
+							  [&](const PreviewFailure& failure) {
+					return failure.identity.kind
+							   == ImagePreviewRequestKind::InternalPhoto
+						   && failure.identity.source_key
+								  == result.photo_id.value();
+				});
+			}
 			photo_display.result			 = std::move(result.result);
 			photo_display.displayed_photo_id = result.photo_id;
 			if (refresh_content_handler)
@@ -595,18 +594,18 @@ private:
 	platform::DocumentExportService& document_export_service;
 	localization::Localization& localization;
 	std::function<void()> refresh_content_handler;
+	std::function<void(ImagePreviewSize)> preview_ready_handler;
 
 	mutable std::mutex mutex;
 	std::condition_variable condition;
 	std::vector<PreviewJob> queued_preview_jobs;
-	std::vector<DisplayJob> queued_display_jobs;
+	std::optional<DisplayJob> queued_display_job;
 	std::vector<PendingPreviewJob> pending_preview_jobs;
-	std::vector<core::StableIdentifier> pending_display_photo_ids;
 	std::vector<PreviewFailure> preview_failures;
 	std::shared_ptr<LifetimeToken> lifetime_token{
 		std::make_shared<LifetimeToken>()};
 	std::thread worker;
-	std::uint64_t preview_generation{};
+	std::uint64_t next_preview_id{};
 	bool stopping{};
 };
 

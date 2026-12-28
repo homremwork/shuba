@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "Catalog/BackupArchive.hpp"
 #include "Catalog/CatalogRepository.hpp"
 #include "Catalog/Search.hpp"
@@ -28,6 +30,16 @@ struct TagKeyCandidateGroups final {
 	std::vector<std::string> storage_keys;
 };
 
+[[nodiscard]] juce::Colour item_status_colour(domain::ItemStatus status);
+
+struct ProfitSummary final {
+	std::string value;
+	bool available{};
+};
+[[nodiscard]] ProfitSummary profit_summary(
+	const domain::AcquisitionData& acquisition,
+	const domain::FinanceData& finance,
+	const localization::Localization& localization);
 [[nodiscard]] std::string status_text(
 	domain::ItemStatus status, const localization::Localization& localization);
 [[nodiscard]] std::string storage_lifecycle_text(
@@ -54,6 +66,10 @@ struct TagKeyCandidateGroups final {
 	const domain::AcquisitionData& acquisition,
 	const domain::FinanceData& finance,
 	const localization::Localization& localization);
+[[nodiscard]] juce::String storage_path(
+	const catalog::CatalogRepositoryState& repository,
+	const core::StableIdentifier& id,
+	const localization::Localization& localization);
 [[nodiscard]] std::string storage_label(
 	const catalog::CatalogRepositoryState& repository,
 	const std::optional<core::StableIdentifier>& storage_id,
@@ -73,12 +89,6 @@ struct TagKeyCandidateGroups final {
 [[nodiscard]] std::string progress_summary(
 	std::span<const platform::ProgressEvent> events,
 	const localization::Localization& localization);
-[[nodiscard]] std::string pending_photo_summary(
-	std::span<const PendingPhotoSource> pending_sources);
-[[nodiscard]] std::string pending_photo_source_summary(
-	const PendingPhotoSource& source, std::size_t display_index);
-[[nodiscard]] std::string tag_row_count_summary(
-	std::span<const domain::TagRow> tags);
 void append_tag_key_candidate(std::vector<std::string>& keys,
 							  std::set<std::string>& seen,
 							  const domain::TagRow& tag);
@@ -102,12 +112,8 @@ void apply_tag_key_candidate(std::vector<domain::TagRow>& tags,
 	const localization::Localization& localization);
 [[nodiscard]] bool has_diagnostics(
 	std::span<const core::Diagnostic> diagnostics) noexcept;
-[[nodiscard]] std::string photo_summary(const persistence::PhotoEnvelope& photo,
-										std::size_t position,
-										std::size_t total);
-[[nodiscard]] std::string owner_caption(
-	const catalog::CatalogRepositoryState& repository,
-	const domain::PhotoOwner& owner);
+[[nodiscard]] juce::String localized_file_size(
+	std::uint64_t bytes, const localization::Localization& localization);
 [[nodiscard]] const catalog::OwnerPhotoProjection* owner_photo_projection(
 	const catalog::CatalogRepositoryState& repository,
 	const domain::PhotoOwner& owner);
@@ -123,15 +129,14 @@ void apply_tag_key_candidate(std::vector<domain::TagRow>& tags,
 	int direction);
 [[nodiscard]] juce::Image juce_image_from_pixels(
 	const platform::ImagePixels& pixels);
-[[nodiscard]] bool contains_string(std::span<const std::string> values,
-								   std::string_view value);
-void toggle_string(std::vector<std::string>& values, std::string value);
 [[nodiscard]] bool contains_status(std::span<const domain::ItemStatus> values,
 								   domain::ItemStatus status);
 void toggle_status(std::vector<domain::ItemStatus>& values,
 				   domain::ItemStatus status);
 [[nodiscard]] bool has_catalog_filters(
 	const catalog::CatalogSearchFilters& filters) noexcept;
+[[nodiscard]] bool has_storage_filters(
+	const catalog::StorageSearchFilters& filters) noexcept;
 [[nodiscard]] std::string active_filter_summary(
 	const catalog::CatalogSearchFilters& filters,
 	const catalog::CatalogRepositoryState& repository,
@@ -157,9 +162,4 @@ void toggle_status(std::vector<domain::ItemStatus>& values,
 [[nodiscard]] juce::String storage_result_text(
 	const catalog::SearchResult& result, const CatalogSessionState& session,
 	const localization::Localization& localization);
-[[nodiscard]] std::vector<std::string> distinct_categories(
-	const catalog::SearchIndex& index);
-[[nodiscard]] std::set<std::string> storage_filter_id_set(
-	const catalog::CatalogRepositoryState& repository,
-	const core::StableIdentifier& selected_storage_id, bool include_nested);
 }	 // namespace shuba::ui

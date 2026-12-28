@@ -27,6 +27,36 @@ namespace {
 }
 }	 // namespace
 
+TEST_CASE("Settings keep opaque catalog and JPEG options across edits",
+		  "[b05][schema][settings][unknown-fields]") {
+	using namespace shuba::persistence;
+	auto parsed = parse_settings_json(std::string{
+		R"({"schemaVersion":1,"defaultCurrency":"USD","jpegExport":{"profile":{"colour":"sRGB"},"quality":83},"custom":[false,12345678901234567890]})"});
+	REQUIRE(parsed);
+	auto& settings = *parsed.value;
+	CHECK(settings.unknown_fields.at("custom")
+		  == "[false,12345678901234567890]");
+	CHECK(settings.jpeg_export.unknown_fields.at("profile")
+		  == R"({"colour":"sRGB"})");
+	settings.default_currency	 = "руб.";
+	settings.jpeg_export.quality = 67;
+	const auto written			 = serialize_settings_json(settings);
+	REQUIRE(written);
+	const auto round_trip = parse_settings_json(written.json);
+	REQUIRE(round_trip);
+	CHECK(*round_trip.value == settings);
+	SECTION("an unknown field cannot duplicate a setting") {
+		settings.unknown_fields["defaultCurrency"] = R"("CHF")";
+	}
+	SECTION("a JPEG option cannot shadow quality") {
+		settings.jpeg_export.unknown_fields["quality"] = "23";
+	}
+	SECTION("a malformed extension blocks the write") {
+		settings.jpeg_export.unknown_fields["extra"] = R"({"invalid":})";
+	}
+	CHECK_FALSE(serialize_settings_json(settings));
+}
+
 TEST_CASE("B05 item schema preserves top-level unknown fields after input dies",
 		  "[b05][schema][unknown-fields]") {
 	using namespace shuba::persistence;
@@ -132,6 +162,30 @@ TEST_CASE("B05 malformed known optional data rejects the whole entity row",
 	REQUIRE(missing_tag_key.diagnostic->issue
 			== SchemaIssue::MalformedKnownField);
 	REQUIRE(missing_tag_key.diagnostic->field == "tags[0].key");
+}
+
+TEST_CASE("B05 raw fields must contain exactly one complete JSON value",
+		  "[b05][schema][unknown-fields]") {
+	using namespace shuba::persistence;
+	const auto source = std::string{
+		R"({"id":"storage-1","schemaVersion":1,"displayName":"Полка","storageType":"shelf","tags":[],"lifecycleStatus":"active","createdAt":1,"updatedAt":2,"extra":{"name":"red, \"XL\"","flags":[true,false,null]}})"};
+	auto parsed = parse_storage_record_json(source + " \t\r\n");
+	REQUIRE(parsed.succeeded());
+	REQUIRE_FALSE(parse_storage_record_json(source + "false").succeeded());
+	REQUIRE_FALSE(
+		parse_storage_record_json(source + std::string(1, '\0') + "junk")
+			.succeeded());
+	auto& extra = parsed.value->unknown_fields.at("extra");
+	REQUIRE(extra == R"({"name":"red, \"XL\"","flags":[true,false,null]})");
+	REQUIRE(serialize_storage_record_json(*parsed.value).succeeded());
+	for (const char* invalid :
+		 {"true false", R"(1,"another":2)", "[1,]", " "}) {
+		CAPTURE(invalid);
+		extra			   = invalid;
+		const auto written = serialize_storage_record_json(*parsed.value);
+		REQUIRE_FALSE(written.succeeded());
+		REQUIRE(written.diagnostic->field == "extra");
+	}
 }
 
 TEST_CASE("B05 singleton metadata writes first-schema defaults only",

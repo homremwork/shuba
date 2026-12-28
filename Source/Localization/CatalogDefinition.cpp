@@ -1,7 +1,6 @@
 #include "Localization/CatalogDefinition.hpp"
 
 #include "Localization/MessageCatalog.hpp"
-#include "Localization/PhotoWorkflowLocalization.hpp"
 
 #include <cstddef>
 #include <span>
@@ -60,8 +59,6 @@ bool CatalogDefinition::is_plural() const noexcept {
 }
 
 CatalogDefinitionsResult validate_catalog_definitions(
-	// The definition vector is an intentional ownership sink returned on
-	// success. cppcheck-suppress passedByValue
 	std::vector<CatalogDefinition> definitions) {
 	for (std::size_t index{}; index < definitions.size(); ++index) {
 		const CatalogDefinition& definition = definitions[index];
@@ -89,7 +86,7 @@ CatalogDefinitionsResult validate_catalog_definitions(
 					"context with conflicting source identities."});
 		}
 	}
-	return definitions;
+	return CatalogDefinitionsResult{std::move(definitions)};
 }
 
 CatalogDefinitionsResult catalog_definitions() {
@@ -99,9 +96,6 @@ CatalogDefinitionsResult catalog_definitions() {
 	add_presentation_messages(builder, catalog_warning_messages());
 	add_formatter_messages(builder, plural_messages());
 	builder.add_plural("common.photo_count", "photo", "photos");
-	for (const PhotoWorkflowMessage& message :
-		 photo_workflow_catalog_messages())
-		builder.add_static(message.context, message.english);
 	add_presentation_messages(builder, template_messages());
 	for (const ProgressMessageDefinition& definition :
 		 progress_message_definitions()) {

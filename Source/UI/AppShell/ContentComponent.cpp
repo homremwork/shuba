@@ -7,22 +7,8 @@ ContentComponent::ContentComponent() {
 	setOpaque(true);
 }
 
-ContentComponent::~ContentComponent() {
-	for (Row& row : rows)
-		if (!row.owned) {
-			juce::Component* const released_component = row.component.release();
-			juce::ignoreUnused(released_component);
-		}
-}
-
 void ContentComponent::clear_rows() {
-	for (Row& row : rows) {
-		removeChildComponent(row.component.get());
-		if (!row.owned) {
-			juce::Component* const released_component = row.component.release();
-			juce::ignoreUnused(released_component);
-		}
-	}
+	active_begin = active_end = 0;
 	rows.clear();
 	if (!rebuilding)
 		setSize(getWidth(), 1);
@@ -37,49 +23,79 @@ void ContentComponent::end_rebuild() {
 	resized();
 }
 
+void ContentComponent::mark_last_row(GuideTarget target) {
+	jassert(!rows.empty());
+	if (!rows.empty())
+		mark_guide_target(*rows.back().component, target);
+}
+
+void ContentComponent::add_field(FieldModel field) {
+	auto row		 = std::make_unique<FieldComponent>(std::move(field));
+	const int height = row->preferred_height() + 8;
+	add_row(std::move(row), height);
+}
+
 TextRowComponent& ContentComponent::add_label(juce::String text,
 													  int height,
 													  juce::Colour colour,
 													  bool bold) {
 	std::unique_ptr<TextRowComponent> label =
 		std::make_unique<TextRowComponent>(std::move(text), colour, bold);
-	TextRowComponent& reference = *label;
-	add_row(std::move(label), height);
-	return reference;
+	label->height_changed		= [this] {
+		  if (!rebuilding)
+			  resized();
+	};
+	return add_measured_row(std::move(label), height);
 }
 
-juce::Button& ContentComponent::add_button(const juce::String& text,
-												   int height) {
+void ContentComponent::add_detail_heading(DetailHeading heading) {
+	add_measured_row(
+		std::make_unique<DetailHeadingComponent>(std::move(heading)));
+}
+
+void ContentComponent::add_catalog_counts(CatalogCounts counts) {
+	add_measured_row(
+		std::make_unique<CatalogCountsComponent>(std::move(counts)));
+}
+
+void ContentComponent::add_properties(const std::vector<Property>& properties) {
+	if (!properties.empty())
+		add_measured_row(std::make_unique<PropertyGroupComponent>(properties));
+}
+
+void ContentComponent::add_heading(SectionHeading heading) {
+	const int height = heading.handler ? 48 : 41;
+	add_row(std::make_unique<SectionHeadingComponent>(std::move(heading)),
+			height);
+}
+
+void ContentComponent::add_empty_state(Icon icon, juce::String title,
+									   juce::String hint) {
+	add_row(std::make_unique<EmptyStateComponent>(icon, std::move(title),
+												  std::move(hint)),
+			204);
+}
+
+juce::Button& ContentComponent::add_button(const juce::String& text, int height,
+										   Icon icon,
+										   const juce::String& hint) {
 	std::unique_ptr<RowButtonComponent> button =
-		std::make_unique<RowButtonComponent>(text, elevated_surface_colour());
-	RowButtonComponent& reference = *button;
-	add_row(std::move(button), height);
-	return reference;
-}
-
-ImagePanelComponent& ContentComponent::add_image_panel(
-	juce::Image image, juce::String caption, juce::String placeholder,
-	int height) {
-	std::unique_ptr<ImagePanelComponent> panel =
-		std::make_unique<ImagePanelComponent>(
-			std::move(image), std::move(caption), std::move(placeholder));
-	ImagePanelComponent& reference = *panel;
-	add_row(std::move(panel), height);
-	return reference;
+		std::make_unique<RowButtonComponent>(
+			text,
+			icon == Icon::Warning ? warning_panel_colour() : surface_colour(),
+			icon, false, hint);
+	return add_measured_row(std::move(button), std::max(48, height));
 }
 
 PhotoCarouselComponent& ContentComponent::add_photo_carousel(
-	std::vector<PhotoCarouselSlide> slides, std::size_t selected_index,
-	localization::Localization& localization,
+	PhotoCarouselSlide slide, localization::Localization& localization,
 	std::function<void(std::size_t)> select_handler,
 	std::function<void()> activate_handler, int height) {
 	std::unique_ptr<PhotoCarouselComponent> carousel =
-		std::make_unique<PhotoCarouselComponent>(
-			std::move(slides), selected_index, localization,
-			std::move(select_handler), std::move(activate_handler));
-	PhotoCarouselComponent& reference = *carousel;
-	add_row(std::move(carousel), height);
-	return reference;
+		std::make_unique<PhotoCarouselComponent>(std::move(slide), localization,
+												 std::move(select_handler),
+												 std::move(activate_handler));
+	return add_row(std::move(carousel), height);
 }
 
 PhotoViewerImageComponent& ContentComponent::add_photo_viewer_image(
@@ -88,9 +104,10 @@ PhotoViewerImageComponent& ContentComponent::add_photo_viewer_image(
 	std::unique_ptr<PhotoViewerImageComponent> viewer =
 		std::make_unique<PhotoViewerImageComponent>(
 			std::move(model), std::move(handlers), localization);
-	PhotoViewerImageComponent& reference = *viewer;
-	add_row(std::move(viewer), height);
-	return reference;
+	auto* view							 = viewer.get();
+	return add_row(std::move(viewer), height, [view, height](int width) {
+		return view->preferred_height(width, height);
+	});
 }
 
 PreviewCardButtonComponent& ContentComponent::add_preview_card(
@@ -98,10 +115,12 @@ PreviewCardButtonComponent& ContentComponent::add_preview_card(
 	int height) {
 	std::unique_ptr<PreviewCardButtonComponent> card =
 		std::make_unique<PreviewCardButtonComponent>(
-			std::move(content), elevated_surface_colour(), localization);
-	PreviewCardButtonComponent& reference = *card;
-	add_row(std::move(card), height);
-	return reference;
+			std::move(content), panel_colour(), localization);
+	auto* view = card.get();
+	return add_row(std::move(card), height, {},
+				   [view](bool visible, bool refresh) {
+		view->update_thumbnail(visible, refresh);
+	});
 }
 
 CompactStorageStripComponent&
@@ -111,42 +130,43 @@ ContentComponent::add_compact_storage_strip(
 	std::unique_ptr<CompactStorageStripComponent> strip =
 		std::make_unique<CompactStorageStripComponent>(std::move(cards),
 													   localization);
-	CompactStorageStripComponent& reference = *strip;
-	add_row(std::move(strip), height);
-	return reference;
+	auto* view = strip.get();
+	return add_row(std::move(strip), height, {},
+				   [view](bool visible, bool refresh) {
+		view->update_thumbnail(visible, refresh);
+	});
 }
 
-InlineButtonRowComponent& ContentComponent::add_inline_buttons(
-	juce::String title, std::vector<InlineButtonRowComponent::Action> actions,
-	int height) {
-	std::unique_ptr<InlineButtonRowComponent> row =
-		std::make_unique<InlineButtonRowComponent>(std::move(title),
-												   std::move(actions));
-	InlineButtonRowComponent& reference = *row;
-	add_row(std::move(row), height);
-	return reference;
+void ContentComponent::add_choices(
+	ChoiceState& position, localization::Localization& localization,
+	juce::String title, std::vector<ChipGridComponent::Action> options,
+	int columns) {
+	if (std::ranges::any_of(options, [](const auto& option) {
+		return option.label.length() > 16;
+	}))
+		columns = 1;
+	if (options.size() <= 8) {
+		const int height = ChipGridComponent::preferred_height(
+			static_cast<int>(options.size()), columns, title.isNotEmpty());
+		add_chip_grid(std::move(title), std::move(options), columns, height);
+		return;
+	}
+	auto choices = std::make_unique<ChoiceListComponent>(
+		position, localization, std::move(title), std::move(options), columns);
+	choices->height_changed = [this] {
+		if (!rebuilding)
+			resized();
+	};
+	add_measured_row(std::move(choices));
 }
 
-DirectChoiceGridComponent& ContentComponent::add_direct_choice_grid(
-	juce::String title, std::vector<DirectChoiceGridComponent::Choice> choices,
-	int height) {
-	std::unique_ptr<DirectChoiceGridComponent> grid =
-		std::make_unique<DirectChoiceGridComponent>(std::move(title),
-													std::move(choices));
-	DirectChoiceGridComponent& reference = *grid;
-	add_row(std::move(grid), height);
-	return reference;
-}
-
-ButtonGridComponent& ContentComponent::add_button_grid(
-	juce::String title, std::vector<ButtonGridComponent::Action> actions,
-	int column_count, int height) {
-	std::unique_ptr<ButtonGridComponent> grid =
-		std::make_unique<ButtonGridComponent>(std::move(title),
-											  std::move(actions), column_count);
-	ButtonGridComponent& reference = *grid;
-	add_row(std::move(grid), height);
-	return reference;
+void ContentComponent::add_active_filters(std::vector<ActiveFilter> filters,
+										  const juce::String& summary) {
+	if (filters.empty())
+		return;
+	add_measured_row(
+		std::make_unique<ActiveFiltersComponent>(std::move(filters), summary));
+	mark_last_row(GuideTarget::AppliedFilters);
 }
 
 ChipGridComponent& ContentComponent::add_chip_grid(
@@ -155,32 +175,7 @@ ChipGridComponent& ContentComponent::add_chip_grid(
 	std::unique_ptr<ChipGridComponent> grid =
 		std::make_unique<ChipGridComponent>(std::move(title),
 											std::move(actions), column_count);
-	ChipGridComponent& reference = *grid;
-	add_row(std::move(grid), height);
-	return reference;
-}
-
-EditorPairComponent& ContentComponent::add_editor_pair(
-	juce::TextEditor& first_editor, const juce::String& first_placeholder,
-	juce::TextEditor& second_editor, const juce::String& second_placeholder,
-	int height) {
-	std::unique_ptr<EditorPairComponent> row =
-		std::make_unique<EditorPairComponent>(
-			first_editor, second_editor, first_placeholder, second_placeholder);
-	EditorPairComponent& reference = *row;
-	add_row(std::move(row), height);
-	return reference;
-}
-
-ManagedPhotoDeckComponent& ContentComponent::add_managed_photo_deck(
-	ManagedPhotoDeckModel model, ManagedPhotoDeckHandlers handlers,
-	localization::Localization& localization, int height) {
-	std::unique_ptr<ManagedPhotoDeckComponent> deck =
-		std::make_unique<ManagedPhotoDeckComponent>(
-			std::move(model), std::move(handlers), localization);
-	ManagedPhotoDeckComponent& reference = *deck;
-	add_row(std::move(deck), height);
-	return reference;
+	return add_row(std::move(grid), height);
 }
 
 TagRowEditorComponent& ContentComponent::add_tag_editor_row(
@@ -192,34 +187,17 @@ TagRowEditorComponent& ContentComponent::add_tag_editor_row(
 		std::make_unique<TagRowEditorComponent>(
 			row_index, tag, localization, std::move(change_handler),
 			std::move(remove_handler), enabled);
-	TagRowEditorComponent& reference = *row;
-	add_row(std::move(row), height);
-	return reference;
+	return add_row(std::move(row), height);
 }
 
 juce::ToggleButton& ContentComponent::add_toggle(
 	const juce::String& text, bool state, int height) {
 	std::unique_ptr<TouchSafeToggleButton> toggle =
 		std::make_unique<TouchSafeToggleButton>(text);
-	TouchSafeToggleButton& reference = *toggle;
 	toggle->setToggleState(state, juce::dontSendNotification);
 	toggle->setColour(juce::ToggleButton::textColourId, text_colour());
 	toggle->setColour(juce::ToggleButton::tickColourId, accent_colour());
-	add_row(std::move(toggle), height);
-	return reference;
-}
-
-juce::TextEditor& ContentComponent::add_editor(
-	juce::TextEditor& editor, const juce::String& placeholder, int height,
-	bool multiline) {
-	removeChildComponent(&editor);
-	editor.setTextToShowWhenEmpty(placeholder, muted_text_colour());
-	editor.setMultiLine(multiline);
-	editor.setReturnKeyStartsNewLine(multiline);
-	editor.setScrollbarsShown(multiline);
-	style_text_editor(editor);
-	add_row(std::unique_ptr<juce::Component>(&editor), height, false);
-	return editor;
+	return add_row(std::move(toggle), height);
 }
 
 void ContentComponent::resized() {
@@ -227,29 +205,79 @@ void ContentComponent::resized() {
 	int y						= bounds.getY();
 	const int width				= bounds.getWidth();
 	for (Row& row : rows) {
-		row.component->setBounds(bounds.getX(), y, width, row.height - 4);
-		y += row.height;
+		const auto height = row.measure
+								? std::max(row.height, row.measure(width) + 8)
+								: row.height;
+		row.component->setBounds(bounds.getX(), y, width, height - 4);
+		y += height;
 	}
 	setSize(std::max(1, getWidth()), std::max(1, y + 8));
+	update_visible_thumbnails(false);
+}
+
+void ContentComponent::moved() {
+	update_visible_thumbnails(false);
+}
+
+void ContentComponent::refresh_thumbnails() {
+	update_visible_thumbnails(true);
+}
+
+void ContentComponent::release_thumbnails() {
+	for (std::size_t i = active_begin; i < active_end; ++i)
+		if (rows[i].thumbnail)
+			rows[i].thumbnail(false, false);
+	active_begin = active_end = 0;
+}
+
+void ContentComponent::update_visible_thumbnails(bool refresh) {
+	if (rebuilding)
+		return;
+	// Keep an extra row on either side of the visible content. The rows are
+	// laid out in order, so even a long list needs just two binary searches.
+	constexpr int overscan = 120;
+	const auto first	   = std::ranges::lower_bound(
+		  rows, -getY() - overscan, {},
+		  [](const Row& row) { return row.component->getBottom(); });
+	const auto last = std::ranges::upper_bound(
+		rows, -getY() + viewport_height_hint_value + overscan, {},
+		[](const Row& row) { return row.component->getY(); });
+	const auto start = static_cast<std::size_t>(first - rows.begin());
+	const auto end	 = static_cast<std::size_t>(last - rows.begin());
+	if (!refresh && active_begin == start && active_end == end)
+		return;
+	for (std::size_t i = active_begin; i < active_end; ++i)
+		if ((i < start || i >= end) && rows[i].thumbnail)
+			rows[i].thumbnail(false, false);
+	for (std::size_t i = start; i < end; ++i)
+		if ((refresh || i < active_begin || i >= active_end)
+			&& rows[i].thumbnail)
+			rows[i].thumbnail(true, refresh);
+	active_begin = start;
+	active_end	 = end;
 }
 
 void ContentComponent::paint(juce::Graphics& graphics) {
 	graphics.fillAll(background_colour());
 }
 
-void ContentComponent::set_viewport_height_hint(int height) noexcept {
-	viewport_height_hint_value = std::max(1, height);
+void ContentComponent::set_viewport_height_hint(int height) {
+	const auto next = std::max(1, height);
+	if (next == viewport_height_hint_value)
+		return;
+	viewport_height_hint_value = next;
+	// Showing or hiding the keyboard can change only the viewport height,
+	// leaving the content's width, height and position untouched.
+	update_visible_thumbnails(false);
 }
 
 int ContentComponent::viewport_height_hint() const noexcept {
 	return viewport_height_hint_value;
 }
 
-void ContentComponent::add_row(
-	std::unique_ptr<juce::Component> component, int height, bool owned) {
-	addAndMakeVisible(*component);
-	rows.push_back(Row{
-		.component = std::move(component), .height = height, .owned = owned});
+void ContentComponent::append_row(Row row) {
+	addAndMakeVisible(*row.component);
+	rows.push_back(std::move(row));
 	if (!rebuilding)
 		resized();
 }

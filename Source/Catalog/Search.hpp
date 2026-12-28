@@ -159,8 +159,16 @@ struct CatalogSearchFilters final {
 						   const CatalogSearchFilters&) = default;
 };
 
+enum class SearchOrder : std::uint8_t {
+	BestMatch,
+	RecentlyUpdated,
+	OldestUpdated,
+	Name,
+};
+
 struct CatalogSearchOptions final {
 	bool include_storage_results_for_empty_query{};
+	SearchOrder order{SearchOrder::BestMatch};
 
 	friend bool operator==(const CatalogSearchOptions&,
 						   const CatalogSearchOptions&) = default;
@@ -172,6 +180,7 @@ struct StorageSearchFilters final {
 	bool root_only{};
 	bool include_archived{};
 	SearchPhotoPresenceFilter photo_presence{SearchPhotoPresenceFilter::Any};
+	SearchOrder order{SearchOrder::BestMatch};
 
 	friend bool operator==(const StorageSearchFilters&,
 						   const StorageSearchFilters&) = default;
@@ -191,4 +200,13 @@ struct StorageSearchFilters final {
 [[nodiscard]] CatalogSearchResultSet search_storages(
 	const SearchIndex& index, std::string_view query,
 	const StorageSearchFilters& filters = StorageSearchFilters{});
+
+// Draft filters use the same matching rules without building or sorting rows.
+[[nodiscard]] std::uint64_t count_catalog_matches(
+	const SearchIndex& index, std::string_view query,
+	const CatalogSearchFilters& filters = {},
+	CatalogSearchOptions options		= {});
+[[nodiscard]] std::uint64_t count_storage_matches(
+	const SearchIndex& index, std::string_view query,
+	const StorageSearchFilters& filters = {});
 }	 // namespace shuba::catalog

@@ -1,10 +1,12 @@
 #pragma once
 
+#include "Catalog/LocalCatalogCopies.hpp"
 #include "Catalog/PhotoExport.hpp"
 #include "Core/Clock.hpp"
 #include "Core/OperationGate.hpp"
 #include "Platform/PlatformServices.hpp"
 #include "UI/Session/BackupRecoveryTypes.hpp"
+#include "UI/Session/CatalogSettingsSession.hpp"
 #include "UI/Session/PhotoSessionTypes.hpp"
 
 #include <cstdint>
@@ -18,6 +20,8 @@ enum class ShellOperationJobType : std::uint8_t {
 	PendingItemStaging,
 	PendingStorageStaging,
 	DirectImport,
+	PhotoSetMain,
+	PhotoDelete,
 	ItemSaveWithPendingPhotos,
 	StorageSaveWithPendingPhotos,
 	JpegExport,
@@ -25,6 +29,10 @@ enum class ShellOperationJobType : std::uint8_t {
 	DiagnosticArchiveExport,
 	BackupImportStaging,
 	BackupImportReplacement,
+	DiscardBackupReview,
+	FindLocalCopies,
+	ReviewLocalCopy,
+	SaveSettings,
 };
 
 enum class ShellOperationState : std::uint8_t {
@@ -34,14 +42,27 @@ enum class ShellOperationState : std::uint8_t {
 	Applying,
 };
 
+struct PhotoBatchPosition final {
+	std::uint64_t current{};
+	std::uint64_t total{};
+	friend bool operator==(const PhotoBatchPosition&,
+						   const PhotoBatchPosition&) = default;
+};
+
+struct OperationProgress final {
+	platform::ProgressEvent event;
+	std::optional<PhotoBatchPosition> photo;
+};
+
 struct OperationState final {
 	ShellOperationState state{ShellOperationState::Idle};
 	std::optional<ShellOperationJobType> job_type;
 	std::optional<core::OperationIdentifier> operation_id;
-	std::optional<platform::ProgressEvent> latest_progress;
+	std::optional<OperationProgress> latest_progress;
 	std::uint64_t generation{};
 
 	[[nodiscard]] bool active() const noexcept;
+	[[nodiscard]] bool can_cancel() const noexcept;
 };
 
 class ShellOperationWorkerServiceFactory {
@@ -83,12 +104,14 @@ public:
 class OperationRunner final {
 public:
 	using Result = std::variant<
-		PendingPhotoStagingResult, PhotoImportSessionResult,
+		PendingPhotoStagingResult, PhotoImportSessionResult, EntityEditResult,
 		ItemSaveWithPendingPhotosResult, StorageSaveWithPendingPhotosResult,
 		catalog::PhotoExportResult, BackupExportSessionResult,
-		BackupImportStagingSessionResult, BackupImportReplacementSessionResult>;
+		BackupImportStagingSessionResult, BackupImportReplacementSessionResult,
+		core::OperationResult, catalog::LocalCatalogList,
+		catalog::BackupImportStagingResult, CatalogSettingsResult>;
 	struct CompletionResult final {
-		ShellOperationJobType job_type;
+		ShellOperationJobType job_type{};
 		std::uint64_t generation{};
 		Result value;
 	};
@@ -103,8 +126,7 @@ public:
 	struct Dependencies final {
 		core::OperationGate& operation_gate;
 		const ShellOperationWorkerServiceFactory& worker_service_factory;
-		std::function<void(std::uint64_t, const platform::ProgressEvent&)>
-			progress;
+		std::function<void(std::uint64_t, OperationProgress)> progress;
 		Failure failure;
 	};
 
@@ -118,32 +140,41 @@ public:
 		delete;
 
 	[[nodiscard]] Submission submit_pending_staging(
-		ShellOperationJobType job_type,
-		const PendingPhotoStagingRequest& request, Completion completion);
-	[[nodiscard]] Submission submit_direct_import(
-		const PhotoImportSessionRequest& request, Completion completion);
-	[[nodiscard]] Submission submit_item_save(
-		const ItemSaveWithPendingPhotosRequest& request, Completion completion);
-	[[nodiscard]] Submission submit_storage_save(
-		const StorageSaveWithPendingPhotosRequest& request,
+		ShellOperationJobType job_type, PendingPhotoStagingRequest request,
 		Completion completion);
+	[[nodiscard]] Submission submit_direct_import(
+		PhotoImportSessionRequest request, Completion completion);
+	[[nodiscard]] Submission submit_item_save(
+		ItemSaveWithPendingPhotosRequest request, Completion completion);
+	[[nodiscard]] Submission submit_storage_save(
+		StorageSaveWithPendingPhotosRequest request, Completion completion);
+	[[nodiscard]] Submission submit_photo_edit(
+		ShellOperationJobType type, const CatalogSessionState& session,
+		core::StableIdentifier photo_id, Completion completion);
 	[[nodiscard]] Submission submit_jpeg_export(
-		const catalog::PhotoExportRequest& request, Completion completion);
+		catalog::PhotoExportRequest request, Completion completion);
+	[[nodiscard]] Submission submit_settings(CatalogSettingsRequest request,
+											 Completion completion);
 	[[nodiscard]] Submission submit_backup_export(
-		const BackupExportSessionRequest& request, bool diagnostic_archive,
+		BackupExportSessionRequest request, bool diagnostic_archive,
 		Completion completion);
 	[[nodiscard]] Submission submit_backup_import_staging(
-		const BackupImportStagingSessionRequest& request,
+		BackupImportStagingSessionRequest request, Completion completion);
+	[[nodiscard]] Submission submit_local_catalog(
+		platform::AppPrivatePaths paths,
+		std::optional<catalog::LocalCatalogCopy> selection,
+		Completion completion);
+	[[nodiscard]] Submission submit_discard_backup_review(
+		platform::AppPrivatePaths paths, std::filesystem::path staged_root,
 		Completion completion);
 	[[nodiscard]] Submission submit_backup_import_replacement(
-		const BackupImportReplacementSessionRequest& request,
-		Completion completion);
+		BackupImportReplacementSessionRequest request, Completion completion);
 	[[nodiscard]] bool active() const;
 	void request_cancellation();
 	void stop();
 
 private:
 	class Impl;
-	std::unique_ptr<Impl> impl;
+	std::shared_ptr<Impl> impl;
 };
 }	 // namespace shuba::ui

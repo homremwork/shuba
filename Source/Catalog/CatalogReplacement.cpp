@@ -1,9 +1,11 @@
 #include "Catalog/CatalogReplacement.hpp"
+#include "Catalog/BackupWorkspace.hpp"
 
 #include "Persistence/CatalogStorage.hpp"
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -41,27 +43,102 @@ void append_diagnostics(std::vector<core::Diagnostic>& target,
 		target.push_back(diagnostic);
 }
 
-[[nodiscard]] bool path_is_same_or_nested_under(
-	const std::filesystem::path& candidate,
-	const std::filesystem::path& parent) {
-	const std::filesystem::path normalized_candidate =
-		std::filesystem::absolute(candidate).lexically_normal();
-	const std::filesystem::path normalized_parent =
-		std::filesystem::absolute(parent).lexically_normal();
+namespace fs = std::filesystem;
+[[nodiscard]] bool physical_directory(const fs::path& directory) {
+	std::error_code error;
+	return fs::is_directory(fs::symlink_status(directory, error)) && !error;
+}
 
-	std::filesystem::path::const_iterator parent_iterator =
-		normalized_parent.begin();
-	std::filesystem::path::const_iterator candidate_iterator =
-		normalized_candidate.begin();
-	for (; parent_iterator != normalized_parent.end();
-		 ++parent_iterator, ++candidate_iterator) {
-		if (candidate_iterator == normalized_candidate.end())
+// Restrict promotion to a real, private staging directory. In particular,
+// a path which resolves through a link must never become the active root.
+[[nodiscard]] bool is_staged_directory(
+	const fs::path& source, const persistence::CatalogContainerLayout& layout) {
+	if (source.empty() || layout.app_private_root.empty()
+		|| source != source.lexically_normal())
+		return false;
+	const auto relative = source.lexically_relative(layout.operation_tmp_root);
+	if (relative.empty()
+		|| *relative.begin() == persistence::replacement_work_directory_name
+		|| !physical_directory(layout.app_private_root)
+		|| !physical_directory(layout.operation_tmp_root))
+		return false;
+	auto directory = layout.operation_tmp_root;
+	for (const auto& part : relative) {
+		if (part.empty() || part == "." || part == "..")
 			return false;
-		if (*candidate_iterator != *parent_iterator)
+		directory /= part;
+		if (!physical_directory(directory))
 			return false;
 	}
-
 	return true;
+}
+
+// A prepared import may contain empty runtime directories from an older
+// catalog layout. It must never bring back an old process's startup files.
+[[nodiscard]] bool has_runtime_files(const fs::path& staged_root) {
+	for (const auto area : backup_detail::runtime_areas) {
+		const auto root = staged_root / area;
+		std::error_code error;
+		const auto status = fs::symlink_status(root, error);
+		if (status.type() == fs::file_type::not_found)
+			continue;
+		if (error || !fs::is_directory(status))
+			return true;
+		for (fs::recursive_directory_iterator it{root, error}, end;
+			 !error && it != end; it.increment(error))
+			if (!fs::is_directory(it->symlink_status(error)))
+				return true;
+		if (error)
+			return true;
+	}
+	return false;
+}
+
+// A confirmed partial import must satisfy the normal startup contract on
+// the very first launch. Only the private incoming tree can be changed here.
+// The original ZIP or local copy remains available if preparation fails.
+[[nodiscard]] bool prepare_restore_defaults(const fs::path& root,
+											const RestoreDefaults& defaults) {
+	std::error_code error;
+	const auto write_new = [&](std::string_view relative,
+							   std::string_view text) {
+		const auto target = root / relative;
+		fs::create_directories(target.parent_path(), error);
+		if (error)
+			return false;
+		std::ofstream out(target, std::ios::binary | std::ios::noreplace);
+		if (!out || !(out << text))
+			return false;
+		out.close();
+		return out.good();
+	};
+	if (defaults.settings != SettingsRecovery::None) {
+		const auto settings =
+			persistence::serialize_settings_json(persistence::SettingsRecord{});
+		if (!settings.succeeded())
+			return false;
+		if (defaults.settings == SettingsRecovery::Invalid) {
+			const auto quarantine =
+				root / persistence::quarantine_directory_path;
+			fs::create_directories(quarantine, error);
+			if (error)
+				return false;
+			// Validation has excluded any previous runtime files. Keep the
+			// original settings bytes alongside other quarantined records.
+			fs::rename(root / persistence::settings_file_path,
+					   quarantine / "settings.invalid.json", error);
+			if (error)
+				return false;
+		}
+		if (!write_new(persistence::settings_file_path, settings.json))
+			return false;
+	}
+	return (!defaults.items_missing
+			|| write_new(persistence::items_data_file_path, {}))
+		   && (!defaults.storages_missing
+			   || write_new(persistence::storages_data_file_path, {}))
+		   && (!defaults.photos_missing
+			   || write_new(persistence::photos_data_file_path, {}));
 }
 
 [[nodiscard]] std::optional<core::Diagnostic> ensure_directory(
@@ -69,7 +146,7 @@ void append_diagnostics(std::vector<core::Diagnostic>& target,
 	std::string message) {
 	std::error_code error;
 	std::filesystem::create_directories(directory, error);
-	if (!error)
+	if (!error && physical_directory(directory))
 		return std::nullopt;
 
 	return filesystem_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
@@ -80,7 +157,9 @@ void append_diagnostics(std::vector<core::Diagnostic>& target,
 [[nodiscard]] bool directory_exists(const std::filesystem::path& path,
 									core::Diagnostic& diagnostic) {
 	std::error_code error;
-	const bool exists = std::filesystem::exists(path, error);
+	const auto status = std::filesystem::symlink_status(path, error);
+	if (status.type() == std::filesystem::file_type::not_found)
+		return false;
 	if (error) {
 		diagnostic = filesystem_diagnostic(
 			core::DiagnosticSeverity::WriteBlockingError,
@@ -88,11 +167,7 @@ void append_diagnostics(std::vector<core::Diagnostic>& target,
 			"Catalog directory status could not be checked.", path, error);
 		return false;
 	}
-	if (!exists)
-		return false;
-
-	error.clear();
-	if (std::filesystem::is_directory(path, error) && !error)
+	if (std::filesystem::is_directory(status))
 		return true;
 
 	diagnostic = filesystem_diagnostic(
@@ -105,7 +180,8 @@ void append_diagnostics(std::vector<core::Diagnostic>& target,
 [[nodiscard]] std::filesystem::path replacement_work_root(
 	const persistence::CatalogContainerLayout& layout,
 	const core::OperationIdentifier& operation_id) {
-	return layout.operation_tmp_root / "catalog-replacement"
+	return layout.operation_tmp_root
+		   / persistence::replacement_work_directory_name
 		   / operation_id.value();
 }
 
@@ -113,7 +189,7 @@ void append_diagnostics(std::vector<core::Diagnostic>& target,
 	const persistence::CatalogContainerLayout& layout,
 	const core::OperationIdentifier& operation_id) {
 	return replacement_work_root(layout, operation_id)
-		   / "active-before-replacement";
+		   / persistence::parked_catalog_directory_name;
 }
 
 [[nodiscard]] std::filesystem::path rollback_copy_path(
@@ -136,7 +212,17 @@ void append_diagnostics(std::vector<core::Diagnostic>& target,
 			std::move(message), destination.parent_path(), error);
 	}
 
-	error.clear();
+	// Never merge into, or remove after an error, a previous rollback.
+	if (!persistence::is_regular_catalog_tree(source)) {
+		return filesystem_diagnostic(
+			core::DiagnosticSeverity::WriteBlockingError, std::move(code),
+			std::move(message), source, error);
+	}
+	if (!std::filesystem::create_directory(destination, error)) {
+		return filesystem_diagnostic(
+			core::DiagnosticSeverity::WriteBlockingError, std::move(code),
+			std::move(message), destination, error);
+	}
 	std::filesystem::copy(source, destination,
 						  std::filesystem::copy_options::recursive, error);
 	if (!error)
@@ -182,60 +268,6 @@ void append_diagnostics(std::vector<core::Diagnostic>& target,
 	return filesystem_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
 								 std::move(code), std::move(message),
 								 destination, error);
-}
-
-[[nodiscard]] std::optional<core::Diagnostic> cleanup_rollback_retention(
-	const std::filesystem::path& rollbacks_root, std::size_t retention) {
-	std::error_code error;
-	if (!std::filesystem::exists(rollbacks_root, error))
-		return std::nullopt;
-	if (error) {
-		return filesystem_diagnostic(
-			core::DiagnosticSeverity::RecoverableWarning,
-			"catalog-rollback-retention-failed",
-			"Full-catalog rollback root status could not be checked.",
-			rollbacks_root, error);
-	}
-
-	std::vector<std::filesystem::path> rollback_directories;
-	std::filesystem::directory_iterator iterator{rollbacks_root, error};
-	if (error) {
-		return filesystem_diagnostic(
-			core::DiagnosticSeverity::RecoverableWarning,
-			"catalog-rollback-retention-failed",
-			"Full-catalog rollback copies could not be listed.", rollbacks_root,
-			error);
-	}
-
-	for (const std::filesystem::directory_entry& entry : iterator) {
-		error.clear();
-		if (entry.is_directory(error) && !error)
-			rollback_directories.push_back(entry.path());
-	}
-
-	if (rollback_directories.size() <= retention)
-		return std::nullopt;
-
-	std::ranges::sort(rollback_directories,
-					  [](const std::filesystem::path& left,
-						 const std::filesystem::path& right) {
-		return left.filename().string() < right.filename().string();
-	});
-
-	const std::size_t remove_count = rollback_directories.size() - retention;
-	for (std::size_t index = 0U; index < remove_count; ++index) {
-		error.clear();
-		std::filesystem::remove_all(rollback_directories[index], error);
-		if (error) {
-			return filesystem_diagnostic(
-				core::DiagnosticSeverity::RecoverableWarning,
-				"catalog-rollback-retention-failed",
-				"Old full-catalog rollback copy could not be removed.",
-				rollback_directories[index], error);
-		}
-	}
-
-	return std::nullopt;
 }
 
 void mark_cancelled(CatalogReplacementResult& result) {
@@ -395,13 +427,54 @@ CatalogReplacementResult CatalogReplacementUseCase::replace_with_staged_import(
 		platform::ProgressMessageId::CatalogReplacementValidating,
 		std::uint64_t{0}, std::nullopt,
 		"Validating staged catalog before replacement.", true);
+	const auto layout =
+		persistence::make_catalog_container_layout(request.app_private_root);
+	if (!core::validate_file_safe_identifier_text(operation_id.value())
+		|| !is_staged_directory(request.staged_catalog_root, layout)) {
+		result.review_expired = true;
+		mark_rejected(
+			result, core::OperationResultCategory::ValidationFailure,
+			make_diagnostic(core::DiagnosticSeverity::ActionValidationError,
+							"catalog-replacement-invalid-staging",
+							"Catalog replacement requires a private staging "
+							"directory without links or special files."));
+		return result;
+	}
 	result.staged_validation = validate_staged_catalog(
 		request.staged_catalog_root, replacement_clock.now());
 	append_diagnostics(result.diagnostics,
 					   result.staged_validation.diagnostics);
 	if (!result.staged_validation.import_allowed()) {
+		result.review_expired = true;
 		result.category = core::OperationResultCategory::ValidationFailure;
 		return result;
+	}
+	if (has_runtime_files(request.staged_catalog_root)) {
+		result.review_expired = true;
+		mark_rejected(
+			result, core::OperationResultCategory::ValidationFailure,
+			make_diagnostic(core::DiagnosticSeverity::ActionValidationError,
+							"catalog-replacement-runtime-files",
+							"The staged catalog contains files from a previous "
+							"app session."));
+		return result;
+	}
+	if (request.reviewed_catalog) {
+		// Reports removed from a diagnostic ZIP during staging cannot be
+		// observed in its clean extraction. Preserve the warning decision.
+		result.staged_validation.runtime_files_excluded =
+			request.reviewed_catalog->runtime_files_excluded;
+		if (result.staged_validation.review_summary()
+			!= *request.reviewed_catalog) {
+			result.review_expired = true;
+			mark_rejected(
+				result, core::OperationResultCategory::ValidationFailure,
+				make_diagnostic(
+					core::DiagnosticSeverity::ActionValidationError,
+					"catalog-replacement-review-changed",
+					"The staged catalog no longer matches the review."));
+			return result;
+		}
 	}
 	if (result.staged_validation.explicit_warning_required()
 		&& !request.degraded_import_confirmed) {
@@ -427,31 +500,6 @@ CatalogReplacementResult CatalogReplacementUseCase::replace_with_staged_import(
 		return result;
 	}
 
-	const persistence::CatalogContainerLayout layout =
-		persistence::make_catalog_container_layout(request.app_private_root);
-	if (path_is_same_or_nested_under(layout.catalog_rollbacks_root,
-									 layout.active_catalog_root)) {
-		mark_rejected(
-			result, core::OperationResultCategory::ValidationFailure,
-			make_diagnostic(core::DiagnosticSeverity::ActionValidationError,
-							"catalog-rollback-root-inside-active-root",
-							"Full-catalog rollback root must live outside the "
-							"active catalog root.",
-							path_text(layout.catalog_rollbacks_root)));
-		return result;
-	}
-	if (path_is_same_or_nested_under(request.staged_catalog_root,
-									 layout.active_catalog_root)) {
-		mark_rejected(
-			result, core::OperationResultCategory::ValidationFailure,
-			make_diagnostic(core::DiagnosticSeverity::ActionValidationError,
-							"staged-catalog-inside-active-root",
-							"Staged catalog root must not live inside the "
-							"active catalog root.",
-							path_text(request.staged_catalog_root)));
-		return result;
-	}
-
 	if (std::optional<core::Diagnostic> rollback_root = ensure_directory(
 			layout.catalog_rollbacks_root, "rollback-root-unavailable",
 			"Full-catalog rollback root directory could not be created.")) {
@@ -466,6 +514,26 @@ CatalogReplacementResult CatalogReplacementUseCase::replace_with_staged_import(
 		mark_rejected(result,
 					  core::OperationResultCategory::DestinationUnavailable,
 					  std::move(*operation_tmp));
+		return result;
+	}
+
+	const auto work_root = replacement_work_root(layout, operation_id);
+	if (auto issue = ensure_directory(
+			work_root.parent_path(), "replacement-parent-unavailable",
+			"The replacement work directory could not be opened.")) {
+		mark_rejected(result,
+					  core::OperationResultCategory::TemporaryStorageFailure,
+					  std::move(*issue));
+		return result;
+	}
+	std::error_code work_error;
+	if (!std::filesystem::create_directory(work_root, work_error)) {
+		mark_rejected(
+			result, core::OperationResultCategory::TemporaryStorageFailure,
+			filesystem_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
+								  "catalog-replacement-work-occupied",
+								  "A fresh replacement directory is required.",
+								  work_root, work_error));
 		return result;
 	}
 
@@ -508,14 +576,16 @@ CatalogReplacementResult CatalogReplacementUseCase::replace_with_staged_import(
 							path_text(layout.active_catalog_root)));
 	}
 
-	const std::filesystem::path work_root =
-		replacement_work_root(layout, operation.context().operation_id);
-	if (std::optional<core::Diagnostic> removed_work = remove_directory_tree(
-			work_root, "replacement-work-cleanup-failed",
-			"Replacement work directory could not be prepared.")) {
-		mark_rejected(result,
-					  core::OperationResultCategory::TemporaryStorageFailure,
-					  std::move(*removed_work));
+	if (result.staged_validation.defaults.needed()
+		&& !prepare_restore_defaults(request.staged_catalog_root,
+									 result.staged_validation.defaults)) {
+		result.review_expired = true;
+		mark_rejected(
+			result, core::OperationResultCategory::TemporaryStorageFailure,
+			make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
+							"catalog-restore-defaults-failed",
+							"Missing catalog files could not be prepared. The "
+							"current catalog was not changed."));
 		return result;
 	}
 
@@ -533,6 +603,7 @@ CatalogReplacementResult CatalogReplacementUseCase::replace_with_staged_import(
 				"Current active catalog could not be moved aside.")) {
 			result.category = core::OperationResultCategory::ReplacementFailure;
 			result.add_diagnostic(std::move(*parked));
+			result.review_expired = result.staged_validation.defaults.needed();
 			return result;
 		}
 		result.active_catalog_parked = true;
@@ -606,12 +677,39 @@ CatalogReplacementResult CatalogReplacementUseCase::replace_with_staged_import(
 		}
 	}
 
-	result.rollback_retention_cleanup_attempted = true;
-	if (std::optional<core::Diagnostic> retention = cleanup_rollback_retention(
-			layout.catalog_rollbacks_root, request.rollback_retention)) {
-		result.add_diagnostic(std::move(*retention));
+	if (result.rollback_copy_created && result.rollback_copy_directory) {
+		// During recovery the path provider may have prepared an empty media
+		// folder, or the original manifest may be unreadable. Such a copy
+		// preserves evidence but must not use up a retained recovery slot.
+		if (request.rollback_retention > 0
+			&& !validate_staged_catalog(*result.rollback_copy_directory,
+										replacement_clock.now())
+					.import_allowed()) {
+			result.add_diagnostic(
+				make_diagnostic(core::DiagnosticSeverity::RecoverableWarning,
+								"catalog-rollback-retention-deferred",
+								"The previous catalog could not be reopened. "
+								"Any older recovery copies were kept.",
+								path_text(*result.rollback_copy_directory)));
+		} else {
+			result.rollback_retention_cleanup_attempted = true;
+			if (auto issue = persistence::prune_previous_copies(
+					*result.rollback_copy_directory,
+					request.rollback_retention))
+				result.add_diagnostic(std::move(*issue));
+		}
 	}
 
+	// Safe mode deliberately left previous startup evidence in place. Only
+	// complete its cleanup after installation succeeds, still under the
+	// operation gate. Rejection, rollback or cancellation must preserve it.
+	if (request.complete_deferred_startup_cleanup) {
+		const auto cleanup = persistence::cleanup_startup_temporary_files(
+			persistence::CatalogStartupCleanupRequest{
+				.app_private_root = request.app_private_root,
+				.protected_paths  = {request.staged_catalog_root}});
+		append_diagnostics(result.diagnostics, cleanup.diagnostics);
+	}
 	result.status	= CatalogReplacementStatus::Replaced;
 	result.category = core::OperationResultCategory::Success;
 	operation.publish_progress(

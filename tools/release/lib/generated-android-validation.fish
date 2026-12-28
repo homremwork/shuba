@@ -93,6 +93,15 @@ function shuba_generated_require_exact_inventory --argument-names shuba_root shu
     printf '%s\n' $shuba_actual_paths >$shuba_output_path
 end
 
+function shuba_generated_resource_manifest
+    printf '%s\n' \
+        'Localization/ru.po|russianproductioncatalog|ru_po' \
+        'Assets/Demo/dress.jxl|demodress|dress_jxl' \
+        'Assets/Demo/coat.jxl|democoat|coat_jxl' \
+        'Assets/Demo/sneakers.jxl|demosneakers|sneakers_jxl' \
+        'Assets/Demo/wardrobe.jxl|demowardrobe|wardrobe_jxl'
+end
+
 function shuba_generated_check_project_authority --argument-names shuba_root shuba_state_root
     set --local shuba_project $shuba_root/Shuba.jucer
     shuba_require_regular_file $shuba_project; or return 1
@@ -170,9 +179,13 @@ function shuba_generated_check_project_authority --argument-names shuba_root shu
         shuba_generated_require_xml_value $shuba_project "string($shuba_configuration/@libraryPath)" '../../build/libjxl-android-arm64/lib;../../build/libjxl-android-arm64/third_party/brotli;../../build/libjxl-android-arm64/third_party/highway' "$shuba_fields[1] library paths are incomplete or reordered"; or return 1
     end
     set --local shuba_resources '//FILE[@resource="1"]'
-    shuba_generated_require_xml_value $shuba_project "count($shuba_resources)" 1 'expected exactly one BinaryData resource'; or return 1
-    shuba_generated_require_xml_value $shuba_project "string($shuba_resources/@file)" Localization/ru.po 'unexpected BinaryData resource'; or return 1
-    shuba_generated_require_xml_value $shuba_project "string($shuba_resources/@id)" russianproductioncatalog 'unexpected Russian resource ID'; or return 1
+    set --local shuba_expected_resources (shuba_generated_resource_manifest)
+    shuba_generated_require_xml_value $shuba_project "count($shuba_resources)" (count $shuba_expected_resources) 'unexpected BinaryData resource count'; or return 1
+    for shuba_record in $shuba_expected_resources
+        set --local shuba_fields (string split '|' -- $shuba_record)
+        set --local shuba_match "$shuba_resources"'[@file="'$shuba_fields[1]'" and @id="'$shuba_fields[2]'" and @compile="0"]'
+        shuba_generated_require_xml_value $shuba_project "count($shuba_match)" 1 "missing or incorrect resource $shuba_fields[1]"; or return 1
+    end
 
     set --local shuba_source_xpath '//FILE[starts-with(@file,"Source/")]'
     set --local shuba_unsafe_source_xpath (string join '' -- 'count(' $shuba_source_xpath "[string-length(translate(@file,'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_./+-','')) != 0])" | string collect)
@@ -217,6 +230,20 @@ function shuba_generated_check_project_authority --argument-names shuba_root shu
     set --global shuba_generated_source_count (count $shuba_project_sources)
 end
 
+# Check both the generated files and their inclusion in the native build
+# against one explicit inventory, independently of the checkout's contents.
+function shuba_generated_native_c_wrappers
+    printf '%s\n' include_juce_core_zlib.c \
+        include_juce_graphics_libjpg_1.c include_juce_graphics_libjpg_2.c \
+        include_juce_graphics_libjpg_3.c include_juce_graphics_libpng.c \
+        include_juce_graphics_libwebp_dec.c include_juce_graphics_libwebp_dsp_dec.c \
+        include_juce_graphics_libwebp_dsp_dec_avx2.c include_juce_graphics_libwebp_dsp_dec_sse41.c \
+        include_juce_graphics_libwebp_dsp_enc.c include_juce_graphics_libwebp_dsp_enc_avx2.c \
+        include_juce_graphics_libwebp_dsp_enc_sse41.c include_juce_graphics_libwebp_enc.c \
+        include_juce_graphics_libwebp_sharpyuv.c include_juce_graphics_libwebp_utils.c \
+        include_juce_graphics_lunasvg.c include_juce_graphics_Sheenbidi.c
+end
+
 function shuba_generated_check_file_inventories --argument-names shuba_root shuba_state_root
     set --local shuba_android_root $shuba_root/Builds/Android
     set --local shuba_android_stage $shuba_state_root/android-inventory
@@ -245,13 +272,11 @@ function shuba_generated_check_file_inventories --argument-names shuba_root shub
 
     shuba_generated_require_exact_inventory $shuba_root/JuceLibraryCode $shuba_state_root/juce-files \
         BinaryData.cpp BinaryData.h JuceHeader.h ReadMe.txt include_juce_core.cpp \
-        include_juce_core.mm include_juce_core_CompilationTime.cpp include_juce_core_zlib.c include_juce_cryptography.cpp \
+        include_juce_core.mm include_juce_core_CompilationTime.cpp include_juce_cryptography.cpp \
         include_juce_cryptography.mm include_juce_data_structures.cpp include_juce_data_structures.mm \
         include_juce_events.cpp include_juce_events.mm include_juce_graphics.cpp \
-        include_juce_graphics.mm include_juce_graphics_Harfbuzz.cpp include_juce_graphics_libjpg_1.c \
-        include_juce_graphics_libjpg_2.c include_juce_graphics_libjpg_3.c include_juce_graphics_libpng.c \
-        include_juce_graphics_lunasvg.c \
-        include_juce_graphics_Sheenbidi.c include_juce_gui_basics.cpp include_juce_gui_basics.mm \
+        include_juce_graphics.mm include_juce_graphics_Harfbuzz.cpp (shuba_generated_native_c_wrappers) \
+        include_juce_gui_basics.cpp include_juce_gui_basics.mm \
         include_juce_gui_basics_2.cpp include_juce_gui_basics_3.cpp include_juce_gui_basics_4.cpp \
         include_juce_gui_basics_5.cpp; or return 1
 
@@ -280,8 +305,6 @@ function shuba_generated_check_gradle --argument-names shuba_root
     for shuba_record in \
         "$shuba_build_gradle|classpath 'com.android.tools.build:gradle:"(shuba_contract_get android.gradle_plugin_version)"'|1" \
         "$shuba_app_gradle|compileSdk("(shuba_contract_get android.compile_sdk)")|1" \
-        "$shuba_app_gradle|minSdkVersion("(shuba_contract_get android.min_sdk)")|1" \
-        "$shuba_app_gradle|targetSdkVersion("(shuba_contract_get android.target_sdk)")|1" \
         "$shuba_app_gradle|applicationId(\""(shuba_contract_get app.application_id)"\")|1" \
         "$shuba_app_gradle|namespace = \""(shuba_contract_get app.application_id)"\"|1" \
         "$shuba_app_gradle|version = \""(shuba_contract_get android.cmake_version)"\"|1" \
@@ -299,10 +322,22 @@ function shuba_generated_check_gradle --argument-names shuba_root
         "$shuba_app_gradle|../../../Assets/Android/res|1" \
         "$shuba_settings|rootProject.name = '"(shuba_contract_get app.name)"'|1" \
         "$shuba_settings|include ':app'|1" \
-        "$shuba_settings|id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'|1" \
+        "$shuba_settings|org.gradle.toolchains.foojay-resolver-convention|0" \
         "$shuba_wrapper|gradle-"(shuba_contract_get android.gradle_version)"-all.zip|1"
         set --local shuba_fields (string split --max 2 '|' -- $shuba_record)
         shuba_generated_require_fixed_count $shuba_fields[1] $shuba_fields[2] $shuba_fields[3] "generated Gradle contract check failed for $shuba_fields[2]"; or return 1
+    end
+    for shuba_record in \
+        "minSdk|"(shuba_contract_get android.min_sdk) \
+        "targetSdk|"(shuba_contract_get android.target_sdk) \
+        "sourceCompatibility|JavaVersion.VERSION_"(shuba_contract_get android.java_runtime_version) \
+        "targetCompatibility|JavaVersion.VERSION_"(shuba_contract_get android.java_runtime_version)
+        set --local shuba_fields (string split '|' -- $shuba_record)
+        set --local shuba_lines (string match --regex -- "^\s*$shuba_fields[1]\s*=.*" <$shuba_app_gradle | string trim)
+        if test (count $shuba_lines) -ne 1; or test "$shuba_lines[1]" != "$shuba_fields[1] = $shuba_fields[2]"
+            shuba_fail "generated Gradle contract check failed for $shuba_fields[1]"
+            return 1
+        end
     end
     shuba_generated_require_fixed_count $shuba_app_gradle 'abiFilters("' 2 'unexpected generated ABI filter inventory'; or return 1
     for shuba_forbidden in -Ofast -ffast-math -funsafe-math-optimizations
@@ -363,7 +398,7 @@ function shuba_generated_check_native_cmake --argument-names shuba_root shuba_st
         'cmake_minimum_required(VERSION 3.22)|1' \
         'JUCE_ANDROID_API_VERSION='(shuba_contract_get android.target_sdk)'|1' \
         'JUCE_APP_VERSION='(shuba_contract_get app.version_name)'|3' \
-        'JUCE_PROJUCER_VERSION=0x90001|2' \
+        'JUCE_PROJUCER_VERSION=0x90007|2' \
         '[[-DNDEBUG=1]]|1' \
         '[[-DDEBUG=1]]|1' \
         'if(JUCE_BUILD_CONFIGURATION MATCHES "RELEASE")|1' \
@@ -394,10 +429,7 @@ function shuba_generated_check_native_cmake --argument-names shuba_root shuba_st
         ../../../build/libjxl-android-arm64/third_party/highway
         shuba_generated_require_fixed_count $shuba_cmake "\"$shuba_path\"" 22 "generated library path inventory is wrong for $shuba_path"; or return 1
     end
-    for shuba_wrapper in \
-        include_juce_core_zlib.c include_juce_graphics_libjpg_1.c include_juce_graphics_libjpg_2.c \
-        include_juce_graphics_libjpg_3.c include_juce_graphics_libpng.c include_juce_graphics_lunasvg.c \
-        include_juce_graphics_Sheenbidi.c
+    for shuba_wrapper in (shuba_generated_native_c_wrappers)
         shuba_generated_require_fixed_count $shuba_cmake "\"../../../JuceLibraryCode/$shuba_wrapper\"" 1 "generated native C source inventory is wrong for $shuba_wrapper"; or return 1
     end
     sed -n 's/^[[:space:]]*\[\[\([A-Za-z0-9_]*\)\]\][[:space:]]*$/\1/p' $shuba_cmake >$shuba_state_root/link-libraries
@@ -407,38 +439,54 @@ function shuba_generated_check_native_cmake --argument-names shuba_root shuba_st
     end
 end
 
-function shuba_generated_check_binary_data --argument-names shuba_root
-    set --local shuba_source $shuba_root/Localization/ru.po
+function shuba_generated_check_binary_data --argument-names shuba_root shuba_state_root
     set --local shuba_header $shuba_root/JuceLibraryCode/BinaryData.h
     set --local shuba_implementation $shuba_root/JuceLibraryCode/BinaryData.cpp
-    set --local shuba_size (stat --format %s -- $shuba_source); or return 1
-    for shuba_record in \
-        'namespace ShubaBinaryData|1' \
-        'extern const char*   ru_po;|1' \
-        "const int            ru_poSize = $shuba_size;|1" \
-        'const int namedResourceListSize = 1;|1'
-        set --local shuba_fields (string split --max 1 '|' -- $shuba_record)
-        shuba_generated_require_fixed_count $shuba_header $shuba_fields[1] $shuba_fields[2] "generated BinaryData header contract failed for $shuba_fields[1]"; or return 1
-    end
-    for shuba_record in \
-        '//================== ru.po ==================|1' \
-        '"ru_po"|1' \
-        '"ru.po"|1' \
-        "numBytes = $shuba_size; return ru_po;|1"
-        set --local shuba_fields (string split --max 1 '|' -- $shuba_record)
-        shuba_generated_require_fixed_count $shuba_implementation $shuba_fields[1] $shuba_fields[2] "generated BinaryData implementation contract failed for $shuba_fields[1]"; or return 1
-    end
-    set --local shuba_source_bytes (od --address-radix=n --format=u1 --read-bytes=48 $shuba_source)
-    if test $status -ne 0
-        shuba_fail 'could not inspect localization source bytes'
-        return 1
-    end
-    set --local shuba_prefix_numbers (string match --all --regex '[0-9]+' -- (string join ' ' -- $shuba_source_bytes))
-    set --local shuba_source_prefix (string join , -- $shuba_prefix_numbers)','
-    set --local shuba_compact_implementation (string replace --all --regex '[[:space:]]+' '' < $shuba_implementation | string collect)
-    if not string match --quiet "*$shuba_source_prefix*" -- $shuba_compact_implementation
-        shuba_fail 'generated ru.po payload prefix is stale or corrupt'
-        return 1
+    set --local shuba_resources (shuba_generated_resource_manifest)
+    set --local shuba_count (count $shuba_resources)
+    shuba_generated_require_fixed_count $shuba_header 'namespace ShubaBinaryData' 1 'wrong BinaryData namespace'; or return 1
+    shuba_generated_require_fixed_count $shuba_header "const int namedResourceListSize = $shuba_count;" 1 'wrong BinaryData resource count'; or return 1
+    for shuba_record in $shuba_resources
+        set --local shuba_fields (string split '|' -- $shuba_record)
+        set --local shuba_source $shuba_root/$shuba_fields[1]
+        set --local shuba_name (path basename $shuba_source)
+        set --local shuba_symbol $shuba_fields[3]
+        shuba_require_regular_file $shuba_source; or return 1
+        set --local shuba_size (stat --format %s -- $shuba_source); or return 1
+        for shuba_field in "extern const char*   $shuba_symbol;" "const int            "$shuba_symbol"Size = $shuba_size;"
+            shuba_generated_require_fixed_count $shuba_header $shuba_field 1 "generated BinaryData header contract failed for $shuba_field"; or return 1
+        end
+        for shuba_field in \
+            "//================== $shuba_name ==================" \
+            '"'$shuba_symbol'"' \
+            '"'$shuba_name'"' \
+            "numBytes = $shuba_size; return $shuba_symbol;"
+            shuba_generated_require_fixed_count $shuba_implementation $shuba_field 1 "generated BinaryData implementation contract failed for $shuba_field"; or return 1
+        end
+
+        # Check the whole array associated with this symbol. Shared JPEG XL
+        # headers or equal sizes alone cannot distinguish swapped resources.
+        set --local shuba_binding '^const char\* '$shuba_symbol' = \(const char\*\) temp_binary_data_([0-9]+);$'
+        set --local shuba_index (string match --regex --groups-only -- $shuba_binding <$shuba_implementation)
+        if test (count $shuba_index) -ne 1
+            shuba_fail "expected a single BinaryData array binding for $shuba_name"
+            return 1
+        end
+        set --local shuba_extract '/^static const unsigned char temp_binary_data_'$shuba_index'\[\] =$/,/};/p'
+        sed -n $shuba_extract $shuba_implementation | sed 1d | tr -d '[:space:]' >$shuba_state_root/generated-array
+        if test (string join , -- $pipestatus) != 0,0,0
+            return 1
+        end
+        printf '{' >$shuba_state_root/source-array; or return 1
+        od --address-radix=n --format=u1 --output-duplicates -- $shuba_source | sed -E 's/^ +//;s/ +/,/g;s/$/,/' | tr -d '\n' >>$shuba_state_root/source-array
+        if test (string join , -- $pipestatus) != 0,0,0
+            return 1
+        end
+        printf '0,0};' >>$shuba_state_root/source-array; or return 1
+        if not cmp --silent $shuba_state_root/source-array $shuba_state_root/generated-array
+            shuba_fail "generated $shuba_name payload is stale or corrupt"
+            return 1
+        end
     end
 end
 
@@ -508,14 +556,14 @@ function shuba_validate_generated_android --argument-names shuba_root
     and shuba_generated_check_gradle $shuba_root
     and shuba_generated_check_manifest $shuba_root
     and shuba_generated_check_native_cmake $shuba_root $shuba_state_root
-    and shuba_generated_check_binary_data $shuba_root
+    and shuba_generated_check_binary_data $shuba_root $shuba_state_root
     and shuba_generated_check_header_icons_sdk $shuba_root
     set --local shuba_validation_status $status
     rm -rf -- $shuba_state_root
     if test $shuba_validation_status -ne 0
         return $shuba_validation_status
     end
-    printf 'generated Android check: %s %s, API %s, %s, JUCE e18f7f506c0b, %s source files, zero requested permissions, and generated resources are consistent.\n' \
+    printf 'generated Android check: %s %s, API %s, %s, JUCE ae9ad0d7bc5f, %s source files, zero requested permissions, and generated resources are consistent.\n' \
         (shuba_contract_get app.name) \
         (shuba_contract_get app.version_name) \
         (shuba_contract_get android.target_sdk) \

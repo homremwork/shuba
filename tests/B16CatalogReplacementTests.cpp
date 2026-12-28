@@ -1,52 +1,22 @@
 #include "Catalog/CatalogReplacement.hpp"
 #include "Persistence/CatalogStorage.hpp"
 #include "Platform/LinuxFakes.hpp"
+#include "TemporaryDirectory.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
 namespace {
-class TemporaryDirectory final {
-public:
-	explicit TemporaryDirectory(std::string leaf_prefix)
-		: path_value(std::filesystem::temp_directory_path()
-					 / (std::move(leaf_prefix) + "-"
-						+ std::to_string(std::chrono::steady_clock::now()
-											 .time_since_epoch()
-											 .count()))) {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-		std::filesystem::create_directories(path_value);
-	}
-
-	TemporaryDirectory(const TemporaryDirectory&)				 = delete;
-	TemporaryDirectory& operator=(const TemporaryDirectory&)	 = delete;
-	TemporaryDirectory(TemporaryDirectory&&) noexcept			 = delete;
-	TemporaryDirectory& operator=(TemporaryDirectory&&) noexcept = delete;
-
-	~TemporaryDirectory() {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-	}
-
-	[[nodiscard]] const std::filesystem::path& path() const noexcept {
-		return path_value;
-	}
-
-private:
-	std::filesystem::path path_value;
-};
+using shuba::test_support::TemporaryDirectory;
 
 [[nodiscard]] shuba::core::StableIdentifier make_id(std::string text) {
 	std::optional<shuba::core::StableIdentifier> identifier =
@@ -707,4 +677,260 @@ TEST_CASE("B16 skips rollback retention cleanup when rollback is used",
 	REQUIRE(std::filesystem::exists(harness.layout.catalog_rollbacks_root
 									/ "p00000000000000000001-old"));
 	REQUIRE(count_directories(harness.layout.catalog_rollbacks_root) == 2U);
+}
+
+TEST_CASE(
+	"Replacement refuses reused work or rollback paths before touching the "
+	"active catalog",
+	"[b16][interruption]") {
+	ReplacementHarness harness;
+	harness.identifiers.script_operation_identifier("reused");
+	write_catalog_files(harness.layout.active_catalog_root, make_id("old"),
+						"old-item", "Old");
+	const auto stage = harness.staged_root("incoming");
+	write_catalog_files(stage, make_id("new"), "new-item", "New");
+	std::filesystem::path evidence;
+	SECTION("old parked catalog") {
+		evidence=harness.layout.operation_tmp_root/"catalog-replacement/reused/active-before-replacement/manifest.json";
+	}
+	SECTION("existing rollback") {
+		evidence = harness.layout.catalog_rollbacks_root
+				   / "p00000000000000002000-reused/manifest.json";
+	}
+	write_text(evidence, "keep-existing-data");
+	auto result = harness.use_case().replace_with_staged_import(
+		{.app_private_root		= harness.app_private_root,
+		 .staged_catalog_root	= stage,
+		 .replacement_confirmed = true},
+		harness.progress, harness.cancellation);
+	CHECK_FALSE(result.succeeded());
+	CHECK_FALSE(result.active_catalog_parked);
+	CHECK(std::filesystem::exists(stage / "manifest.json"));
+	CHECK(read_text(harness.layout.active_catalog_root / "data/items.jsonl")
+			  .find("old-item")
+		  != std::string::npos);
+	REQUIRE(std::filesystem::exists(evidence));
+	CHECK(read_text(evidence) == "keep-existing-data");
+}
+
+TEST_CASE(
+	"A replacement can only promote an isolated private staging directory",
+	"[b16][catalog-replacement][paths]") {
+	ReplacementHarness harness;
+	write_catalog_files(harness.layout.active_catalog_root, make_id("old"),
+						"old-item", "Old");
+	const auto external = harness.temporary.path() / "external";
+	write_catalog_files(external, make_id("external"), "external-item",
+						"Other");
+	auto source = harness.staged_root("incoming");
+	write_catalog_files(source, make_id("new"), "new-item", "New");
+
+	SECTION("an external directory") {
+		source = external;
+	}
+	SECTION("a symlink below a staged catalog") {
+		std::filesystem::create_directory_symlink(external,
+												  source / "unrelated");
+	}
+	SECTION("a symlink in the staging path") {
+		const auto link = harness.layout.operation_tmp_root / "linked";
+		std::filesystem::create_directory_symlink(source.parent_path(), link);
+		source = link / source.filename();
+	}
+	SECTION("the active root itself") {
+		source = harness.layout.active_catalog_root;
+	}
+	SECTION("the whole operation directory") {
+		source = harness.layout.operation_tmp_root;
+	}
+	SECTION("a symlink in the active root would copy unrelated data") {
+		std::filesystem::create_directory_symlink(
+			external, harness.layout.active_catalog_root / "unrelated");
+	}
+	SECTION("the rollback directory is a link") {
+		std::filesystem::create_directory_symlink(
+			external, harness.layout.catalog_rollbacks_root);
+	}
+	SECTION("the replacement work directory is a link") {
+		std::filesystem::create_directory_symlink(
+			external,
+			harness.layout.operation_tmp_root / "catalog-replacement");
+	}
+	auto result = harness.use_case().replace_with_staged_import(
+		{.app_private_root			= harness.app_private_root,
+		 .staged_catalog_root		= source,
+		 .replacement_confirmed		= true,
+		 .degraded_import_confirmed = true},
+		harness.progress, harness.cancellation);
+	CHECK_FALSE(result.succeeded());
+	CHECK_FALSE(result.active_catalog_parked);
+	CHECK_FALSE(result.rollback_copy_created);
+	CHECK_FALSE(result.staged_catalog_moved);
+	CHECK(read_text(harness.layout.active_catalog_root / "data/items.jsonl")
+			  .find("old-item")
+		  != std::string::npos);
+	CHECK(read_text(external / "data/items.jsonl").find("external-item")
+		  != std::string::npos);
+}
+
+TEST_CASE(
+	"Rollback retention preserves the immediate previous catalog despite clock "
+	"changes",
+	"[b16][retention]") {
+	ReplacementHarness harness;
+	write_catalog_files(harness.layout.active_catalog_root, make_id("old"),
+						"old-item", "Old");
+	const auto source = harness.staged_root("incoming");
+	write_catalog_files(source, make_id("new"), "new-item", "New");
+	const auto future =
+		harness.layout.catalog_rollbacks_root / "p00000000000000900000-later";
+	const auto unrelated =
+		harness.layout.catalog_rollbacks_root / "external-folder";
+	write_text(future / "manifest.json", "previous copy");
+	write_text(unrelated / "notes.txt", "do not delete");
+	auto result = harness.use_case().replace_with_staged_import(
+		{.app_private_root		= harness.app_private_root,
+		 .staged_catalog_root	= source,
+		 .replacement_confirmed = true},
+		harness.progress, harness.cancellation);
+	REQUIRE(result.succeeded());
+	CHECK_FALSE(std::filesystem::exists(future));
+	CHECK(std::filesystem::exists(unrelated / "notes.txt"));
+	REQUIRE(result.rollback_copy_directory);
+	REQUIRE(std::filesystem::exists(*result.rollback_copy_directory
+									/ "manifest.json"));
+	CHECK(read_text(*result.rollback_copy_directory / "data/items.jsonl")
+			  .find("old-item")
+		  != std::string::npos);
+}
+
+TEST_CASE(
+	"A failed or uninitialized current catalog cannot displace the last usable "
+	"rollback",
+	"[b16][retention][recovery]") {
+	ReplacementHarness harness;
+	const auto& active = harness.layout.active_catalog_root;
+	const auto good =
+		harness.layout.catalog_rollbacks_root / "p00000000000000001000-good";
+	write_catalog_files(good, make_id("earlier"), "kept-item", "Keep this");
+	const auto staged = harness.staged_root("incoming");
+	write_catalog_files(staged, make_id("replacement"), "new-item", "New");
+	SECTION("the path provider created only media directories") {
+		std::filesystem::create_directories(active / "media/photos");
+	}
+	SECTION("the original catalog no longer has a readable manifest") {
+		write_catalog_files(active, make_id("bad"), "bad-item", "Unreadable");
+		write_text(active / "manifest.json", "{truncated");
+	}
+	SECTION("an invalid metadata layout prevents reopening") {
+		write_catalog_files(active, make_id("old"), "old-item", "Old");
+		std::filesystem::rename(active / "data/items.jsonl",
+								active / "items.dat");
+		std::filesystem::create_directory(active / "data/items.jsonl");
+	}
+	const auto result = harness.use_case().replace_with_staged_import(
+		{.app_private_root		= harness.app_private_root,
+		 .staged_catalog_root	= staged,
+		 .replacement_confirmed = true},
+		harness.progress, harness.cancellation);
+	REQUIRE(result.succeeded());
+	REQUIRE(result.rollback_copy_created);
+	CHECK_FALSE(result.rollback_retention_cleanup_attempted);
+	CHECK(has_diagnostic_code(result.diagnostics,
+							  "catalog-rollback-retention-deferred"));
+	CHECK(read_text(active / "data/items.jsonl").contains("new-item"));
+	REQUIRE(std::filesystem::is_regular_file(good / "manifest.json"));
+	CHECK(read_text(good / "data/items.jsonl").contains("kept-item"));
+}
+
+TEST_CASE("Replacement rejects runtime state introduced after review",
+		  "[b16][review]") {
+	ReplacementHarness harness;
+	const auto& active = harness.layout.active_catalog_root;
+	write_catalog_files(active, make_id("old"), "old-item", "Old");
+	const auto staged = harness.staged_root("incoming");
+	write_catalog_files(staged, make_id("new"), "new-item", "New");
+	write_text(staged / "recovery/startup/active-startup-attempt.json",
+			   "unexpected");
+	const auto result = harness.use_case().replace_with_staged_import(
+		{.app_private_root			= harness.app_private_root,
+		 .staged_catalog_root		= staged,
+		 .replacement_confirmed		= true,
+		 .degraded_import_confirmed = true},
+		harness.progress, harness.cancellation);
+	CHECK(result.failed());
+	CHECK_FALSE(result.critical_section_entered);
+	CHECK(read_text(active / "data/items.jsonl").contains("old-item"));
+	CHECK(std::filesystem::is_regular_file(
+		staged / "recovery/startup/active-startup-attempt.json"));
+}
+
+TEST_CASE("A confirmation applies only to the reviewed catalog and counts",
+		  "[b16][review]") {
+	using namespace shuba;
+	ReplacementHarness harness;
+	const auto& active = harness.layout.active_catalog_root;
+	write_catalog_files(active, make_id("old"), "old-item", "Old");
+	const auto staged = harness.staged_root("incoming");
+	write_catalog_files(staged, make_id("new"), "new-item", "New");
+	const auto reviewed =
+		catalog::validate_staged_catalog(staged, harness.clock.now());
+	REQUIRE(reviewed.import_allowed());
+	SECTION("a different catalog with identical counts") {
+		write_catalog_files(staged, make_id("other"), "new-item", "New");
+	}
+	SECTION("an item was removed") {
+		write_text(staged / "data/items.jsonl", "");
+	}
+	SECTION("an unreadable line appeared") {
+		write_text(staged / "data/items.jsonl",
+				   item_row("new-item", "New") + "\n{bad\n");
+	}
+	const auto result = harness.use_case().replace_with_staged_import(
+		{.app_private_root			= harness.app_private_root,
+		 .staged_catalog_root		= staged,
+		 .replacement_confirmed		= true,
+		 .degraded_import_confirmed = true,
+		 .reviewed_catalog			= reviewed.review_summary()},
+		harness.progress, harness.cancellation);
+	REQUIRE(result.failed());
+	CHECK(result.review_expired);
+	CHECK(has_diagnostic_code(result.diagnostics,
+							  "catalog-replacement-review-changed"));
+	CHECK_FALSE(result.critical_section_entered);
+	CHECK(read_text(active / "data/items.jsonl").contains("old-item"));
+}
+
+TEST_CASE(
+	"A clean extraction still requires acknowledgement when diagnostic files "
+	"were omitted",
+	"[b16][review]") {
+	using namespace shuba;
+	ReplacementHarness harness;
+	const auto& active = harness.layout.active_catalog_root;
+	write_catalog_files(active, make_id("old"), "old-item", "Old");
+	const auto staged = harness.staged_root("incoming");
+	write_catalog_files(staged, make_id("new"), "new-item", "New");
+	auto reviewed =
+		catalog::validate_staged_catalog(staged, harness.clock.now());
+	REQUIRE_FALSE(reviewed.explicit_warning_required());
+	reviewed.runtime_files_excluded = true;
+	REQUIRE(reviewed.explicit_warning_required());
+	const auto confirm = [&](bool acknowledged) {
+		return harness.use_case().replace_with_staged_import(
+			{.app_private_root			= harness.app_private_root,
+			 .staged_catalog_root		= staged,
+			 .replacement_confirmed		= true,
+			 .degraded_import_confirmed = acknowledged,
+			 .reviewed_catalog			= reviewed.review_summary()},
+			harness.progress, harness.cancellation);
+	};
+	auto result = confirm(false);
+	REQUIRE(result.failed());
+	CHECK_FALSE(result.review_expired);
+	CHECK(has_diagnostic_code(result.diagnostics,
+							  "degraded-import-not-confirmed"));
+	CHECK(read_text(active / "data/items.jsonl").contains("old-item"));
+	REQUIRE(confirm(true).succeeded());
+	CHECK(read_text(active / "data/items.jsonl").contains("new-item"));
 }

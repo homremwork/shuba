@@ -7,6 +7,7 @@
 #include "UI/Session/CatalogSessionState.hpp"
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <string>
@@ -64,6 +65,18 @@ struct CatalogRecoveryUiSummary final {
 	GuardedCatalogSessionLoadRequest request);
 [[nodiscard]] CatalogSessionState reload_catalog_session(
 	CatalogSessionState session);
+// After a successful commit, rebuild from the accepted in-memory records
+// on the normal path. Re-read degraded metadata to refresh diagnostic line
+// numbers and preserve unrelated recovery evidence.
+void refresh_catalog_after_commit(
+	CatalogSessionState& state,
+	const std::filesystem::path& active_catalog_root);
+[[nodiscard]] std::string recovery_technical_line(
+	const persistence::JsonlDiagnostic& issue);
+[[nodiscard]] std::string recovery_technical_line(
+	const core::Diagnostic& issue);
+[[nodiscard]] std::string recovery_technical_line(
+	const catalog::DerivedDiagnostic& issue);
 [[nodiscard]] CatalogRecoveryUiSummary make_recovery_ui_summary(
-	const CatalogSessionState& session);
+	const CatalogSessionState& session, bool include_technical_details = true);
 }	 // namespace shuba::ui

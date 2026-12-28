@@ -4,7 +4,7 @@ function shuba_host_jxl_usage
     printf '%s\n' \
         'Usage: tools/ci/build-libjxl-host.fish [OPTION]' \
         '' \
-        'Build or validate the fingerprinted libjxl 0.12 host installation.' \
+        'Build or validate the fingerprinted libjxl 0.13 host installation.' \
         '' \
         'Options:' \
         '  --clean               rebuild the owned build and install trees' \
@@ -15,8 +15,8 @@ function shuba_host_jxl_usage
 end
 
 function shuba_host_jxl_initialize
-    set --global shuba_host_jxl_release_version 0.12.0
-    set --global shuba_host_jxl_release_commit a7a9c787341cf703dede03c2009fa460cae5e5df
+    set --global shuba_host_jxl_release_version 0.13.0
+    set --global shuba_host_jxl_release_commit 5a7da83447212fe4900fc29ce97430b881caa67e
     set --global shuba_host_jxl_stamp_schema 1
     set --global shuba_host_jxl_output_schema 1
     set --global shuba_host_jxl_definitions \
@@ -109,7 +109,7 @@ function shuba_host_jxl_validate_sources
         if test $shuba_path = third_party/libjxl
             if test $shuba_commit != $shuba_host_jxl_release_commit
                 rm -f -- $shuba_inventory
-                shuba_fail 'host libjxl is not at the required v0.12.0 commit'
+                shuba_fail 'host libjxl is not at the required v0.13.0 commit'
                 return 1
             end
             set shuba_root_found true
@@ -186,7 +186,7 @@ function shuba_host_jxl_validate_outputs
     set --local shuba_version (env PKG_CONFIG_PATH=$shuba_pc_path PKG_CONFIG_LIBDIR=$shuba_pc_path \
         $shuba_host_jxl_pkg_config --modversion libjxl libjxl_threads); or return 1
     if test (count $shuba_version) -ne 2; or test $shuba_version[1] != $shuba_host_jxl_release_version; or test $shuba_version[2] != $shuba_host_jxl_release_version
-        shuba_fail 'host-libjxl pkg-config versions differ from v0.12.0'
+        shuba_fail 'host-libjxl pkg-config versions differ from v0.13.0'
         return 1
     end
     set --local shuba_pc_prefix (env PKG_CONFIG_PATH=$shuba_pc_path PKG_CONFIG_LIBDIR=$shuba_pc_path \
@@ -196,7 +196,7 @@ function shuba_host_jxl_validate_outputs
         return 1
     end
     set --local shuba_smoke_root (mktemp --directory /tmp/shuba-host-jxl-smoke.XXXXXX); or return 1
-    printf '%s\n' '#include <jxl/decode.h>' 'int main() { return JxlDecoderVersion() == 12000 ? 0 : 1; }' >$shuba_smoke_root/main.cpp
+    printf '%s\n' '#include <jxl/decode.h>' 'int main() { return JxlDecoderVersion() == 13000 ? 0 : 1; }' >$shuba_smoke_root/main.cpp
     set --local shuba_flag_line (env PKG_CONFIG_PATH=$shuba_pc_path PKG_CONFIG_LIBDIR=$shuba_pc_path \
         $shuba_host_jxl_pkg_config --static --cflags --libs libjxl libjxl_threads | string collect); or begin
         rm -rf -- $shuba_smoke_root

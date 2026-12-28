@@ -9,6 +9,7 @@
 #include "UI/Session/CatalogSessionState.hpp"
 
 #include <filesystem>
+#include <optional>
 #include <vector>
 
 namespace shuba::ui {
@@ -75,6 +76,7 @@ struct BackupImportReplacementSessionRequest final {
 	bool degraded_import_confirmed{};
 	catalog::CatalogReplacementFaultMode fault_mode{
 		catalog::CatalogReplacementFaultMode::None};
+	std::optional<catalog::CatalogReviewSummary> reviewed_catalog;
 };
 
 struct BackupImportReplacementSessionResult final {

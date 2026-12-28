@@ -85,6 +85,29 @@ TEST_CASE("B06 JSONL loader skips corrupted and duplicate item lines",
 	REQUIRE(has_code(loaded.diagnostics, "blank_line"));
 }
 
+TEST_CASE("B06 a damaged row cannot hide records or block later valid rows",
+		  "[b06][jsonl][loader][recovery]") {
+	using namespace shuba::persistence;
+	const auto first  = item_row("item-a", "First");
+	const auto last	  = item_row("item-b", "After damage");
+	const auto joined = item_row("item-c", "Missing newline") + last;
+	const auto invalid_extra =
+		first.substr(0, first.size() - 1) + R"(,"future":{"list":[true,]}})";
+	const auto loaded = load_item_jsonl("  " + first + " \t\r\n" + joined + "\n"
+										+ invalid_extra + "\n" + last);
+
+	REQUIRE(loaded.records.size() == 2);
+	REQUIRE(loaded.records.front().record.id.value() == "item-a");
+	REQUIRE(loaded.records.back().record.id.value() == "item-b");
+	REQUIRE(loaded.quarantine_entries.size() == 2);
+	REQUIRE(loaded.quarantine_entries[0].raw == joined);
+	REQUIRE(loaded.quarantine_entries[0].line == 2);
+	REQUIRE(loaded.quarantine_entries[1].raw == invalid_extra);
+	REQUIRE(loaded.quarantine_entries[1].line == 3);
+	for (const auto& entry : loaded.quarantine_entries)
+		REQUIRE(entry.code == "json_parse_failed");
+}
+
 TEST_CASE("B06 JSONL loader accepts CRLF and final records without newline",
 		  "[b06][jsonl][loader]") {
 	using namespace shuba::persistence;
@@ -223,4 +246,30 @@ TEST_CASE(
 	const auto empty_quarantine = write_quarantine_jsonl({});
 	REQUIRE(empty_quarantine.succeeded());
 	REQUIRE(empty_quarantine.text.empty());
+}
+
+TEST_CASE("B06 metadata rewrites only accept the original rejected rows",
+		  "[recovery][edit]") {
+	using namespace shuba::persistence;
+	const auto original = load_item_jsonl("bad item\n{}\n");
+	REQUIRE(original.quarantine_entries.size() == 2U);
+	auto retained	   = original.quarantine_entries;
+	const auto written = write_item_jsonl({}, retained);
+	REQUIRE(written.succeeded());
+	CHECK(written.text == "bad item\n{}\n");
+	const auto reopened = load_item_jsonl(written.text);
+	CHECK(
+		matches_retained_quarantine(reopened.quarantine_entries, retained, 0));
+	CHECK_FALSE(
+		matches_retained_quarantine(reopened.quarantine_entries, retained, 1));
+	CHECK_FALSE(
+		matches_retained_quarantine(reopened.quarantine_entries, {}, 0));
+	CHECK_FALSE(write_photo_jsonl({}, retained).succeeded());
+	CHECK_FALSE(write_storage_jsonl({}, retained).succeeded());
+
+	retained[0].raw = "bad item changed";
+	CHECK_FALSE(
+		matches_retained_quarantine(reopened.quarantine_entries, retained, 0));
+	retained[0].raw = "bad item\ninjected";
+	CHECK_FALSE(write_item_jsonl({}, retained).succeeded());
 }

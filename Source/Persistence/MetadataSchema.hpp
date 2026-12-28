@@ -136,6 +136,7 @@ struct ManifestRecord final {
 
 struct JpegExportSettings final {
 	int quality{90};
+	UnknownFields unknown_fields;
 
 	friend bool operator==(const JpegExportSettings&,
 						   const JpegExportSettings&) = default;
@@ -145,6 +146,7 @@ struct SettingsRecord final {
 	int schema_version{first_catalog_schema_version};
 	std::string default_currency{"BYN"};
 	JpegExportSettings jpeg_export;
+	UnknownFields unknown_fields;
 
 	friend bool operator==(const SettingsRecord&,
 						   const SettingsRecord&) = default;

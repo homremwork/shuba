@@ -30,7 +30,9 @@ Use the project formatting configuration in [`.clang-format`](../.clang-format) 
 
 ## Host builds and tests
 
-The checked-in CI presets are the reproducible default for a complete host gate. They require Linux, Ninja, GNU C++, Catch2, gettext, pkg-config, and a validated libjxl 0.12 prefix. CI creates that prefix with [`build-libjxl-host.fish`](../tools/ci/build-libjxl-host.fish:1).
+The checked-in CI presets are the reproducible default for a complete host gate. They require Linux, Ninja, GNU C++, gettext, pkg-config, and a validated libjxl 0.13 prefix. CI creates that prefix with [`build-libjxl-host.fish`](../tools/ci/build-libjxl-host.fish:1).
+
+Host tests use Catch2 3.16.1. CMake looks for that exact version locally, then downloads its checksum-verified source archive on first configure. For an offline build, point `FETCHCONTENT_SOURCE_DIR_CATCH2` at an unpacked copy or use `-DSHUBA_USE_SYSTEM_CATCH2=ON` with an installed Catch2 3. Android builds do not need Catch2.
 
 For an ordinary local build, configure a separate ignored directory using the same relevant options as the change. A baseline example is:
 
@@ -42,7 +44,7 @@ cmake --build build/local-host --target shuba_headless_tests
 ctest --test-dir build/local-host --output-on-failure
 ```
 
-The real JPEG XL codec tests are enabled by default through [`SHUBA_ENABLE_REAL_JPEG_XL_CODEC_TESTS`](../CMakeLists.txt:14). They require `libjxl >= 0.12.0`; if the system does not provide a suitable host package, use the same fingerprinted host builder as CI instead of lowering the requirement.
+The real JPEG XL codec tests are enabled by default through [`SHUBA_ENABLE_REAL_JPEG_XL_CODEC_TESTS`](../CMakeLists.txt:14). They require `libjxl >= 0.13.0`; if the system does not provide a suitable host package, use the same fingerprinted host builder as CI instead of lowering the requirement.
 
 For the closest CI-equivalent host lane, first build or validate the prefix and then use the presets:
 
@@ -61,9 +63,17 @@ ctest --preset ci-host
 
 Run focused test names while developing, but do not close changes to shared contracts without the relevant full lane. Test filenames preserve historical block prefixes only as stable names; their present meaning is determined by the test content.
 
+### Verifying a guided workflow
+
+On a new debug installation the [demo catalog](../Assets/Demo/README.md) includes four working photos, two missing photos and a broken storage link. Exercise both working and unavailable previews. The release startup path initializes an empty catalog. Existing catalogs keep their own data when switching builds.
+
+The `[guide]` tests exercise the production renderer in English and Russian. Run them with `build/ci/ci-host/tests/shuba_headless_tests "[guide]"` after building the host preset. The shell integration tests use a fresh temporary catalog, traverse each chapter and compare the files before and after the walkthrough. They run in configurations with the real JPEG XL codec enabled.
+
+When a workflow changes, keep the target on the relevant control, check its instructions in both languages and adjust the example state in [`GuideExample.cpp`](../Source/UI/Guide/GuideExample.cpp) if necessary. Check a narrow portrait screen, a short landscape screen and Back from a form with unsaved edits. Demo builds open the walkthrough from **?** or **More → All guides**.
+
 ## Static analysis and sanitizers
 
-The `shuba_static_checks` target runs the project Cppcheck and Clang-Tidy targets against owned [`Source`](../Source) and [`tests`](../tests) translation units. The analyzer profile deliberately has narrow documented suppressions for third-party/tool limitations; do not add broad suppressions to silence new project findings.
+The `shuba_static_checks` target runs Cppcheck and Clang-Tidy on project code. Clang-Tidy uses the host compilation database and all dependency headers. Cppcheck scans [`Source`](../Source) and [`tests`](../tests) directly in C++23 mode, including Android branches. Passing the full dependency include path can cause Cppcheck to skip whole translation units when parsing library macros. Its [Catch2 model](../tools/ci/catch2.cfg) keeps assertions and test sections visible. A [coverage check](../tools/ci/CheckCppcheckCoverage.cmake) first verifies that four intentional array errors are detected in a build-only fixture. Keep that model up to date when adopting new test macros. Document any necessary suppressions at the affected lines.
 
 The ASAN lane retains leak detection. Its sole LeakSanitizer exception is [`lsan-juce-fontconfig.supp`](../tools/ci/lsan-juce-fontconfig.supp), which matches only JUCE 9's Linux `FreeTypeTypeface::fromPattern` fallback path. It is active only for ASAN CTest runs and its expected-failure probe verifies that unrelated project leaks still fail. Reassess and remove it for any JUCE/font-backend change, upstream cleanup, or new allocation path; never replace it with `detect_leaks=0` or a broad library-level rule.
 
@@ -140,7 +150,7 @@ fish --no-config tools/ci/run-release-tool-tests.fish --hermetic
 fish --no-config tools/ci/run-release-tool-tests.fish --generated
 ```
 
-ThinLTO is not an active fallback or optional local switch. JUCE 9.0.1's Android exporter emits bare `-flto`; the pinned NDK Clang 21 lowers that spelling to full LTO rather than ThinLTO. Do not label it ThinLTO, add generated-file patches, or re-enable it without a new authority decision and complete pinned-toolchain evidence.
+ThinLTO is not an active fallback or optional local switch. JUCE 9.0.7's Android exporter emits bare `-flto`; the pinned NDK Clang 21 lowers that spelling to full LTO rather than ThinLTO. Do not label it ThinLTO, add generated-file patches, or re-enable it without a new authority decision and complete pinned-toolchain evidence.
 
 A host test pass cannot prove Android picker behavior, provider behavior, media responsiveness, safe-area layout, install/upgrade behavior, or runtime resource rendering. Device validation is required for a change that touches those boundaries; record device/API, tested APK identity, steps, expected/actual outcome, and safe screenshots/logs.
 

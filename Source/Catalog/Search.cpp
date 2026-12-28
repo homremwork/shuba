@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <map>
 #include <set>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -19,7 +20,7 @@ struct OriginalSearchText final {
 struct MatchEvaluation final {
 	bool matched{};
 	SearchMatchTier tier{SearchMatchTier::OtherText};
-	std::string summary;
+	std::string_view summary;
 };
 
 struct ScoredSearchResult final {
@@ -431,16 +432,21 @@ void append_item_detail_text(std::string& detail,
 	return true;
 }
 
-[[nodiscard]] bool contains_stable_identifier(
-	const std::vector<core::StableIdentifier>& identifiers,
-	const core::StableIdentifier& id) {
-	return std::ranges::any_of(identifiers,
-							   [id](const core::StableIdentifier& candidate) {
-		return candidate == id;
-	});
+using StorageScope = std::span<const core::StableIdentifier>;
+
+[[nodiscard]] StorageScope nested_storage_scope(
+	const SearchIndex& index, const CatalogSearchFilters& filters) {
+	if (!filters.storage_id || !filters.include_nested_storage
+		|| filters.storage_unassigned_only)
+		return {};
+	const auto found = index.nested_storage_descendants_by_id.find(
+		filters.storage_id->value());
+	if (found == index.nested_storage_descendants_by_id.end())
+		return {};
+	return found->second;
 }
 
-[[nodiscard]] bool matches_storage_filter(const SearchIndex& index,
+[[nodiscard]] bool matches_storage_filter(StorageScope descendants,
 										  const ItemSearchDocument& document,
 										  const CatalogSearchFilters& filters) {
 	if (filters.storage_unassigned_only)
@@ -450,19 +456,10 @@ void append_item_detail_text(std::string& detail,
 	if (document.projection.broken_storage_reference
 		|| !document.projection.storage_id)
 		return false;
-	if (*document.projection.storage_id == *filters.storage_id)
-		return true;
-	if (!filters.include_nested_storage)
-		return false;
-
-	const std::map<std::string,
-				   std::vector<core::StableIdentifier>>::const_iterator found =
-		index.nested_storage_descendants_by_id.find(
-			filters.storage_id->value());
-	if (found == index.nested_storage_descendants_by_id.end())
-		return false;
-	return contains_stable_identifier(found->second,
-									  *document.projection.storage_id);
+	const auto& id = *document.projection.storage_id;
+	return id == *filters.storage_id
+		   || std::ranges::binary_search(descendants, id.view(), {},
+										 &core::StableIdentifier::view);
 }
 
 [[nodiscard]] bool matches_photo_presence_filter(
@@ -483,14 +480,14 @@ void append_item_detail_text(std::string& detail,
 }
 
 [[nodiscard]] bool matches_item_filters(
-	const SearchIndex& index, const ItemSearchDocument& document,
+	StorageScope descendants, const ItemSearchDocument& document,
 	const CatalogSearchFilters& filters,
 	const std::set<std::string>& normalized_categories,
 	const std::set<domain::ItemStatus>& statuses) {
 	return matches_normalized_value_filter(document.category,
 										   normalized_categories)
 		   && matches_status_and_archive_filter(document, filters, statuses)
-		   && matches_storage_filter(index, document, filters)
+		   && matches_storage_filter(descendants, document, filters)
 		   && matches_photo_presence_filter(document.projection.photo_presence,
 											filters.photo_presence);
 }
@@ -573,7 +570,7 @@ void append_item_detail_text(std::string& detail,
 		.record_id	   = document.projection.id,
 		.display_title = document.projection.display_name,
 		.subtitle	   = document.category + " · "
-						 + std::string{domain::to_string(document.status)},
+					+ std::string{domain::to_string(document.status)},
 		.location_text = item_location_result_text(document.projection),
 		.category	   = document.category,
 		.item_status   = document.status,
@@ -582,7 +579,7 @@ void append_item_detail_text(std::string& detail,
 			document.projection.representative_usable_photo_id,
 		.warnings		= item_warning_markers(document),
 		.photo_presence = document.projection.photo_presence,
-		.match_summary	= match.summary,
+		.match_summary	= std::string{match.summary},
 		.match_tier		= match.tier};
 }
 
@@ -597,12 +594,12 @@ void append_item_detail_text(std::string& detail,
 [[nodiscard]] SearchResult make_storage_result(
 	const StorageSearchDocument& document, const MatchEvaluation& match) {
 	return SearchResult{
-		.type					  = SearchResultType::Storage,
-		.record_id				  = document.projection.id,
-		.display_title			  = document.projection.display_name,
-		.subtitle				  = document.storage_type + " · "
-									+ std::string{domain::to_string(
-										document.projection.lifecycle_status)},
+		.type		   = SearchResultType::Storage,
+		.record_id	   = document.projection.id,
+		.display_title = document.projection.display_name,
+		.subtitle	   = document.storage_type + " · "
+					+ std::string{domain::to_string(
+						document.projection.lifecycle_status)},
 		.location_text			  = storage_location_result_text(document),
 		.storage_type			  = document.storage_type,
 		.storage_lifecycle_status = document.projection.lifecycle_status,
@@ -614,7 +611,7 @@ void append_item_detail_text(std::string& detail,
 		.direct_child_count = document.projection.direct_child_count,
 		.direct_item_count	= document.projection.direct_item_count,
 		.nested_item_count	= document.projection.nested_item_count,
-		.match_summary		= match.summary,
+		.match_summary		= std::string{match.summary},
 		.match_tier			= match.tier};
 }
 
@@ -650,37 +647,33 @@ void append_item_detail_text(std::string& detail,
 
 [[nodiscard]] bool compare_scored_results(const ScoredSearchResult& left,
 										  const ScoredSearchResult& right,
-										  bool archived_only,
+										  SearchOrder order, bool archived_only,
 										  bool prefer_photos) {
-	if (left.result.match_tier != right.result.match_tier)
-		return left.result.match_tier < right.result.match_tier;
-	if (!archived_only && left.archived != right.archived)
-		return !left.archived;
-	if (prefer_photos
-		&& left.has_representative_photo != right.has_representative_photo)
-		return left.has_representative_photo;
-	if (left.updated_at != right.updated_at)
-		return left.updated_at > right.updated_at;
+	if (order == SearchOrder::BestMatch) {
+		if (left.result.match_tier != right.result.match_tier)
+			return left.result.match_tier < right.result.match_tier;
+		if (!archived_only && left.archived != right.archived)
+			return !left.archived;
+		if (prefer_photos
+			&& left.has_representative_photo != right.has_representative_photo)
+			return left.has_representative_photo;
+	}
+	if (order != SearchOrder::Name && left.updated_at != right.updated_at)
+		return order == SearchOrder::OldestUpdated
+				   ? left.updated_at < right.updated_at
+				   : left.updated_at > right.updated_at;
 	if (left.normalized_title != right.normalized_title)
 		return left.normalized_title < right.normalized_title;
 	return left.stable_id < right.stable_id;
 }
 
-void sort_item_results(std::vector<ScoredSearchResult>& results,
-					   bool archived_only) {
-	std::ranges::sort(results,
-					  [archived_only](const ScoredSearchResult& left,
-									  const ScoredSearchResult& right) {
-		return compare_scored_results(left, right, archived_only, true);
-	});
-}
-
-void sort_storage_results(std::vector<ScoredSearchResult>& results,
-						  bool archived_only) {
-	std::ranges::sort(results,
-					  [archived_only](const ScoredSearchResult& left,
-									  const ScoredSearchResult& right) {
-		return compare_scored_results(left, right, archived_only, false);
+void sort_results(std::vector<ScoredSearchResult>& results, SearchOrder order,
+				  SearchResultType group, bool archived_only = false) {
+	std::ranges::sort(results, [order, group, archived_only](
+								   const ScoredSearchResult& left,
+								   const ScoredSearchResult& right) {
+		return compare_scored_results(left, right, order, archived_only,
+									  group == SearchResultType::Item);
 	});
 }
 
@@ -849,10 +842,46 @@ SearchIndex build_search_index(const CatalogRepositoryState& state) {
 	return index;
 }
 
-CatalogSearchResultSet search_catalog(const SearchIndex& index,
-									  std::string_view query,
-									  const CatalogSearchFilters& filters,
-									  CatalogSearchOptions options) {
+namespace {
+struct QuerySummary final {
+	bool empty{};
+	bool archived_only{};
+};
+
+struct MatchingRows final {
+	std::vector<ScoredSearchResult> items;
+	std::vector<ScoredSearchResult> storages;
+
+	void operator()(const ItemSearchDocument& document,
+					const MatchEvaluation& match) {
+		items.push_back(
+			score_item_result(document, make_item_result(document, match)));
+	}
+
+	void operator()(const StorageSearchDocument& document,
+					const MatchEvaluation& match) {
+		storages.push_back(score_storage_result(
+			document, make_storage_result(document, match)));
+	}
+
+	[[nodiscard]] CatalogSearchResultSet sorted(SearchOrder order,
+												QuerySummary summary) {
+		sort_results(items, order, SearchResultType::Item,
+					 summary.archived_only);
+		sort_results(storages, order, SearchResultType::Storage);
+		const auto total = items.size() + storages.size();
+		return {.item_results	 = strip_scores(std::move(items)),
+				.storage_results = strip_scores(std::move(storages)),
+				.query_is_empty	 = summary.empty,
+				.total_count	 = total};
+	}
+};
+
+QuerySummary visit_catalog_matches(const SearchIndex& index,
+								   std::string_view query,
+								   const CatalogSearchFilters& filters,
+								   CatalogSearchOptions options,
+								   auto&& accept) {
 	const std::string normalized_query = normalize_search_text(query);
 	const std::vector<std::string> tokens =
 		tokenize_normalized_search_text(normalized_query);
@@ -862,21 +891,18 @@ CatalogSearchResultSet search_catalog(const SearchIndex& index,
 	const std::set<domain::ItemStatus> statuses =
 		effective_item_status_filter(filters);
 
-	std::vector<ScoredSearchResult> item_results;
+	const auto descendants = nested_storage_scope(index, filters);
 	for (const ItemSearchDocument& document : index.items) {
-		if (!matches_item_filters(index, document, filters,
+		if (!matches_item_filters(descendants, document, filters,
 								  normalized_categories, statuses))
 			continue;
 		const MatchEvaluation match = evaluate_document_match(
 			document.normalized_text, normalized_query, tokens);
 		if (!match.matched)
 			continue;
-		item_results.push_back(
-			score_item_result(document, make_item_result(document, match)));
+		accept(document, match);
 	}
-	sort_item_results(item_results, item_archived_only(statuses));
 
-	std::vector<ScoredSearchResult> storage_results;
 	const bool suppress_storage_results =
 		has_item_specific_filter(filters, statuses);
 	if (!suppress_storage_results
@@ -889,31 +915,23 @@ CatalogSearchResultSet search_catalog(const SearchIndex& index,
 				document.normalized_text, normalized_query, tokens);
 			if (!match.matched)
 				continue;
-			storage_results.push_back(score_storage_result(
-				document, make_storage_result(document, match)));
+			accept(document, match);
 		}
 	}
-	sort_storage_results(storage_results, false);
-
-	CatalogSearchResultSet result{
-		.item_results	 = strip_scores(std::move(item_results)),
-		.storage_results = strip_scores(std::move(storage_results)),
-		.query_is_empty	 = query_is_empty};
-	result.total_count =
-		result.item_results.size() + result.storage_results.size();
-	return result;
+	return {.empty		   = query_is_empty,
+			.archived_only = item_archived_only(statuses)};
 }
 
-CatalogSearchResultSet search_storages(const SearchIndex& index,
-									   std::string_view query,
-									   const StorageSearchFilters& filters) {
+QuerySummary visit_storage_matches(const SearchIndex& index,
+								   std::string_view query,
+								   const StorageSearchFilters& filters,
+								   auto&& accept) {
 	const std::string normalized_query = normalize_search_text(query);
 	const std::vector<std::string> tokens =
 		tokenize_normalized_search_text(normalized_query);
 	const std::set<std::string> normalized_storage_types =
 		normalized_filter_values(filters.storage_types);
 
-	std::vector<ScoredSearchResult> storage_results;
 	for (const StorageSearchDocument& document : index.storages) {
 		if (!matches_storage_search_filters(document, filters,
 											normalized_storage_types))
@@ -922,15 +940,48 @@ CatalogSearchResultSet search_storages(const SearchIndex& index,
 			document.normalized_text, normalized_query, tokens);
 		if (!match.matched)
 			continue;
-		storage_results.push_back(score_storage_result(
-			document, make_storage_result(document, match)));
+		accept(document, match);
 	}
-	sort_storage_results(storage_results, false);
+	return {.empty = normalized_query.empty()};
+}
+}	 // namespace
 
-	CatalogSearchResultSet result{
-		.storage_results = strip_scores(std::move(storage_results)),
-		.query_is_empty	 = normalized_query.empty()};
-	result.total_count = result.storage_results.size();
-	return result;
+CatalogSearchResultSet search_catalog(const SearchIndex& index,
+									  std::string_view query,
+									  const CatalogSearchFilters& filters,
+									  CatalogSearchOptions options) {
+	MatchingRows rows;
+	const auto summary =
+		visit_catalog_matches(index, query, filters, options, rows);
+	return rows.sorted(options.order, summary);
+}
+
+CatalogSearchResultSet search_storages(const SearchIndex& index,
+									   std::string_view query,
+									   const StorageSearchFilters& filters) {
+	MatchingRows rows;
+	const auto summary = visit_storage_matches(index, query, filters, rows);
+	return rows.sorted(filters.order, summary);
+}
+
+std::uint64_t count_catalog_matches(const SearchIndex& index,
+									std::string_view query,
+									const CatalogSearchFilters& filters,
+									CatalogSearchOptions options) {
+	std::uint64_t count{};
+	visit_catalog_matches(
+		index, query, filters, options,
+		[&](const auto&, const MatchEvaluation&) { ++count; });
+	return count;
+}
+
+std::uint64_t count_storage_matches(const SearchIndex& index,
+									std::string_view query,
+									const StorageSearchFilters& filters) {
+	std::uint64_t count{};
+	visit_storage_matches(
+		index, query, filters,
+		[&](const auto&, const MatchEvaluation&) { ++count; });
+	return count;
 }
 }	 // namespace shuba::catalog

@@ -1,13 +1,13 @@
 #include "Persistence/MetadataSchema.hpp"
 #include "Platform/JuceHashing.hpp"
 #include "Platform/LinuxFakes.hpp"
+#include "TemporaryDirectory.hpp"
 #include "UI/Session/CatalogStartupSession.hpp"
 #include "UI/Session/EntityEditSession.hpp"
 #include "UI/Session/PhotoSession.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -15,7 +15,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -27,40 +26,7 @@ namespace {
 	return *identifier;
 }
 
-class TemporaryDirectory final {
-public:
-	explicit TemporaryDirectory(std::string leaf_prefix)
-		: root_path(std::filesystem::temp_directory_path()
-					/ (std::move(leaf_prefix) + "-"
-					   + std::to_string(std::chrono::steady_clock::now()
-											.time_since_epoch()
-											.count()))) {
-		reset();
-	}
-
-	TemporaryDirectory(const TemporaryDirectory&)			 = delete;
-	TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
-
-	~TemporaryDirectory() {
-		std::error_code ignored;
-		std::filesystem::remove_all(root_path, ignored);
-	}
-
-	[[nodiscard]] const std::filesystem::path& path() const noexcept {
-		return root_path;
-	}
-
-private:
-	void reset() {
-		if (!root_path.filename().string().starts_with("shuba-b21-"))
-			throw std::logic_error{"unsafe B21 temporary directory name"};
-
-		std::filesystem::remove_all(root_path);
-		std::filesystem::create_directories(root_path);
-	}
-
-	std::filesystem::path root_path;
-};
+using shuba::test_support::TemporaryDirectory;
 
 void write_text(const std::filesystem::path& path, std::string_view text) {
 	std::filesystem::create_directories(path.parent_path());
@@ -107,7 +73,7 @@ fingerprint_service() {
 	shuba::ui::CatalogSessionState session,
 	shuba::platform::ScriptedIdentifierSource& identifiers,
 	shuba::core::OperationGate& gate,
-	shuba::platform::LinuxFakeContentStagingService& staging,
+	shuba::platform::ContentStagingService& staging,
 	std::vector<shuba::platform::ContentSourceDescriptor> sources) {
 	return shuba::ui::PendingPhotoStagingRequest{
 		.current_session	 = std::move(session),
@@ -343,7 +309,7 @@ TEST_CASE(
 	write_text(blocked_path / "child" / "marker.txt", "blocked");
 
 	shuba::ui::PendingPhotoCleanupResult cleanup =
-		shuba::ui::cleanup_pending_photo_sources(staged.sources);
+		shuba::ui::cleanup_pending_photo_sources(staged.sources, session);
 
 	REQUIRE(cleanup.failed());
 	REQUIRE(cleanup.cleanup_attempt_count == 2U);
@@ -496,7 +462,7 @@ TEST_CASE("B21 pending item photos survive item save validation failure") {
 	REQUIRE(session.repository.items.empty());
 }
 
-TEST_CASE("B21 pending item edit save can make selected staged photo main") {
+TEST_CASE("B21 pending item save can make selected staged photo main") {
 	TemporaryDirectory temporary{"shuba-b21-item-edit-staged-main"};
 	shuba::platform::LinuxFakePathProvider path_provider{temporary.path()};
 	shuba::platform::ScriptedIdentifierSource identifiers;
@@ -508,18 +474,25 @@ TEST_CASE("B21 pending item edit save can make selected staged photo main") {
 		load_session(path_provider, identifiers, clock);
 
 	identifiers.script_stable_identifier("item-b21-edit-staged-main");
-	identifiers.script_operation_identifier(
-		"operation-b21-create-item-edit-staged-main");
-	shuba::ui::EntityEditResult item_saved = shuba::ui::save_item_draft(
-		shuba::ui::EntityEditRequest{.current_session	   = session,
-									 .identifiers		   = identifiers,
-									 .clock				   = clock,
-									 .create_previous_copy = false},
-		shuba::ui::ItemDraft{.display_name		   = "Editable item",
-							 .category			   = "Testing",
-							 .warning_acknowledged = true});
-	REQUIRE(item_saved.succeeded());
-	session = item_saved.session;
+	std::optional<shuba::core::StableIdentifier> existing;
+	SECTION("existing owner") {
+		identifiers.script_operation_identifier(
+			"operation-b21-create-item-edit-staged-main");
+		shuba::ui::EntityEditResult item_saved = shuba::ui::save_item_draft(
+			shuba::ui::EntityEditRequest{.current_session	   = session,
+										 .identifiers		   = identifiers,
+										 .clock				   = clock,
+										 .create_previous_copy = false},
+			shuba::ui::ItemDraft{.display_name		   = "Editable item",
+								 .category			   = "Testing",
+								 .warning_acknowledged = true});
+		REQUIRE(item_saved.succeeded());
+		session	 = item_saved.session;
+		existing = make_id("item-b21-edit-staged-main");
+	}
+	SECTION("new owner") {
+		REQUIRE(session.repository.items.empty());
+	}
 
 	const std::filesystem::path source_a = temporary.path() / "main-a.jpg";
 	const std::filesystem::path source_b = temporary.path() / "main-b.jpg";
@@ -567,13 +540,12 @@ TEST_CASE("B21 pending item edit save can make selected staged photo main") {
 				.fingerprint_service = fingerprint_service(),
 				.decode_service		 = decoder,
 				.photo_codec		 = codec,
-				.draft =
-					shuba::ui::ItemDraft{
-						.existing_id  = make_id("item-b21-edit-staged-main"),
-						.display_name = "Editable item renamed",
-						.category	  = "Testing",
-						.warning_acknowledged = true},
-				.pending_sources		   = staged.sources,
+				.draft			 = shuba::ui::ItemDraft{.existing_id = existing,
+														.display_name =
+													"Editable item renamed",
+														.category			  = "Testing",
+														.warning_acknowledged = true},
+				.pending_sources = staged.sources,
 				.main_pending_source_index = 1U,
 				.create_previous_copy	   = false},
 			progress, cancellation);
@@ -595,6 +567,8 @@ TEST_CASE("B21 pending item edit save can make selected staged photo main") {
 			== make_id("photo-b21-item-edit-main-b"));
 	REQUIRE_FALSE(std::filesystem::exists(pending_a));
 	REQUIRE_FALSE(std::filesystem::exists(pending_b));
+	CHECK(read_text(source_a) == "item-main-a");
+	CHECK(read_text(source_b) == "item-main-b");
 }
 
 TEST_CASE("B21 pending item edit save ignores cleared staged main selection") {
@@ -941,7 +915,7 @@ TEST_CASE("B21 pending storage save imports photos to storage owner") {
 	REQUIRE_FALSE(std::filesystem::exists(pending_path));
 }
 
-TEST_CASE("B21 pending storage edit save can make selected staged photo main") {
+TEST_CASE("B21 pending storage save can make selected staged photo main") {
 	TemporaryDirectory temporary{"shuba-b21-storage-edit-staged-main"};
 	shuba::platform::LinuxFakePathProvider path_provider{temporary.path()};
 	shuba::platform::ScriptedIdentifierSource identifiers;
@@ -954,17 +928,25 @@ TEST_CASE("B21 pending storage edit save can make selected staged photo main") {
 		load_session(path_provider, identifiers, clock);
 
 	identifiers.script_stable_identifier("storage-b21-edit-staged-main");
-	identifiers.script_operation_identifier(
-		"operation-b21-create-storage-edit-staged-main");
-	shuba::ui::EntityEditResult storage_saved = shuba::ui::save_storage_draft(
-		shuba::ui::EntityEditRequest{.current_session	   = session,
-									 .identifiers		   = identifiers,
-									 .clock				   = clock,
-									 .create_previous_copy = false},
-		shuba::ui::StorageDraft{.display_name = "Editable storage",
-								.storage_type = "Shelf"});
-	REQUIRE(storage_saved.succeeded());
-	session = storage_saved.session;
+	std::optional<shuba::core::StableIdentifier> existing;
+	SECTION("existing owner") {
+		identifiers.script_operation_identifier(
+			"operation-b21-create-storage-edit-staged-main");
+		shuba::ui::EntityEditResult storage_saved =
+			shuba::ui::save_storage_draft(
+				shuba::ui::EntityEditRequest{.current_session = session,
+											 .identifiers	  = identifiers,
+											 .clock			  = clock,
+											 .create_previous_copy = false},
+				shuba::ui::StorageDraft{.display_name = "Editable storage",
+										.storage_type = "Shelf"});
+		REQUIRE(storage_saved.succeeded());
+		session	 = storage_saved.session;
+		existing = make_id("storage-b21-edit-staged-main");
+	}
+	SECTION("new owner") {
+		REQUIRE(session.repository.storages.empty());
+	}
 
 	const std::filesystem::path source_a =
 		temporary.path() / "storage-main-a.jpg";
@@ -1014,11 +996,10 @@ TEST_CASE("B21 pending storage edit save can make selected staged photo main") {
 				.fingerprint_service = fingerprint_service(),
 				.decode_service		 = decoder,
 				.photo_codec		 = codec,
-				.draft =
-					shuba::ui::StorageDraft{
-						.existing_id  = make_id("storage-b21-edit-staged-main"),
-						.display_name = "Editable storage renamed",
-						.storage_type = "Shelf"},
+				.draft = shuba::ui::StorageDraft{.existing_id = existing,
+												 .display_name =
+													 "Editable storage renamed",
+												 .storage_type = "Shelf"},
 				.pending_sources		   = staged.sources,
 				.main_pending_source_index = 1U,
 				.create_previous_copy	   = false},
@@ -1041,4 +1022,144 @@ TEST_CASE("B21 pending storage edit save can make selected staged photo main") {
 			== make_id("photo-b21-storage-edit-main-b"));
 	REQUIRE_FALSE(std::filesystem::exists(pending_a));
 	REQUIRE_FALSE(std::filesystem::exists(pending_b));
+	CHECK(read_text(source_a) == "storage-main-a");
+	CHECK(read_text(source_b) == "storage-main-b");
+}
+
+TEST_CASE(
+	"Cancelling after the private photo copy discards that copy and keeps the "
+	"original",
+	"[b21][staging]") {
+	using namespace shuba;
+	struct StopAfterCopy final : platform::SourceByteFingerprintService {
+		std::filesystem::path staged;
+		platform::PlatformValueResult<platform::SourceByteFingerprint>
+		fingerprint_source_bytes(
+			const platform::SourceByteFingerprintRequest& request,
+			const platform::PlatformOperationContext&, platform::ProgressSink&,
+			platform::CancellationToken&) override {
+			staged = request.source_path;
+			REQUIRE(std::filesystem::is_regular_file(staged));
+			return platform::platform_value_user_cancelled<
+				platform::SourceByteFingerprint>();
+		}
+	} reader;
+	TemporaryDirectory temp{"shuba-b21-cancel-read"};
+	platform::LinuxFakePathProvider provider{temp.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	core::ManualClock clock{core::EpochMilliseconds{1000}};
+	auto session = load_session(provider, identifiers, clock);
+	REQUIRE(session.ready_for_browsing());
+	const auto original = temp.path() / "photo.jpg";
+	write_text(original, "original");
+	platform::LinuxFakeContentStagingService staging;
+	core::OperationGate gate;
+	platform::ProgressCollector progress;
+	platform::ManualCancellationToken cancellation;
+	auto result = ui::stage_pending_photos_for_session(
+		{.current_session	  = session,
+		 .identifiers		  = identifiers,
+		 .operation_gate	  = gate,
+		 .staging_service	  = staging,
+		 .fingerprint_service = reader,
+		 .sources = {platform::make_local_file_source(original, "photo.jpg")}},
+		progress, cancellation);
+	REQUIRE(result.was_user_cancelled());
+	REQUIRE(result.sources.size() == 1);
+	CHECK(result.sources.front().status == ui::PendingPhotoStatus::Cancelled);
+	CHECK_FALSE(result.sources.front().staged_path);
+	CHECK_FALSE(reader.staged.empty());
+	CHECK_FALSE(std::filesystem::exists(reader.staged));
+	CHECK(read_text(original) == "original");
+}
+
+TEST_CASE("A draft cannot take cleanup ownership of the original photo",
+		  "[b21][staging][integrity]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	TemporaryDirectory temp{"shuba-b21-no-ownership"};
+	platform::LinuxFakePathProvider provider{temp.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	core::ManualClock clock{core::EpochMilliseconds{10000}};
+	const auto session = load_session(provider, identifiers, clock);
+	const auto source  = temp.path() / "keep.jpg";
+	write_text(source, "selected-source");
+	struct WrongSource final : platform::ContentStagingService {
+		platform::PlatformValueResult<platform::StagedContent> stage_content(
+			const platform::ContentStagingRequest& request,
+			const platform::PlatformOperationContext&, platform::ProgressSink&,
+			platform::CancellationToken&) override {
+			return platform::platform_value_success(platform::StagedContent{
+				.staged_path = request.source.local_path});
+		}
+	} service;
+	core::OperationGate gate;
+	platform::ProgressCollector progress;
+	platform::ManualCancellationToken token;
+	auto staged = ui::stage_pending_photos_for_session(
+		staging_request(session, identifiers, gate, service,
+						{platform::make_local_file_source(source)}),
+		progress, token);
+	CHECK(staged.failure_count == 1);
+	REQUIRE(staged.sources.size() == 1);
+	CHECK_FALSE(staged.sources.front().ready_for_import());
+	CHECK_FALSE(staged.sources.front().staged_path);
+	const auto cleanup =
+		ui::cleanup_pending_photo_sources(staged.sources, session);
+	CHECK(cleanup.cleanup_attempt_count == 0);
+	REQUIRE(fs::exists(source));
+	CHECK(read_text(source) == "selected-source");
+}
+
+TEST_CASE("Draft cleanup rejects a redirected or replaced selection",
+		  "[b21][staging][integrity]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	TemporaryDirectory temp{"shuba-b21-late-redirect"};
+	platform::LinuxFakePathProvider provider{temp.path()};
+	platform::ScriptedIdentifierSource identifiers;
+	core::ManualClock clock{core::EpochMilliseconds{10000}};
+	const auto session = load_session(provider, identifiers, clock);
+	const auto source  = temp.path() / "keep.jpg";
+	write_text(source, "selected-source");
+	platform::LinuxFakeContentStagingService service;
+	core::OperationGate gate;
+	platform::ProgressCollector progress;
+	platform::ManualCancellationToken token;
+	auto staged = ui::stage_pending_photos_for_session(
+		staging_request(session, identifiers, gate, service,
+						{platform::make_local_file_source(source)}),
+		progress, token);
+	REQUIRE(staged.succeeded());
+	auto& pending	   = staged.sources.front();
+	const auto path	   = *pending.staged_path;
+	const auto outside = temp.path() / "elsewhere";
+	SECTION("an earlier operation's cleanup path was changed") {
+		pending.staged_path = source;
+	}
+	SECTION("the staging folder was redirected since selection") {
+		fs::rename(path.parent_path(), outside);
+		fs::create_directory_symlink(outside, path.parent_path());
+	}
+	SECTION("an ancestor changed after selection") {
+		const auto& operations = session.paths->operation_tmp_root;
+		fs::rename(operations, outside);
+		fs::create_directory_symlink(outside, operations);
+	}
+	SECTION("a symlink replaced the staged file") {
+		fs::remove(path);
+		fs::create_symlink(source, path);
+	}
+	SECTION("an empty directory replaced the staged file") {
+		fs::remove(path);
+		fs::create_directory(path);
+	}
+	const auto cleanup =
+		ui::cleanup_pending_photo_sources(staged.sources, session);
+	CHECK(cleanup.failure_count == 1);
+	CHECK(cleanup.removed_count == 0);
+	CHECK(pending.staged_path.has_value());
+	CHECK(fs::exists(path));
+	REQUIRE(fs::exists(source));
+	CHECK(read_text(source) == "selected-source");
 }

@@ -1,10 +1,10 @@
 #include "Persistence/CatalogStorage.hpp"
 #include "Persistence/JsonlCatalog.hpp"
+#include "TemporaryDirectory.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -12,46 +12,11 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
 namespace {
-class TemporaryDirectory final {
-public:
-	explicit TemporaryDirectory(std::string leaf_name)
-		: root_path(std::filesystem::temp_directory_path()
-					/ std::move(leaf_name)) {
-		reset();
-	}
-
-	TemporaryDirectory(const TemporaryDirectory&)			 = delete;
-	TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
-
-	~TemporaryDirectory() {
-		auto ignored = std::error_code{};
-		std::filesystem::remove_all(root_path, ignored);
-	}
-
-	[[nodiscard]] const std::filesystem::path& root() const noexcept {
-		return root_path;
-	}
-
-	[[nodiscard]] std::filesystem::path app_private_root() const {
-		return root_path / "app-private";
-	}
-
-private:
-	void reset() {
-		if (!root_path.filename().string().starts_with("shuba-b07-"))
-			throw std::logic_error{"unsafe B07 temporary directory name"};
-
-		std::filesystem::remove_all(root_path);
-		std::filesystem::create_directories(root_path);
-	}
-
-	std::filesystem::path root_path;
-};
+using shuba::test_support::TemporaryDirectory;
 
 [[nodiscard]] shuba::core::StableIdentifier make_id(std::string text) {
 	auto identifier =
@@ -408,4 +373,203 @@ TEST_CASE("B07 startup cleanup removes safe temp leftovers only",
 	REQUIRE(std::filesystem::exists(layout.active_catalog_root / "tmp"));
 	REQUIRE(std::filesystem::exists(layout.operation_tmp_root));
 	REQUIRE(read_text(keep_file) == "not ours");
+}
+
+TEST_CASE("Startup cleanup never sweeps a parked catalog as a temporary file",
+		  "[b07][catalog-storage][cleanup][interruption]") {
+	using namespace shuba::persistence;
+	TemporaryDirectory temp{"shuba-b07-parked"};
+	const auto layout = make_catalog_container_layout(temp.app_private_root());
+	const auto work	  = layout.operation_tmp_root / "catalog-replacement";
+	const auto dirty =
+		work / "op-102" / "active-before-replacement" / "data" / "items.jsonl";
+	const auto completed = work / "op-103";
+	write_text(dirty, "unrestored catalog rows");
+	std::filesystem::create_directories(completed);
+	const auto unrelated = layout.operation_tmp_root / "stale.bin";
+	write_text(unrelated, "temporary");
+	CHECK(cleanup_startup_temporary_files(temp.app_private_root()).succeeded());
+	CHECK_FALSE(std::filesystem::exists(unrelated));
+	CHECK_FALSE(std::filesystem::exists(completed));
+	REQUIRE(std::filesystem::is_regular_file(dirty));
+	CHECK(read_text(dirty) == "unrestored catalog rows");
+}
+
+TEST_CASE(
+	"Failed catalog creation preserves existing media, marker and unrelated "
+	"files",
+	"[b07][init][safety]") {
+	using namespace shuba::persistence;
+	TemporaryDirectory temp{"shuba-b07-init-preserve"};
+	const auto layout = make_catalog_container_layout(temp.app_private_root());
+	const auto& root  = layout.active_catalog_root;
+	const auto marker = root / "recovery/startup/active-startup-attempt.json";
+	write_text(marker, "marker");
+	write_text(root / "media/photos/leftover.jxl", "photo");
+	SECTION("an occupied directory name") {
+		write_text(root / "data", "not a directory");
+	}
+	SECTION("a collision after writing the first canonical file") {
+		const auto name = previous_copy_group_name(
+			shuba::core::EpochMilliseconds{1000}, make_op("init-b07"));
+		std::filesystem::create_directories(
+			metadata_temp_file_path(root, "settings.json", name));
+	}
+	auto result = initialize_catalog(temp.app_private_root());
+	CHECK_FALSE(result.succeeded());
+	CHECK_FALSE(std::filesystem::exists(root / "manifest.json"));
+	CHECK_FALSE(std::filesystem::exists(root / "settings.json"));
+	REQUIRE(std::filesystem::is_regular_file(marker));
+	CHECK(read_text(marker) == "marker");
+	CHECK(read_text(root / "media/photos/leftover.jxl") == "photo");
+}
+
+TEST_CASE("Metadata writes never follow or truncate an occupied temporary path",
+		  "[b07][commit][safety]") {
+	using namespace shuba::persistence;
+	TemporaryDirectory temp{"shuba-b07-scratch"};
+	const auto layout = make_catalog_container_layout(temp.app_private_root());
+	REQUIRE(initialize_catalog(temp.app_private_root()).succeeded());
+	const auto& root	 = layout.active_catalog_root;
+	const auto now		 = shuba::core::EpochMilliseconds{1260};
+	const auto operation = make_op("occupied");
+	const auto work		 = metadata_temp_file_path(
+		 root, "data/items.jsonl", previous_copy_group_name(now, operation));
+	const auto other = temp.app_private_root() / "keep";
+	write_text(other, "keep");
+	SECTION("a file") {
+		write_text(work, "keep");
+	}
+	SECTION("a link") {
+		std::filesystem::create_symlink(other, work);
+	}
+	const auto result = commit_metadata_file(
+		{.active_catalog_root  = root,
+		 .relative_target_path = "data/items.jsonl",
+		 .serialized_content   = item_row("test-b07", "Blocked") + "\n",
+		 .committed_at		   = now,
+		 .operation_id		   = operation,
+		 .validator			   = validate_items_jsonl});
+	CHECK(result.failed());
+	CHECK(read_text(root / "data/items.jsonl").empty());
+	CHECK(read_text(other) == "keep");
+	REQUIRE(std::filesystem::exists(work));
+	CHECK(read_text(work) == "keep");
+}
+
+TEST_CASE(
+	"Metadata copy retention keeps the new copy even after a clock correction",
+	"[b07][commit][retention]") {
+	using namespace shuba::persistence;
+	TemporaryDirectory temp{"shuba-b07-copy-safety"};
+	const auto layout = make_catalog_container_layout(temp.app_private_root());
+	REQUIRE(initialize_catalog(temp.app_private_root()).succeeded());
+	const auto& root   = layout.active_catalog_root;
+	const auto copies  = root / "backup/previous-data-copies";
+	const auto unknown = copies / "custom";
+	write_text(unknown / "data.json", "unrelated");
+	const auto save = [&](std::int64_t time, const std::string& operation) {
+		return commit_metadata_file(
+			{.active_catalog_root	  = root,
+			 .relative_target_path	  = "data/items.jsonl",
+			 .serialized_content	  = item_row("item-a", operation) + "\n",
+			 .committed_at			  = shuba::core::EpochMilliseconds{time},
+			 .operation_id			  = make_op(operation),
+			 .validator				  = validate_items_jsonl,
+			 .previous_copy_retention = 1});
+	};
+	auto late = save(10000, "first");
+	REQUIRE(late.previous_copy_created);
+	SECTION("a second job cannot reuse the first folder") {
+		auto repeated = save(10000, "first");
+		CHECK(repeated.succeeded());
+		CHECK(repeated.has_warnings());
+		CHECK_FALSE(repeated.previous_copy_created);
+		REQUIRE(std::filesystem::exists(*late.previous_copy_directory));
+		CHECK(read_text(*late.previous_copy_directory / "data/items.jsonl")
+				  .empty());
+	}
+	SECTION("the latest save wins even if its timestamp is earlier") {
+		auto early = save(500, "second");
+		REQUIRE(early.previous_copy_created);
+		CHECK_FALSE(std::filesystem::exists(*late.previous_copy_directory));
+		REQUIRE(std::filesystem::exists(*early.previous_copy_directory));
+		CHECK(read_text(*early.previous_copy_directory / "data/items.jsonl")
+				  .find("first")
+			  != std::string::npos);
+	}
+	REQUIRE(std::filesystem::exists(unknown / "data.json"));
+	CHECK(read_text(unknown / "data.json") == "unrelated");
+}
+
+TEST_CASE(
+	"Startup removes only owned metadata scratch files and leaves unexpected "
+	"directories intact",
+	"[b07][cleanup][safety]") {
+	using namespace shuba::persistence;
+	TemporaryDirectory temp{"shuba-b07-metadata-cleanup"};
+	const auto layout = make_catalog_container_layout(temp.app_private_root());
+	REQUIRE(initialize_catalog(temp.app_private_root()).succeeded());
+	const auto& root = layout.active_catalog_root;
+	write_text(root / ".something-else.tmp", "unrelated");
+	write_text(root / "data/.items.jsonl.check.tmp/nested", "keep");
+	write_text(root / ".manifest.json.previous-job.tmp", "unfinished");
+	const auto result =
+		cleanup_startup_temporary_files(temp.app_private_root());
+	REQUIRE(result.succeeded());
+	CHECK_FALSE(
+		std::filesystem::exists(root / ".manifest.json.previous-job.tmp"));
+	CHECK(std::filesystem::exists(root / ".something-else.tmp"));
+	CHECK(std::filesystem::exists(root / "data/.items.jsonl.check.tmp/nested"));
+}
+
+TEST_CASE(
+	"Previous copy times round trip across the clock range with malformed "
+	"names excluded",
+	"[b07][retention]") {
+	using namespace shuba::persistence;
+	using Millis = shuba::core::EpochMilliseconds;
+	for (auto time :
+		 {Millis::min(), Millis{-1}, Millis{0}, Millis{6412725}, Millis::max()})
+		CHECK(
+			previous_copy_time(previous_copy_group_name(time, make_op("job-9")))
+			== time);
+	for (const auto* name :
+		 {"", "p001-id", "p00000000000000000000-", "n00000000000000000000-op",
+		  "p99999999999999999999-job", "n09223372036854775809-job",
+		  "p09223372036854775808-job", "p00000000000000000001-..",
+		  "p00000000000000000001-a/b", "p0000000000000a000001-task"})
+		CHECK_FALSE(previous_copy_time(name));
+}
+
+TEST_CASE(
+	"Catalog reads require a real path and preserve every byte including empty "
+	"tables",
+	"[b07][read]") {
+	using namespace shuba::persistence;
+	namespace fs = std::filesystem;
+	TemporaryDirectory temp{"shuba-b07-read"};
+	const auto root = temp.app_private_root();
+	const auto data = root / "data";
+	const auto path = data / "plain.jsonl";
+	const auto kept = temp.path() / "kept";
+	write_text(kept, "external");
+	write_text(path, "");
+	CHECK(read_catalog_text(root, path) == std::string{});
+	const std::string bytes = std::string(8193, 'a') + std::string{"\0\r\n", 3}
+							  + std::string(32771, 'z');
+	write_text(path, bytes);
+	CHECK(read_catalog_text(root, path) == bytes);
+	CHECK_FALSE(read_catalog_text(root, kept));
+	CHECK_FALSE(read_catalog_text(root, root / ".." / "kept"));
+	CHECK_FALSE(read_catalog_text(root, data));
+	CHECK_FALSE(read_catalog_text(root, data / "absent"));
+	fs::create_symlink(path, root / "shortcut");
+	CHECK_FALSE(read_catalog_text(root, root / "shortcut"));
+	fs::create_directory_symlink(data, root / "alias");
+	CHECK_FALSE(read_catalog_text(root, root / "alias/plain.jsonl"));
+	fs::create_directory_symlink(root, temp.path() / "mirror");
+	CHECK_FALSE(read_catalog_text(temp.path() / "mirror",
+								  temp.path() / "mirror/data/plain.jsonl"));
+	CHECK(read_text(kept) == "external");
 }

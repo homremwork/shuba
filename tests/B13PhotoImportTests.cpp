@@ -1,51 +1,21 @@
 #include "Catalog/PhotoImport.hpp"
 #include "Platform/JuceHashing.hpp"
 #include "Platform/LinuxFakes.hpp"
+#include "TemporaryDirectory.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
 namespace {
-class TemporaryDirectory final {
-public:
-	explicit TemporaryDirectory(std::string leaf_prefix)
-		: path_value(std::filesystem::temp_directory_path()
-					 / (std::move(leaf_prefix) + "-"
-						+ std::to_string(std::chrono::steady_clock::now()
-											 .time_since_epoch()
-											 .count()))) {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-		std::filesystem::create_directories(path_value);
-	}
-
-	TemporaryDirectory(const TemporaryDirectory&)				 = delete;
-	TemporaryDirectory& operator=(const TemporaryDirectory&)	 = delete;
-	TemporaryDirectory(TemporaryDirectory&&) noexcept			 = delete;
-	TemporaryDirectory& operator=(TemporaryDirectory&&) noexcept = delete;
-
-	~TemporaryDirectory() {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-	}
-
-	[[nodiscard]] const std::filesystem::path& path() const noexcept {
-		return path_value;
-	}
-
-private:
-	std::filesystem::path path_value;
-};
+using shuba::test_support::TemporaryDirectory;
 
 class CancellingInternalPhotoCodec final
 	: public shuba::platform::InternalPhotoCodec {
@@ -542,4 +512,242 @@ TEST_CASE("B13 mixed success import keeps successful photos per source",
 	REQUIRE(
 		std::filesystem::exists(harness.paths.active_catalog_root
 								/ "media/photos/photo-imported-source.jxl"));
+}
+
+TEST_CASE(
+	"B13 photo identity collisions do not replace or clean up unrelated media",
+	"[b13][photo-import][collision]") {
+	using namespace shuba;
+	ImportHarness harness;
+	const auto source = harness.temporary.path() / "incoming.png";
+	const auto media =
+		harness.paths.active_catalog_root / "media/photos/photo-saved.jxl";
+	const auto item = make_item("item-owner");
+	write_text(source, "source");
+	auto state	  = state_with_item(item);
+	bool has_file = true;
+	SECTION("existing record and media") {
+		state = state_with_item(
+			item, {make_photo("photo-saved", item.record.id, 1000, true)},
+			{"media/photos/photo-saved.jxl"});
+	}
+	SECTION("orphaned media without a record") {
+		CHECK(state.photos.empty());
+	}
+	SECTION("record whose media is missing") {
+		state = state_with_item(
+			item, {make_photo("photo-saved", item.record.id, 1000, true)});
+		has_file = false;
+	}
+	if (has_file)
+		write_text(media, "keep me");
+	harness.identifiers.script_stable_identifier("photo-saved");
+	const auto result = harness.use_case().import_photos(
+		{.current_state = state,
+		 .paths			= harness.paths,
+		 .owner = {.type = domain::PhotoOwnerType::Item, .id = item.record.id},
+		 .sources = {platform::make_local_file_source(source, "new.png")},
+		 .create_previous_copy = false},
+		harness.progress, harness.cancellation);
+	CHECK(result.failure_count == 1);
+	CHECK(result.success_count == 0);
+	CHECK_FALSE(result.metadata_changed);
+	REQUIRE(result.photos.size() == 1);
+	CHECK_FALSE(result.photos.front().media_written);
+	CHECK(has_diagnostic_code(result.diagnostics,
+							  "photo_import_identity_collision"));
+	CHECK(std::filesystem::exists(media) == has_file);
+	if (has_file && std::filesystem::exists(media))
+		CHECK(read_text(media) == "keep me");
+	CHECK_FALSE(std::filesystem::exists(harness.paths.active_catalog_root
+										/ "data/photos.jsonl"));
+}
+
+TEST_CASE(
+	"B13 a repeated identifier cannot undo an earlier photo from the same "
+	"batch",
+	"[b13][photo-import][collision]") {
+	using namespace shuba;
+	ImportHarness harness;
+	const auto source = harness.temporary.path() / "incoming.png";
+	const auto item	  = make_item("item-owner");
+	write_text(source, "source");
+	const auto selected =
+		platform::make_local_file_source(source, "source.png");
+	harness.identifiers.script_stable_identifier("photo-first");
+	harness.identifiers.script_stable_identifier("photo-first");
+	harness.identifiers.script_stable_identifier("photo-last");
+	const auto result = harness.use_case().import_photos(
+		{.current_state = state_with_item(item),
+		 .paths			= harness.paths,
+		 .owner = {.type = domain::PhotoOwnerType::Item, .id = item.record.id},
+		 .sources			   = {selected, selected, selected},
+		 .create_previous_copy = false},
+		harness.progress, harness.cancellation);
+	CHECK(result.failure_count == 1);
+	CHECK(result.success_count == 2);
+	REQUIRE(result.photos.size() == 3);
+	CHECK(result.photos.front().metadata_committed);
+	CHECK_FALSE(result.photos[1].media_written);
+	CHECK(result.photos.back().metadata_committed);
+	CHECK(has_diagnostic_code(result.diagnostics,
+							  "photo_import_identity_collision"));
+	CHECK(read_text(harness.paths.active_catalog_root
+					/ "media/photos/photo-first.jxl")
+		  == "SHUBA-FAKE-JXL\n");
+	CHECK(result.updated_state.photos.size() == 2);
+	const auto& first = result.updated_state.photos.at(
+		result.updated_state.photo_index_by_id.at("photo-first"));
+	CHECK(first.record.is_main);
+}
+
+TEST_CASE("B13 imports never write through a redirected media folder",
+		  "[b13][photo-import][media]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	ImportHarness harness;
+	const auto source  = harness.temporary.path() / "incoming.png";
+	const auto outside = harness.temporary.path() / "kept";
+	const auto root	   = harness.paths.active_catalog_root;
+	const auto item	   = make_item("item-owner");
+	write_text(source, "source");
+	fs::create_directories(outside);
+	bool redirected = true;
+	SECTION("media folder") {
+		fs::rename(root / "media", root / "parked");
+		fs::create_directory_symlink(outside, root / "media");
+	}
+	SECTION("photos folder") {
+		fs::rename(root / "media/photos", root / "parked");
+		fs::create_directory_symlink(outside, root / "media/photos");
+	}
+	SECTION("an absent media folder is created on first import") {
+		fs::rename(root / "media", root / "parked");
+		redirected = false;
+	}
+	harness.identifiers.script_stable_identifier("new-media");
+	const auto result = harness.use_case().import_photos(
+		{.current_state = state_with_item(item),
+		 .paths			= harness.paths,
+		 .owner = {.type = domain::PhotoOwnerType::Item, .id = item.record.id},
+		 .sources = {platform::make_local_file_source(source, "source.png")},
+		 .create_previous_copy = false},
+		harness.progress, harness.cancellation);
+	CHECK(fs::is_empty(outside));
+	CHECK(read_text(source) == "source");
+	if (redirected) {
+		CHECK_FALSE(result.metadata_changed);
+		CHECK_FALSE(fs::exists(root / "data/photos.jsonl"));
+		CHECK(has_diagnostic_code(result.diagnostics,
+								  "photo_import_media_unavailable"));
+	} else {
+		CHECK(result.success_count == 1);
+		CHECK(fs::is_regular_file(root / "media/photos/new-media.jxl"));
+	}
+}
+
+namespace {
+struct RedirectingStage final : shuba::platform::ContentStagingService {
+	enum class Reply { Original, Link, Absent, Directory, Truncated };
+	explicit RedirectingStage(Reply response) : reply(response) {}
+	Reply reply;
+	bool called{};
+	shuba::platform::PlatformValueResult<shuba::platform::StagedContent>
+	stage_content(const shuba::platform::ContentStagingRequest& request,
+				  const shuba::platform::PlatformOperationContext&,
+				  shuba::platform::ProgressSink&,
+				  shuba::platform::CancellationToken&) override {
+		using namespace shuba::platform;
+		called				 = true;
+		const auto& original = request.source.local_path;
+		auto path = request.target_directory / request.target_file_name;
+		switch (reply) {
+			case Reply::Original:
+				path = original;
+				break;
+			case Reply::Link:
+				std::filesystem::create_symlink(original, path);
+				break;
+			case Reply::Absent:
+				break;
+			case Reply::Directory:
+				std::filesystem::create_directory(path);
+				break;
+			case Reply::Truncated:
+				std::ofstream{path} << "short";
+				break;
+		}
+		return platform_value_success(
+			StagedContent{.staged_path	= path,
+						  .display_name = "unexpected.jpg",
+						  .byte_count = std::filesystem::file_size(original)});
+	}
+};
+}	 // namespace
+
+TEST_CASE(
+	"A staging service cannot nominate a different file for import or deletion",
+	"[b13][photo-import][staging]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	ImportHarness h;
+	const auto source = h.temporary.path() / "keep.jpg";
+	write_text(source, "irreplaceable");
+	const auto item	  = make_item("item-owner");
+	const auto& paths = h.paths;
+	h.identifiers.script_operation_identifier("operation-safe");
+	h.identifiers.script_stable_identifier("photo-safe");
+	const auto expected =
+		paths.staged_content_root / "photo-source-operation-safe-1.jpg";
+	const auto outside = h.temporary.path() / "elsewhere";
+	fs::create_directory(outside);
+	using Reply	  = RedirectingStage::Reply;
+	auto reply	  = Reply::Original;
+	bool can_call = true;
+	SECTION("an original file outside private storage") {}
+	SECTION("a symlink instead of a copy") {
+		reply = Reply::Link;
+	}
+	SECTION("no copy at all") {
+		reply = Reply::Absent;
+	}
+	SECTION("a directory instead of an image") {
+		reply = Reply::Directory;
+	}
+	SECTION("a staging service reporting the wrong length") {
+		reply = Reply::Truncated;
+	}
+	SECTION("a name reserved by an earlier call") {
+		write_text(expected, "reserved");
+		can_call = false;
+	}
+	SECTION("an operation root replaced after launch") {
+		fs::rename(paths.operation_tmp_root, h.temporary.path() / "old-ops");
+		fs::create_directory_symlink(outside, paths.operation_tmp_root);
+		can_call = false;
+	}
+	RedirectingStage service(reply);
+	catalog::PhotoImportUseCase use_case{
+		h.identifiers,	  h.clock,	 h.gate, service,
+		h.fingerprinting, h.decoder, h.codec};
+	const auto result = use_case.import_photos(
+		{.current_state = state_with_item(item),
+		 .paths			= paths,
+		 .owner = {.type = domain::PhotoOwnerType::Item, .id = item.record.id},
+		 .sources			   = {platform::make_local_file_source(source)},
+		 .create_previous_copy = false},
+		h.progress, h.cancellation);
+	CHECK(service.called == can_call);
+	CHECK(result.failure_count == 1);
+	REQUIRE(result.photos.size() == 1);
+	CHECK_FALSE(result.photos.front().staged_source_cleanup_attempted);
+	CHECK_FALSE(result.photos.front().staged_source_path);
+	CHECK_FALSE(h.gate.is_busy());
+	CHECK(fs::is_empty(paths.media_root));
+	CHECK(fs::is_empty(outside));
+	CHECK(fs::exists(source));
+	if (fs::exists(source))
+		CHECK(read_text(source) == "irreplaceable");
+	if (!can_call && fs::exists(expected))
+		CHECK(read_text(expected) == "reserved");
 }

@@ -1,4 +1,5 @@
 #include "Catalog/PhotoImport.hpp"
+#include "Catalog/PhotoMediaFiles.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -148,10 +149,13 @@ void append_diagnostics(PhotoImportSummary& summary,
 }
 
 [[nodiscard]] std::optional<core::Diagnostic> validate_photos_jsonl_text(
-	std::string_view text) {
+	std::string_view text,
+	std::span<const persistence::QuarantineEntry> retained, std::size_t count) {
 	const persistence::PhotoTableLoadResult loaded =
 		persistence::load_photo_jsonl(text);
-	if (loaded.quarantine_entries.empty())
+	if (loaded.records.size() == count
+		&& persistence::matches_retained_quarantine(loaded.quarantine_entries,
+													retained, count))
 		return std::nullopt;
 
 	return make_diagnostic(
@@ -169,67 +173,26 @@ void append_diagnostics(PhotoImportSummary& summary,
 						   diagnostic.details);
 }
 
-[[nodiscard]] CatalogMediaSnapshot scan_photo_media(
-	const std::filesystem::path& active_catalog_root) {
-	CatalogMediaSnapshot snapshot;
-	const std::filesystem::path media_directory =
-		active_catalog_root
-		/ std::filesystem::path{
-			std::string{persistence::photo_media_directory_path}};
-
-	std::error_code error;
-	if (!std::filesystem::exists(media_directory, error)) {
-		if (error)
-			snapshot.complete_scan_available = false;
-		return snapshot;
-	}
-	if (error) {
-		snapshot.complete_scan_available = false;
-		return snapshot;
-	}
-
-	std::filesystem::directory_iterator iterator{media_directory, error};
-	if (error) {
-		snapshot.complete_scan_available = false;
-		return snapshot;
-	}
-
-	for (const std::filesystem::directory_entry& entry : iterator) {
-		error.clear();
-		if (!entry.is_regular_file(error) || error)
-			continue;
-
-		std::filesystem::path relative_path =
-			std::filesystem::path{
-				std::string{persistence::photo_media_directory_path}}
-			/ entry.path().filename();
-		snapshot.readable_photo_media_files.push_back(
-			relative_path.generic_string());
-	}
-
-	std::ranges::sort(snapshot.readable_photo_media_files);
-	return snapshot;
-}
-
 [[nodiscard]] CatalogRepositoryState rebuild_state(
 	const CatalogRepositoryState& current_state,
 	const std::vector<persistence::PhotoEnvelope>& photos,
 	const std::filesystem::path& active_catalog_root) {
-	return build_catalog_repository(
-		CatalogRepositoryInput{.items	 = current_state.items,
-							   .storages = current_state.storages,
-							   .photos	 = photos,
-							   .media = scan_photo_media(active_catalog_root)});
+	return build_catalog_repository(CatalogRepositoryInput{
+		.items	  = current_state.items,
+		.storages = current_state.storages,
+		.photos	  = photos,
+		.media	  = scan_photo_media_files(active_catalog_root).media});
 }
 
-void cleanup_staged_source(PhotoImportSummary& summary,
+void cleanup_staged_source(const platform::AppPrivatePaths& paths,
+						   PhotoImportSummary& summary,
 						   PhotoImportPhotoResult& photo_result) {
 	if (!photo_result.staged_source_path.has_value())
 		return;
 
 	photo_result.staged_source_cleanup_attempted = true;
-	std::error_code error;
-	std::filesystem::remove(*photo_result.staged_source_path, error);
+	const auto error =
+		remove_staged_photo(paths, *photo_result.staged_source_path);
 	if (error) {
 		append_diagnostic(
 			summary, photo_result,
@@ -242,14 +205,14 @@ void cleanup_staged_source(PhotoImportSummary& summary,
 	}
 }
 
-void cleanup_media_file(PhotoImportSummary& summary,
+void cleanup_media_file(const std::filesystem::path& root,
+						PhotoImportSummary& summary,
 						PhotoImportPhotoResult& photo_result) {
 	if (!photo_result.media_path.has_value())
 		return;
 
 	photo_result.media_cleanup_attempted = true;
-	std::error_code error;
-	std::filesystem::remove(*photo_result.media_path, error);
+	const auto error = remove_photo_file(root, *photo_result.media_path);
 	if (error) {
 		photo_result.orphan_media_left = true;
 		append_diagnostic(
@@ -441,11 +404,6 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 
 	std::vector<persistence::PhotoEnvelope> committed_photos =
 		request.current_state.photos;
-	const persistence::MetadataTextValidator validator =
-		request.photo_table_validator
-			? request.photo_table_validator
-			: persistence::MetadataTextValidator{validate_photos_jsonl_text};
-
 	for (std::size_t index = 0; index < request.sources.size(); ++index) {
 		const platform::ContentSourceDescriptor& source =
 			request.sources[index];
@@ -467,17 +425,50 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 
 		core::StableIdentifier photo_id = identifiers.next_stable_identifier();
 		photo_result.photo_id			= photo_id;
+		const auto media_path =
+			photo_media_path(request.paths.active_catalog_root, photo_id);
+		if (!prepare_photo_directory(request.paths.active_catalog_root)) {
+			mark_failed(photo_result,
+						core::OperationResultCategory::DestinationUnavailable);
+			append_diagnostic(
+				summary, photo_result,
+				make_diagnostic(
+					core::DiagnosticSeverity::WriteBlockingError,
+					"photo_import_media_unavailable",
+					"Photo media must use a real directory in the catalog."));
+			summary.photos.push_back(std::move(photo_result));
+			continue;
+		}
+		std::error_code status_error;
+		const auto status =
+			std::filesystem::symlink_status(media_path, status_error);
+		// Check both sides. A missing file can still have a live record,
+		// and an orphaned file may be the only surviving copy of a photo.
+		if (status.type() != std::filesystem::file_type::not_found
+			|| (status_error
+				&& status_error != std::errc::no_such_file_or_directory)
+			|| std::ranges::any_of(committed_photos,
+								   [&photo_id](const auto& saved) {
+			return saved.record.id == photo_id;
+		})) {
+			mark_failed(photo_result,
+						core::OperationResultCategory::ValidationFailure);
+			append_diagnostic(
+				summary, photo_result,
+				make_diagnostic(core::DiagnosticSeverity::ActionValidationError,
+								"photo_import_identity_collision",
+								"A unique destination for this photo could not "
+								"be reserved.",
+								photo_id.value()));
+			summary.photos.push_back(std::move(photo_result));
+			continue;
+		}
 		const std::string staged_name = platform::make_staged_content_file_name(
 			"photo-source", operation.context().operation_id, index + 1U,
 			photo_result.source_display_name);
-		platform::PlatformValueResult<platform::StagedContent> staged =
-			staging.stage_content(
-				platform::ContentStagingRequest{
-					.source			  = source,
-					.target_directory = request.paths.staged_content_root,
-					.target_file_name = staged_name,
-					.allow_no_copy_optimization = false},
-				operation.context(), progress_sink, cancellation_token);
+		auto staged = stage_photo_copy(request.paths, staging, source,
+									   staged_name, operation.context(),
+									   progress_sink, cancellation_token);
 		if (!staged.succeeded()) {
 			if (staged.was_user_cancelled()) {
 				mark_cancelled(photo_result);
@@ -503,7 +494,7 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 					.source_path = staged.value->staged_path},
 				operation.context(), progress_sink, cancellation_token);
 		if (fingerprint.was_user_cancelled()) {
-			cleanup_staged_source(summary, photo_result);
+			cleanup_staged_source(request.paths, summary, photo_result);
 			mark_cancelled(photo_result);
 			summary.photos.push_back(std::move(photo_result));
 			break;
@@ -537,7 +528,7 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 						default_durable_photo_source_image_decode_sizing()},
 				operation.context(), progress_sink, cancellation_token);
 		if (!decoded.succeeded()) {
-			cleanup_staged_source(summary, photo_result);
+			cleanup_staged_source(request.paths, summary, photo_result);
 			if (decoded.was_user_cancelled()) {
 				mark_cancelled(photo_result);
 			} else {
@@ -555,7 +546,7 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 		const platform::ImagePixelsValidation pixel_validation =
 			platform::validate_image_pixels(*decoded.value);
 		if (!pixel_validation.valid()) {
-			cleanup_staged_source(summary, photo_result);
+			cleanup_staged_source(request.paths, summary, photo_result);
 			mark_failed(photo_result,
 						core::OperationResultCategory::CodecFailure);
 			append_diagnostic(
@@ -570,8 +561,6 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 			continue;
 		}
 
-		const std::filesystem::path media_path =
-			photo_media_path(request.paths.active_catalog_root, photo_id);
 		photo_result.media_path = media_path;
 		platform::PlatformValueResult<platform::MediaWriteResult> encoded =
 			codec.encode_internal_photo(
@@ -582,7 +571,7 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 						platform::default_internal_photo_encode_settings()},
 				operation.context(), progress_sink, cancellation_token);
 		if (!encoded.succeeded()) {
-			cleanup_staged_source(summary, photo_result);
+			cleanup_staged_source(request.paths, summary, photo_result);
 			if (encoded.was_user_cancelled()) {
 				mark_cancelled(photo_result);
 			} else {
@@ -600,8 +589,9 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 
 		photo_result.media_written = true;
 		if (operation.cancellation_requested()) {
-			cleanup_media_file(summary, photo_result);
-			cleanup_staged_source(summary, photo_result);
+			cleanup_media_file(request.paths.active_catalog_root, summary,
+							   photo_result);
+			cleanup_staged_source(request.paths, summary, photo_result);
 			mark_cancelled(photo_result);
 			summary.photos.push_back(std::move(photo_result));
 			break;
@@ -617,10 +607,12 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 			infer_source_mime_type(photo_result.source_display_name),
 			std::move(source_md5), import_clock.now()));
 		persistence::JsonTextWriteResult photos_jsonl =
-			persistence::write_photo_jsonl(candidate_photos);
+			persistence::write_photo_jsonl(candidate_photos,
+										   request.retained_quarantine);
 		if (!photos_jsonl.succeeded()) {
-			cleanup_media_file(summary, photo_result);
-			cleanup_staged_source(summary, photo_result);
+			cleanup_media_file(request.paths.active_catalog_root, summary,
+							   photo_result);
+			cleanup_staged_source(request.paths, summary, photo_result);
 			mark_failed(photo_result,
 						core::OperationResultCategory::InternalError);
 			for (const persistence::JsonlDiagnostic& diagnostic :
@@ -646,12 +638,21 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 					.serialized_content	  = std::move(photos_jsonl.text),
 					.committed_at		  = import_clock.now(),
 					.operation_id		  = operation.context().operation_id,
-					.validator			  = validator,
+					.validator =
+						[&request, count = candidate_photos.size()](
+							std::string_view text) {
+			auto error = validate_photos_jsonl_text(
+				text, request.retained_quarantine, count);
+			if (error || !request.photo_table_validator)
+				return error;
+			return request.photo_table_validator(text);
+		},
 					.create_previous_copy = request.create_previous_copy});
 		append_diagnostics(summary, photo_result, committed.diagnostics);
 		if (committed.failed()) {
-			cleanup_media_file(summary, photo_result);
-			cleanup_staged_source(summary, photo_result);
+			cleanup_media_file(request.paths.active_catalog_root, summary,
+							   photo_result);
+			cleanup_staged_source(request.paths, summary, photo_result);
 			mark_failed(photo_result, committed.category);
 			summary.photos.push_back(std::move(photo_result));
 			continue;
@@ -659,7 +660,7 @@ PhotoImportSummary PhotoImportUseCase::import_photos(
 
 		committed_photos		 = std::move(candidate_photos);
 		summary.metadata_changed = true;
-		cleanup_staged_source(summary, photo_result);
+		cleanup_staged_source(request.paths, summary, photo_result);
 		mark_imported(photo_result);
 		summary.photos.push_back(std::move(photo_result));
 	}

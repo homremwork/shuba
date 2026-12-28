@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="480" height="640" viewBox="0 0 480 640">
+  <title>Double-breasted wool coat</title>
+  <defs>
+    <linearGradient id="wall" x1="0" x2=".8" y2="1">
+      <stop stop-color="#f0f3f0"/><stop offset="1" stop-color="#a8bebd"/>
+    </linearGradient>
+    <linearGradient id="wool" x2=".99" y2=".24">
+      <stop stop-color="#9d4f30"/><stop offset=".18" stop-color="#c57840"/>
+      <stop offset=".54" stop-color="#cb7e49"/><stop offset=".8" stop-color="#b76639"/><stop offset="1" stop-color="#88442d"/>
+    </linearGradient>
+    <linearGradient id="lapel" x1=".2" y1="0" x2=".85" y2="1">
+      <stop stop-color="#fac389"/><stop offset="1" stop-color="#c37a45"/>
+    </linearGradient>
+    <linearGradient id="sleeve">
+      <stop stop-color="#935031"/><stop offset=".47" stop-color="#db8e50"/><stop offset="1" stop-color="#a45731"/>
+    </linearGradient>
+    <filter id="shade" x="-.4" y="-.4" width="1.8" height="1.8">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <g id="button">
+      <circle r="10.6" cy="3" fill="#793c27"/>
+      <circle r="9" stroke="#432e2b" stroke-width="2.8" fill="#59372e"/>
+      <path d="M-7 0A7 7 0 0 1 4 -6" fill="none" stroke="#d09b76" stroke-linecap="round" stroke-width="1.5"/>
+      <path d="M-2 -2L2 2M2 -2L-2 2" stroke="#a57e64" stroke-width="1.6"/>
+    </g>
+    <g id="arm">
+      <path d="M114 126Q81 136 73 215L42 388L104 403L135 288L155 175Z" fill="url(#sleeve)"/>
+      <path d="M61 313L110 369L142 264L103 406L52 389Z" fill="#83432b" opacity=".53"/>
+      <path d="M45 339L108 357L104 379L40 364Z" fill="#7e3c2a"/>
+      <path d="M48 336L114 350L107 373L43 357Z" fill="#dc9155"/>
+      <use xlink:href="#button" transform="translate(88 357) scale(.8)"/>
+      <path d="M78 260L98 173L93 221Z" fill="#f3b577" opacity=".65"/>
+    </g>
+    <path id="torso" d="M114 126L177 104L194 78L240 81L290 78L309 105Q351 117 366 126L339 290L396 552C377 583 303 589 237 585Q141 589 85 554L140 290Z"/>
+  </defs>
+  <rect width="480" height="640" fill="url(#wall)"/>
+  <path d="M-32 84L293 -36H471L-32 179ZM288 489L493 393V539L289 610Z" fill="#fffdf3" opacity=".58" filter="url(#shade)"/>
+  <g transform="translate(10 19)" fill="#49373a" filter="url(#shade)" opacity=".37">
+    <use xlink:href="#torso"/>
+    <path d="M115 131L82 155L44 395L105 408L143 267ZM366 131L399 155L435 395L375 408L346 271Z"/>
+  </g>
+  <circle cx="238" cy="43" r="7" fill="#a16b46"/>
+  <path d="M219 52A19 19 0 1 1 249 65Q240 70 240 88" stroke="#483a3e" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <path d="M195 93Q236 60 286 94" stroke="#88542c" stroke-width="18" fill="none"/>
+  <use xlink:href="#arm"/>
+  <use xlink:href="#arm" transform="translate(480 0) scale(-1 1)"/>
+  <use xlink:href="#torso" fill="url(#wool)"/>
+  <path d="M117 147Q151 217 169 313L130 562L85 554L140 290Z" fill="#8b452d" opacity=".43"/>
+  <path d="M194 318L184 575L135 564Z" fill="#f3a570" opacity=".47"/>
+  <path d="M320 304L352 570L384 554Z" fill="#702f24" opacity=".55"/>
+  <path d="M174 109L196 76Q240 84 288 76L310 107L241 230Z" fill="#623629"/>
+  <path d="M206 106L276 106L274 123L208 123Z" fill="#e7c89d"/>
+  <path d="M190 90L268 260L266 275L210 243L193 251L157 159L188 154L147 137L181 99Z" fill="#804329"/>
+  <path d="M191 82L274 256L170 165L195 151L151 139L177 105Z" fill="#c47a44"/>
+  <path d="M295 94L331 136L291 154L319 166L197 275L189 583L174 582L181 272Z" fill="#793c27"/>
+  <path d="M190 269L288 80L311 108L334 133L288 147L315 162Z" fill="url(#lapel)"/>
+  <path d="M192 89L156 130L190 145ZM289 85L296 143L328 132Z" fill="#e9a363"/>
+  <path d="M189 276L182 584M192 266L308 163M123 172L146 283M350 172L332 284" stroke="#783e2d" opacity=".64" fill="none" stroke-width="2.5"/>
+  <path d="M195 270L312 161M199 275L191 580" stroke="#f1b97e" opacity=".8" fill="none" stroke-width="2.4" stroke-dasharray="4 4"/>
+  <g fill="#703325">
+    <path d="M117 428L160 361L171 367L126 435ZM362 428L320 361L307 367L353 435Z"/>
+  </g>
+  <path d="M116 423L157 357L169 363L125 432ZM364 423L323 357L311 363L355 432Z" fill="#da864c"/>
+  <path d="M93 546Q216 607 390 546" fill="none" stroke="#844630" stroke-width="2" opacity=".72"/>
+  <use xlink:href="#button" x="217" y="279"/><use xlink:href="#button" x="284" y="279"/>
+  <use xlink:href="#button" x="217" y="339"/><use xlink:href="#button" x="284" y="339"/>
+  <use xlink:href="#button" x="217" y="399"/><use xlink:href="#button" x="284" y="399"/>
+</svg>

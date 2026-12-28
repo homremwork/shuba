@@ -1,5 +1,7 @@
 #include "UI/Session/ImagePreviewSession.hpp"
 
+#include "Catalog/PhotoMediaFiles.hpp"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -84,12 +86,6 @@ void append_fingerprint_part(std::string& fingerprint,
 	}
 
 	return fingerprint;
-}
-
-[[nodiscard]] bool staged_path_readable(
-	const std::filesystem::path& staged_path) {
-	std::error_code error;
-	return std::filesystem::is_regular_file(staged_path, error) && !error;
 }
 
 [[nodiscard]] std::optional<std::uint64_t> preview_pixel_bytes(
@@ -462,7 +458,7 @@ InternalPhotoPreviewLoadResult load_internal_photo_preview(
 	platform::ProgressSink& progress_sink,
 	platform::CancellationToken& cancellation_token) {
 	const ImagePreviewRequestIdentity identity =
-		make_internal_photo_preview_identity(request.photo_id,
+		make_internal_photo_preview_identity(request.photo.id(),
 											 request.target_size);
 	if (!valid_image_preview_size(request.target_size))
 		return invalid_preview_size_result(identity);
@@ -479,9 +475,8 @@ InternalPhotoPreviewLoadResult load_internal_photo_preview(
 
 	catalog::PhotoDisplayResult display_result =
 		photo_export_use_case.load_photo_for_display(
-			catalog::PhotoDisplayRequest{.current_state = request.current_state,
-										 .paths			= request.paths,
-										 .photo_id		= request.photo_id},
+			catalog::PhotoDisplayRequest{.photo = request.photo,
+										 .paths = request.paths},
 			progress_sink, cancellation_token);
 	if (display_result.was_user_cancelled()) {
 		return InternalPhotoPreviewLoadResult{
@@ -588,7 +583,12 @@ StagedPhotoPreviewLoadResult load_staged_photo_preview(
 			.cache_hit	 = true};
 	}
 
-	if (!staged_path_readable(*request.source.staged_path)) {
+	if (request.source.staged_source->kind
+			!= platform::PlatformContentHandleKind::LocalFile
+		|| request.source.staged_source->local_path
+			   != *request.source.staged_path
+		|| !catalog::is_staged_photo(request.paths,
+									 *request.source.staged_path)) {
 		return staged_preview_failure_result(
 			identity, staged_path,
 			core::OperationResultCategory::SourceUnavailable,

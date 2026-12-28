@@ -95,11 +95,11 @@ msgid "Photo viewer"
 msgstr ""
 
 msgctxt "shell.title.fatal_recovery"
-msgid "Fatal recovery"
+msgid "Catalog recovery"
 msgstr ""
 
 msgctxt "shell.title.backup_recovery"
-msgid "Backup and recovery"
+msgid "Backup and restore"
 msgstr ""
 
 msgctxt "recovery.summary.fatal"
@@ -155,59 +155,59 @@ msgid "Staged import: {load_status} · items={accepted_items} · storages={accep
 msgstr ""
 
 msgctxt "shell.add.description"
-msgid "Create metadata first. Photo import and previews are available from item or storage details. Backup/import is in More."
+msgid "What are you adding?"
 msgstr ""
 
 msgctxt "shell.more.description"
-msgid "Maintenance hub for manual unencrypted ZIP backup, staged import, diagnostics, and recovery."
+msgid "Your catalog"
 msgstr ""
 
 msgctxt "shell.more.open_recovery"
-msgid "Open backup/import/recovery"
+msgid "Backup and recovery"
 msgstr ""
 
 msgctxt "shell.more.degraded_guidance"
-msgid "Degraded load: valid records remain usable. Open recovery to review counts, export backup, or export diagnostic archive."
+msgid "Some records need attention. Check what’s missing and save a copy of the files you have."
 msgstr ""
 
 msgctxt "shell.more.scope_note"
-msgid "No cloud, accounts, marketplace automation, SQL, broad media permissions, or Java/Kotlin business logic is added."
+msgid "Your catalog stays on this device. Save a backup somewhere safe before switching phones or uninstalling Shuba."
 msgstr ""
 
 msgctxt "backup.action.export_normal"
-msgid "Export normal backup ZIP"
+msgid "Save a backup"
 msgstr ""
 
 msgctxt "backup.action.export_diagnostic"
-msgid "Export diagnostic archive ZIP"
+msgid "Save diagnostics"
 msgstr ""
 
 msgctxt "backup.action.import"
-msgid "Import backup ZIP: select and validate"
+msgid "Restore from ZIP"
 msgstr ""
 
 msgctxt "recovery.action.retry_launch"
-msgid "Retry normal launch"
+msgid "Try opening the catalog"
 msgstr ""
 
 msgctxt "backup.action.ack_degraded"
-msgid "Acknowledge degraded import warning"
+msgid "I understand the risks"
 msgstr ""
 
 msgctxt "backup.action.confirm_replacement"
-msgid "Confirm replacement with validated backup"
+msgid "Replace catalog"
 msgstr ""
 
 msgctxt "backup.action.cancel_staged"
-msgid "Cancel staged import"
+msgid "Keep current catalog"
 msgstr ""
 
 msgctxt "backup.warning.unencrypted"
-msgid "ZIP exports are unencrypted and may contain photos, notes, tags, listing data, and finance values."
+msgid "ZIP files are not encrypted. Keep them private."
 msgstr ""
 
 msgctxt "backup.warning.degraded"
-msgid "Degraded normal backup preserves raw canonical metadata files and readable media. Export a diagnostic archive as a companion if manual repair is needed."
+msgid "Some records or photos need attention. Backups preserve damaged records as they are."
 msgstr ""
 
 msgctxt "recovery.warning.fatal"
@@ -215,15 +215,15 @@ msgid "Fatal recovery never overwrites data automatically. Import backup still u
 msgstr ""
 
 msgctxt "recovery.warning.retry"
-msgid "Retry normal launch is explicit and one-shot. Startup cleanup and normal catalog loading run only after this action."
+msgid "Try once to load the existing files."
 msgstr ""
 
 msgctxt "backup.warning.degraded_acknowledged"
-msgid "Degraded import warning is acknowledged. Confirming now will replace the active catalog."
+msgid "You accepted the warning. Check the counts once more before replacing your catalog."
 msgstr ""
 
 msgctxt "backup.warning.degraded_confirmation"
-msgid "Degraded staged import can replace current data only after explicit warning acknowledgement."
+msgid "This backup has problems. Some records or photos may be unavailable after restoring."
 msgstr ""
 
 msgctxt "backup.feedback.no_staged"
@@ -279,15 +279,15 @@ msgid "Normal startup retry completed."
 msgstr ""
 
 msgctxt "backup.feedback.diagnostic_completed"
-msgid "Diagnostic archive export completed."
+msgid "Diagnostics saved. Keep the ZIP private."
 msgstr ""
 
 msgctxt "backup.feedback.export_completed"
-msgid "Backup ZIP export completed."
+msgid "Backup saved."
 msgstr ""
 
 msgctxt "backup.feedback.degraded_preserved"
-msgid "Degraded catalog state was preserved as raw files."
+msgid "Existing issues are also in the backup."
 msgstr ""
 
 msgctxt "backup.feedback.diagnostic_cancelled"
@@ -315,27 +315,27 @@ msgid "Backup ZIP validated. Confirm replacement to import."
 msgstr ""
 
 msgctxt "backup.feedback.staging_cancelled"
-msgid "Backup import staging cancelled."
+msgid "Backup check cancelled. Your catalog hasn’t changed."
 msgstr ""
 
 msgctxt "backup.feedback.rejected"
-msgid "Backup import rejected before replacement."
+msgid "This file could not be restored. Nothing changed in your catalog."
 msgstr ""
 
 msgctxt "backup.feedback.completed"
-msgid "Backup import completed and catalog reloaded."
+msgid "Backup restored. Your catalog is ready."
 msgstr ""
 
 msgctxt "backup.feedback.replacement_cancelled"
-msgid "Backup import replacement cancelled."
+msgid "Restore cancelled. Your catalog hasn’t changed."
 msgstr ""
 
 msgctxt "backup.feedback.fatal_recovery"
-msgid "Catalog replacement failed and rollback failed. Fatal recovery actions are required."
+msgid "Restore failed and the previous catalog couldn’t be reopened. Save diagnostics before trying another backup."
 msgstr ""
 
 msgctxt "backup.feedback.replacement_failed"
-msgid "Backup replacement failed; current catalog was not replaced or was rolled back."
+msgid "Restore failed. Your previous catalog is still in place."
 msgstr ""
 
 msgctxt "backup.feedback.warning_acknowledged"
@@ -343,7 +343,7 @@ msgid "Degraded import warning acknowledged. Press confirm again to replace the 
 msgstr ""
 
 msgctxt "backup.feedback.staged_cleared"
-msgid "Validated staged import cleared. Active catalog unchanged."
+msgid "Review closed. Your catalog hasn’t changed."
 msgstr ""
 
 msgctxt "common.action.save_item"
@@ -771,11 +771,11 @@ msgid "Clear all"
 msgstr ""
 
 msgctxt "forms.item.display_name"
-msgid "Display name (required)"
+msgid "Item name *"
 msgstr ""
 
 msgctxt "forms.item.category"
-msgid "Category (required)"
+msgid "Category *"
 msgstr ""
 
 msgctxt "forms.choice.hide"
@@ -791,7 +791,7 @@ msgid "Choose"
 msgstr ""
 
 msgctxt "forms.storage.unassigned"
-msgid "Unassigned storage"
+msgid "No storage"
 msgstr ""
 
 msgctxt "forms.storage.choices"
@@ -854,8 +854,84 @@ msgctxt "forms.finance.acquisition_source"
 msgid "Acquisition source"
 msgstr ""
 
-msgctxt "forms.finance.money_note"
-msgid "Money fields stay omitted from this compact JUCE form pass; existing values are preserved when editing."
+msgctxt "forms.listing.date"
+msgid "Listing date"
+msgstr ""
+
+msgctxt "forms.listing.price"
+msgid "Asking price"
+msgstr ""
+
+msgctxt "forms.finance.date"
+msgid "Acquisition date"
+msgstr ""
+
+msgctxt "forms.finance.cost"
+msgid "Acquisition cost"
+msgstr ""
+
+msgctxt "forms.finance.original_price"
+msgid "Original price"
+msgstr ""
+
+msgctxt "forms.finance.sale_price"
+msgid "Sale price"
+msgstr ""
+
+msgctxt "forms.finance.expenses"
+msgid "Total expenses"
+msgstr ""
+
+msgctxt "forms.finance.profit"
+msgid "Profit"
+msgstr ""
+
+msgctxt "forms.finance.profit_hint"
+msgid "To see profit, enter the sale price, cost and expenses in the same currency. Use 0 for no expenses."
+msgstr ""
+
+msgctxt "forms.finance.profit_currency"
+msgid "Profit is unavailable because the currencies differ."
+msgstr ""
+
+msgctxt "forms.finance.profit_overflow"
+msgid "The amounts are too large to calculate profit."
+msgstr ""
+
+msgctxt "forms.money.amount"
+msgid "Amount"
+msgstr ""
+
+msgctxt "forms.money.currency"
+msgid "Currency"
+msgstr ""
+
+msgctxt "forms.date.hint"
+msgid "YYYY-MM-DD"
+msgstr ""
+
+msgctxt "forms.date.invalid"
+msgid "Enter a valid date in YYYY-MM-DD format."
+msgstr ""
+
+msgctxt "forms.money.missing_amount"
+msgid "Enter an amount or clear the currency."
+msgstr ""
+
+msgctxt "forms.money.missing_currency"
+msgid "Enter a currency or clear the amount."
+msgstr ""
+
+msgctxt "forms.money.invalid"
+msgid "Use digits and a single decimal point or comma."
+msgstr ""
+
+msgctxt "forms.money.precision"
+msgid "Use up to 9 digits after the decimal separator."
+msgstr ""
+
+msgctxt "forms.money.overflow"
+msgid "That amount is too large to save."
 msgstr ""
 
 msgctxt "forms.edit_only_actions"
@@ -871,15 +947,15 @@ msgid "Hard delete disabled until deletion sequence tests pass"
 msgstr ""
 
 msgctxt "forms.storage.display_name"
-msgid "Display name (required)"
+msgid "Storage name *"
 msgstr ""
 
 msgctxt "forms.storage.type"
-msgid "Storage type (required)"
+msgid "Storage type *"
 msgstr ""
 
 msgctxt "forms.storage.no_parent"
-msgid "No parent storage"
+msgid "Top level"
 msgstr ""
 
 msgctxt "forms.storage.parent_choices"
@@ -887,7 +963,7 @@ msgid "Parent choices"
 msgstr ""
 
 msgctxt "forms.storage.location"
-msgid "Physical location"
+msgid "Location"
 msgstr ""
 
 msgctxt "forms.storage.archived"
@@ -938,6 +1014,2506 @@ msgctxt "workflow.preview.scheduler_unavailable"
 msgid "Photo preview is unavailable."
 msgstr ""
 
+msgctxt "chrome.demo"
+msgid "Demo"
+msgstr ""
+
+msgctxt "catalog.review_issues"
+msgid "Some records need attention"
+msgstr ""
+
+msgctxt "catalog.view_all"
+msgid "View all"
+msgstr ""
+
+msgctxt "catalog.show_more"
+msgid "Show more"
+msgstr ""
+
+msgctxt "catalog.sort.title"
+msgid "Sort by"
+msgstr ""
+
+msgctxt "catalog.sort.suggested"
+msgid "Best match"
+msgstr ""
+
+msgctxt "catalog.sort.recent"
+msgid "Recently updated"
+msgstr ""
+
+msgctxt "catalog.sort.name"
+msgid "Name"
+msgstr ""
+
+msgctxt "catalog.sort.oldest"
+msgid "Oldest update"
+msgstr ""
+
+msgctxt "catalog.storage.root_only"
+msgid "Top level"
+msgstr ""
+
+msgctxt "catalog.filters.include_archived"
+msgid "Include archived"
+msgstr ""
+
+msgctxt "catalog.reset_search"
+msgid "Reset search and filters"
+msgstr ""
+
+msgctxt "catalog.new_title"
+msgid "Your catalog is empty"
+msgstr ""
+
+msgctxt "catalog.new_hint"
+msgid "Start with an item or a place to store it."
+msgstr ""
+
+msgctxt "catalog.no_matches"
+msgid "No matches"
+msgstr ""
+
+msgctxt "catalog.no_matches_hint"
+msgid "Try another name, tag or location."
+msgstr ""
+
+msgctxt "storage.new_title"
+msgid "Where do you keep things?"
+msgstr ""
+
+msgctxt "storage.new_hint"
+msgid "Add a room, a shelf or a box. You can put one inside another."
+msgstr ""
+
+msgctxt "catalog.item.unassigned"
+msgid "No storage"
+msgstr ""
+
+msgctxt "catalog.item.missing_storage"
+msgid "Missing storage"
+msgstr ""
+
+msgctxt "catalog.storage.missing_parent"
+msgid "Missing parent"
+msgstr ""
+
+msgctxt "catalog.storage.in_archive"
+msgid "Archived storage"
+msgstr ""
+
+msgctxt "catalog.all_archived"
+msgid "Everything is archived"
+msgstr ""
+
+msgctxt "catalog.all_archived_hint"
+msgid "Include archived records to browse your items and storages."
+msgstr ""
+
+msgctxt "forms.item.example"
+msgid "e.g. Linen jacket"
+msgstr ""
+
+msgctxt "forms.category.example"
+msgid "e.g. Clothing"
+msgstr ""
+
+msgctxt "forms.storage.example"
+msgid "e.g. Hallway closet"
+msgstr ""
+
+msgctxt "forms.type.example"
+msgid "e.g. Closet, shelf or box"
+msgstr ""
+
+msgctxt "forms.location.example"
+msgid "e.g. Top shelf on the left"
+msgstr ""
+
+msgctxt "forms.errors.name"
+msgid "Enter a name."
+msgstr ""
+
+msgctxt "forms.errors.category"
+msgid "Enter a category."
+msgstr ""
+
+msgctxt "forms.errors.type"
+msgid "Enter a storage type."
+msgstr ""
+
+msgctxt "forms.errors.tag"
+msgid "Enter a key or remove this tag."
+msgstr ""
+
+msgctxt "forms.required_hint"
+msgid "* Required fields"
+msgstr ""
+
+msgctxt "forms.discard.title"
+msgid "Discard changes?"
+msgstr ""
+
+msgctxt "forms.discard.hint"
+msgid "Your edits and any photos waiting to be added will be lost."
+msgstr ""
+
+msgctxt "forms.discard.confirm"
+msgid "Discard changes"
+msgstr ""
+
+msgctxt "forms.discard.continue"
+msgid "Keep editing"
+msgstr ""
+
+msgctxt "forms.warning.save_anyway"
+msgid "Save anyway"
+msgstr ""
+
+msgctxt "forms.warning.no_storage"
+msgid "You can assign this item to a storage later."
+msgstr ""
+
+msgctxt "forms.warning.no_photos"
+msgid "You can add photos later."
+msgstr ""
+
+msgctxt "forms.warning.no_storage_or_photos"
+msgid "You can add photos and choose a storage later."
+msgstr ""
+
+msgctxt "forms.warning.archive"
+msgid "This storage contains other records. Its contents will stay linked to it."
+msgstr ""
+
+msgctxt "forms.storage.archive_switch"
+msgid "Archived"
+msgstr ""
+
+msgctxt "forms.feedback.saved"
+msgid "Saved"
+msgstr ""
+
+msgctxt "forms.feedback.unchanged"
+msgid "No changes"
+msgstr ""
+
+msgctxt "forms.feedback.failed"
+msgid "Couldn’t save changes. Review the details below."
+msgstr ""
+
+msgctxt "forms.feedback.confirm"
+msgid "Review before saving"
+msgstr ""
+
+msgctxt "forms.warning.parent_missing"
+msgid "Choose another parent or move this storage to the top level."
+msgstr ""
+
+msgctxt "forms.warning.parent_cycle"
+msgid "A storage can’t go inside itself or one of its contents."
+msgstr ""
+
+msgctxt "forms.warning.storage_missing"
+msgid "Choose an existing storage or leave the item unassigned."
+msgstr ""
+
+msgctxt "forms.tags.suggestions"
+msgid "Use an existing tag key"
+msgstr ""
+
+msgctxt "forms.tags.clear_confirm"
+msgid "Remove all tags?"
+msgstr ""
+
+msgctxt "forms.tags.keep"
+msgid "Keep tags"
+msgstr ""
+
+msgctxt "forms.category.recent"
+msgid "Choose a category"
+msgstr ""
+
+msgctxt "forms.type.recent"
+msgid "Choose a storage type"
+msgstr ""
+
+msgctxt "forms.storage.parent_label"
+msgid "Parent storage"
+msgstr ""
+
+msgctxt "forms.photos.pending_main"
+msgid "This will be the main photo after saving."
+msgstr ""
+
+msgctxt "forms.photos.unavailable"
+msgid "This photo is not ready to become the main photo."
+msgstr ""
+
+msgctxt "forms.warning.id_conflict"
+msgid "This record couldn’t be assigned a unique ID. Save again to retry."
+msgstr ""
+
+msgctxt "forms.feedback.retry"
+msgid "Check free space and try saving again."
+msgstr ""
+
+msgctxt "forms.feedback.failed_title"
+msgid "Couldn’t save changes"
+msgstr ""
+
+msgctxt "choice.search"
+msgid "Search this list"
+msgstr ""
+
+msgctxt "details.listing"
+msgid "Listing"
+msgstr ""
+
+msgctxt "details.finance"
+msgid "Finances"
+msgstr ""
+
+msgctxt "details.photos.broken"
+msgid "Photo unavailable. Open to manage it."
+msgstr ""
+
+msgctxt "details.photos.loading"
+msgid "Loading photo…"
+msgstr ""
+
+msgctxt "details.photos.export"
+msgid "Export photo as JPEG"
+msgstr ""
+
+msgctxt "details.storage.missing"
+msgid "Storage is missing. Edit the item to choose another one."
+msgstr ""
+
+msgctxt "details.parent.cycle"
+msgid "This storage is inside itself. Edit it to choose another parent."
+msgstr ""
+
+msgctxt "details.parent.missing"
+msgid "Parent storage is missing. Edit this storage to choose another one."
+msgstr ""
+
+msgctxt "details.nested"
+msgid "Include nested"
+msgstr ""
+
+msgctxt "details.collapse"
+msgid "Collapse"
+msgstr ""
+
+msgctxt "details.items.empty"
+msgid "No items here yet."
+msgstr ""
+
+msgctxt "details.items.hidden"
+msgid "All items here are archived. Include archived to see them."
+msgstr ""
+
+msgctxt "photo.viewer.zoom_out"
+msgid "Zoom out"
+msgstr ""
+
+msgctxt "photo.viewer.zoom_in"
+msgid "Zoom in"
+msgstr ""
+
+msgctxt "photo.viewer.fit"
+msgid "Fit to screen"
+msgstr ""
+
+msgctxt "photo.viewer.retry"
+msgid "Try again"
+msgstr ""
+
+msgctxt "photo.viewer.unavailable"
+msgid "This photo is missing or unreadable."
+msgstr ""
+
+msgctxt "photo.viewer.empty_hint"
+msgid "Add a photo from your device."
+msgstr ""
+
+msgctxt "photo.viewer.metadata"
+msgid "Photo details"
+msgstr ""
+
+msgctxt "photo.viewer.item"
+msgid "Item"
+msgstr ""
+
+msgctxt "photo.viewer.storage"
+msgid "Storage"
+msgstr ""
+
+msgctxt "photo.viewer.dimensions"
+msgid "Dimensions"
+msgstr ""
+
+msgctxt "photo.viewer.size"
+msgid "Stored size"
+msgstr ""
+
+msgctxt "photo.viewer.source"
+msgid "Source format"
+msgstr ""
+
+msgctxt "photo.viewer.rotation_hint"
+msgid "Rotation only affects this view. The stored photo and JPEG export keep their original orientation."
+msgstr ""
+
+msgctxt "photo.viewer.delete_warning"
+msgid "Delete this photo from the catalog? This cannot be undone. The original on your device will stay where it is."
+msgstr ""
+
+msgctxt "photo.viewer.keep"
+msgid "Keep photo"
+msgstr ""
+
+msgctxt "photo.viewer.main"
+msgid "Main photo"
+msgstr ""
+
+msgctxt "photo.size.bytes"
+msgid "B"
+msgstr ""
+
+msgctxt "photo.size.kib"
+msgid "KiB"
+msgstr ""
+
+msgctxt "photo.size.mib"
+msgid "MiB"
+msgstr ""
+
+msgctxt "guide.action.open"
+msgid "Show guide"
+msgstr ""
+
+msgctxt "guide.action.index"
+msgid "All guides"
+msgstr ""
+
+msgctxt "guide.action.close"
+msgid "Close guide"
+msgstr ""
+
+msgctxt "guide.action.previous"
+msgid "Previous step"
+msgstr ""
+
+msgctxt "guide.action.done"
+msgid "Done"
+msgstr ""
+
+msgctxt "guide.here"
+msgid "On this screen"
+msgstr ""
+
+msgctxt "guide.sample"
+msgid "Example"
+msgstr ""
+
+msgctxt "guide.browse"
+msgid "Choose a guide"
+msgstr ""
+
+msgctxt "guide.description"
+msgid "Follow the highlights. Tap the step number to skip ahead. Examples leave your catalog untouched."
+msgstr ""
+
+msgctxt "guide.sample.item"
+msgid "Blue jacket"
+msgstr ""
+
+msgctxt "guide.sample.category"
+msgid "Clothing"
+msgstr ""
+
+msgctxt "guide.sample.home"
+msgid "Home"
+msgstr ""
+
+msgctxt "guide.sample.storage"
+msgid "Bedroom wardrobe"
+msgstr ""
+
+msgctxt "guide.sample.type"
+msgid "Wardrobe"
+msgstr ""
+
+msgctxt "guide.sample.location"
+msgid "Top shelf, left side"
+msgstr ""
+
+msgctxt "guide.sample.key"
+msgid "Color"
+msgstr ""
+
+msgctxt "guide.sample.blue"
+msgid "Blue"
+msgstr ""
+
+msgctxt "guide.sample.note"
+msgid "Cotton, size M"
+msgstr ""
+
+msgctxt "guide.sample.market"
+msgid "Local listings"
+msgstr ""
+
+msgctxt "guide.topic.overview"
+msgid "Getting started"
+msgstr ""
+
+msgctxt "guide.welcome.title"
+msgid "Welcome to Shuba"
+msgstr ""
+
+msgctxt "guide.welcome.body"
+msgid "Track your things, where they are and what you sell. Tap Show me to find a control on your screen without pressing it."
+msgstr ""
+
+msgctxt "guide.first_item.title"
+msgid "Add your first item"
+msgstr ""
+
+msgctxt "guide.first_item.body"
+msgid "Start here. A name and category are enough. You can add photos, prices and a storage later."
+msgstr ""
+
+msgctxt "guide.places.title"
+msgid "Remember where things are"
+msgstr ""
+
+msgctxt "guide.places.body"
+msgid "A storage can be a room, a shelf or a box. Put one inside another to follow a path from room to shelf."
+msgstr ""
+
+msgctxt "guide.look_up.title"
+msgid "Find something quickly"
+msgstr ""
+
+msgctxt "guide.look_up.body"
+msgid "Search the catalog by name or tag. Open Filters to narrow the results by status, location or photos."
+msgstr ""
+
+msgctxt "guide.private.title"
+msgid "Keep a copy"
+msgstr ""
+
+msgctxt "guide.private.body"
+msgid "Your catalog stays on this device. Open More to save a ZIP backup somewhere safe, especially before changing phones."
+msgstr ""
+
+msgctxt "guide.anytime.title"
+msgid "Help on every screen"
+msgstr ""
+
+msgctxt "guide.anytime.body"
+msgid "Tap the question mark for help here, or choose All guides to walk through a task. Screens marked Example use sample data."
+msgstr ""
+
+msgctxt "guide.topic.new_item"
+msgid "Add an item"
+msgstr ""
+
+msgctxt "guide.start_item.title"
+msgid "Open Add"
+msgstr ""
+
+msgctxt "guide.start_item.body"
+msgid "Use the plus tab to create an item or a storage. Inside a storage, Add item here fills in the location for you."
+msgstr ""
+
+msgctxt "guide.choose_item.title"
+msgid "Choose Add item"
+msgstr ""
+
+msgctxt "guide.choose_item.body"
+msgid "Create a separate record for each thing you want to find, photograph or sell."
+msgstr ""
+
+msgctxt "guide.item_name.title"
+msgid "Give it a name"
+msgstr ""
+
+msgctxt "guide.item_name.body"
+msgid "Use a name you will remember, such as Blue jacket. An asterisk marks each required field."
+msgstr ""
+
+msgctxt "guide.category.title"
+msgid "Choose a category"
+msgstr ""
+
+msgctxt "guide.category.body"
+msgid "Type a category such as Clothing. When categories already exist, you can pick one to keep spelling consistent."
+msgstr ""
+
+msgctxt "guide.optional_photos.title"
+msgid "Add pictures if you like"
+msgstr ""
+
+msgctxt "guide.optional_photos.body"
+msgid "Choose photos from your device. They stay with this draft until you save. You can also add them later."
+msgstr ""
+
+msgctxt "guide.locate.title"
+msgid "Choose where it lives"
+msgstr ""
+
+msgctxt "guide.locate.body"
+msgid "Choose a storage or leave the item unassigned. You can move it later by editing this field."
+msgstr ""
+
+msgctxt "guide.status.title"
+msgid "Track its status"
+msgstr ""
+
+msgctxt "guide.status.body"
+msgid "Draft is fine to start. Choose Planned, Listed or Sold as the sale progresses. Archived hides the item from the usual list."
+msgstr ""
+
+msgctxt "guide.tags.title"
+msgid "Add searchable details"
+msgstr ""
+
+msgctxt "guide.tags.body"
+msgid "Add a row for each detail. Use a short key such as Color and a value such as Blue. Notes are useful for longer descriptions."
+msgstr ""
+
+msgctxt "guide.save_item.title"
+msgid "Save the record"
+msgstr ""
+
+msgctxt "guide.save_item.body"
+msgid "Save keeps your changes. If a field needs attention, fix the highlighted value and save again. Cancel lets you review unsaved changes."
+msgstr ""
+
+msgctxt "guide.topic.new_storage"
+msgid "Set up a storage"
+msgstr ""
+
+msgctxt "guide.start_storage.title"
+msgid "Add a place"
+msgstr ""
+
+msgctxt "guide.start_storage.body"
+msgid "Start with a broad location such as Home. Later you can put a wardrobe or a box inside it."
+msgstr ""
+
+msgctxt "guide.choose_storage.title"
+msgid "Choose Add storage"
+msgstr ""
+
+msgctxt "guide.choose_storage.body"
+msgid "Use a storage for a place that holds items or other storages. Use an item for an individual thing."
+msgstr ""
+
+msgctxt "guide.storage_name.title"
+msgid "Name the place"
+msgstr ""
+
+msgctxt "guide.storage_name.body"
+msgid "Choose a name that will make sense in a path, such as Bedroom wardrobe."
+msgstr ""
+
+msgctxt "guide.storage_type.title"
+msgid "Describe the type"
+msgstr ""
+
+msgctxt "guide.storage_type.body"
+msgid "Enter a type such as Room, Shelf or Box. You can reuse a type from your catalog."
+msgstr ""
+
+msgctxt "guide.parent.title"
+msgid "Choose a parent"
+msgstr ""
+
+msgctxt "guide.parent.body"
+msgid "Leave Top level for an independent place. To put a box inside a wardrobe, choose the wardrobe here."
+msgstr ""
+
+msgctxt "guide.storage_hint.title"
+msgid "Leave a location hint"
+msgstr ""
+
+msgctxt "guide.storage_hint.body"
+msgid "Write a clue such as Top shelf, left side. Add a photo or tags to make the place easier to recognize."
+msgstr ""
+
+msgctxt "guide.save_storage.title"
+msgid "Save the storage"
+msgstr ""
+
+msgctxt "guide.save_storage.body"
+msgid "Open the saved storage to add items or make a smaller storage inside it."
+msgstr ""
+
+msgctxt "guide.topic.find"
+msgid "Search and filter"
+msgstr ""
+
+msgctxt "guide.search.title"
+msgid "Start with a few words"
+msgstr ""
+
+msgctxt "guide.search.body"
+msgid "Type part of a name, category or tag. Matching items and storages appear together. Clear the query with the cross."
+msgstr ""
+
+msgctxt "guide.sort.title"
+msgid "Change the order"
+msgstr ""
+
+msgctxt "guide.sort.body"
+msgid "Sort by name or when records changed. Use Show more at the end of a long list to see the next group."
+msgstr ""
+
+msgctxt "guide.open_filters.title"
+msgid "Narrow the results"
+msgstr ""
+
+msgctxt "guide.open_filters.body"
+msgid "Filters work together with the search text. The count shows how many results match your draft filters."
+msgstr ""
+
+msgctxt "guide.filter_categories.title"
+msgid "Choose categories"
+msgstr ""
+
+msgctxt "guide.filter_categories.body"
+msgid "Select one or more categories. For long lists, type in the field above the choices to find one quickly."
+msgstr ""
+
+msgctxt "guide.filter_statuses.title"
+msgid "Pick a status"
+msgstr ""
+
+msgctxt "guide.filter_statuses.body"
+msgid "Select the stages you want to see. To find only archived items, select Archived here."
+msgstr ""
+
+msgctxt "guide.filter_place.title"
+msgid "Limit the location"
+msgstr ""
+
+msgctxt "guide.filter_place.body"
+msgid "Choose a storage, then decide whether to include its nested storages. Unassigned finds items without a location."
+msgstr ""
+
+msgctxt "guide.filter_photos.title"
+msgid "Look for missing pictures"
+msgstr ""
+
+msgctxt "guide.filter_photos.body"
+msgid "Use the photo choices to find records without photos or with broken media."
+msgstr ""
+
+msgctxt "guide.apply.title"
+msgid "Apply or start over"
+msgstr ""
+
+msgctxt "guide.apply.body"
+msgid "Apply shows the matches. Clear resets the choices. Close the panel to leave the previous filters in place."
+msgstr ""
+
+msgctxt "guide.topic.organize"
+msgid "Browse and move things"
+msgstr ""
+
+msgctxt "guide.open_places.title"
+msgid "Open Storages"
+msgstr ""
+
+msgctxt "guide.open_places.body"
+msgid "Find a place by name or explore from the top of your storage tree."
+msgstr ""
+
+msgctxt "guide.storage_filters.title"
+msgid "Choose what to show"
+msgstr ""
+
+msgctxt "guide.storage_filters.body"
+msgid "Top level shows the starting places. Include archived brings hidden storages back into view."
+msgstr ""
+
+msgctxt "guide.storage_card.title"
+msgid "Look inside"
+msgstr ""
+
+msgctxt "guide.storage_card.body"
+msgid "Open a storage to see its location, photos, nested places and items. Back returns to the previous list."
+msgstr ""
+
+msgctxt "guide.add_here.title"
+msgid "Add an item here"
+msgstr ""
+
+msgctxt "guide.add_here.body"
+msgid "The new item starts in this storage. You can still change its location before saving."
+msgstr ""
+
+msgctxt "guide.nest.title"
+msgid "Create a smaller place"
+msgstr ""
+
+msgctxt "guide.nest.body"
+msgid "For example, add a box inside this wardrobe. The current storage becomes its parent."
+msgstr ""
+
+msgctxt "guide.scope.title"
+msgid "Explore nested contents"
+msgstr ""
+
+msgctxt "guide.scope.body"
+msgid "Include nested to see items further down the tree. Turn it off to see only the items directly inside this storage."
+msgstr ""
+
+msgctxt "guide.move_place.title"
+msgid "Move a storage"
+msgstr ""
+
+msgctxt "guide.move_place.body"
+msgid "Edit the storage and change its parent. The items and smaller storages inside move with it."
+msgstr ""
+
+msgctxt "guide.move_item.title"
+msgid "Move a single item"
+msgstr ""
+
+msgctxt "guide.move_item.body"
+msgid "Open an item, choose Edit, then select another storage here and save. Choose Unassigned to remove the link."
+msgstr ""
+
+msgctxt "guide.topic.edit"
+msgid "Edit a record and its tags"
+msgstr ""
+
+msgctxt "guide.select_item.title"
+msgid "Open a record"
+msgstr ""
+
+msgctxt "guide.select_item.body"
+msgid "Tap an item in the results. Its detail screen brings together the location, photos, prices, tags and notes."
+msgstr ""
+
+msgctxt "guide.follow_place.title"
+msgid "Follow the storage path"
+msgstr ""
+
+msgctxt "guide.follow_place.body"
+msgid "Tap the location to see the storage and other items there. Back returns to this record."
+msgstr ""
+
+msgctxt "guide.edit_item.title"
+msgid "Edit the item"
+msgstr ""
+
+msgctxt "guide.edit_item.body"
+msgid "Open the editor to update the name, category, location, status or other details."
+msgstr ""
+
+msgctxt "guide.edit_tags.title"
+msgid "Add or remove a tag"
+msgstr ""
+
+msgctxt "guide.edit_tags.body"
+msgid "Add a key and a value in a new row. Reuse an existing key for consistent searches. The cross removes that row."
+msgstr ""
+
+msgctxt "guide.notes.title"
+msgid "Write a note"
+msgstr ""
+
+msgctxt "guide.notes.body"
+msgid "Use notes for details such as condition or repairs. Storage records have notes and tags too."
+msgstr ""
+
+msgctxt "guide.discard.title"
+msgid "Leave without saving"
+msgstr ""
+
+msgctxt "guide.discard.body"
+msgid "Cancel or Back asks what to do with unsaved edits. Keep editing to return to the form, or discard the draft."
+msgstr ""
+
+msgctxt "guide.keep_edits.title"
+msgid "Keep your changes"
+msgstr ""
+
+msgctxt "guide.keep_edits.body"
+msgid "Review any warning before saving again. Saved changes appear in the catalog and searches."
+msgstr ""
+
+msgctxt "guide.topic.photos"
+msgid "Manage photos"
+msgstr ""
+
+msgctxt "guide.photo_pick.title"
+msgid "Choose photos"
+msgstr ""
+
+msgctxt "guide.photo_pick.body"
+msgid "Add photos to an item or storage with the system picker. Select several at once if your photo provider allows it."
+msgstr ""
+
+msgctxt "guide.photo_draft.title"
+msgid "Review before saving"
+msgstr ""
+
+msgctxt "guide.photo_draft.body"
+msgid "Browse the photos you added. Remove any you do not want. New photos in a form join the catalog when you save."
+msgstr ""
+
+msgctxt "guide.photo_stored.title"
+msgid "Add to a saved record"
+msgstr ""
+
+msgctxt "guide.photo_stored.body"
+msgid "On a detail screen, Add photos imports directly into the catalog. Keep the screen open while the progress indicator is visible."
+msgstr ""
+
+msgctxt "guide.photo_open.title"
+msgid "Open a photo"
+msgstr ""
+
+msgctxt "guide.photo_open.body"
+msgid "Tap a photo for a larger view. Use the arrows to switch photos. Open an unavailable one to retry or remove it."
+msgstr ""
+
+msgctxt "guide.photo_zoom.title"
+msgid "Look closer"
+msgstr ""
+
+msgctxt "guide.photo_zoom.body"
+msgid "Pinch, double-tap or use the zoom buttons. Drag a zoomed photo to pan. Fit it back to the screen before swiping between photos."
+msgstr ""
+
+msgctxt "guide.photo_rotate.title"
+msgid "Rotate the view"
+msgstr ""
+
+msgctxt "guide.photo_rotate.body"
+msgid "The rotate buttons change only this view. The catalog file and exported JPEG keep their original orientation."
+msgstr ""
+
+msgctxt "guide.photo_main.title"
+msgid "Pick a cover"
+msgstr ""
+
+msgctxt "guide.photo_main.body"
+msgid "On a different photo, choose Set as main to change the preview used for this record."
+msgstr ""
+
+msgctxt "guide.photo_export.title"
+msgid "Export a JPEG copy of a photo"
+msgstr ""
+
+msgctxt "guide.photo_export.body"
+msgid "Choose Export photo as JPEG and pick a destination. The copy contains only the selected picture. Use a backup for the full catalog."
+msgstr ""
+
+msgctxt "guide.photo_info.title"
+msgid "Check file details"
+msgstr ""
+
+msgctxt "guide.photo_info.body"
+msgid "Expand Photo details to see the linked record, dimensions, stored size and source format when available."
+msgstr ""
+
+msgctxt "guide.photo_delete.title"
+msgid "Delete a photo"
+msgstr ""
+
+msgctxt "guide.photo_delete.body"
+msgid "Delete asks for confirmation. Check that you have the right photo. Deleting the catalog copy cannot be undone."
+msgstr ""
+
+msgctxt "guide.photo_keep.title"
+msgid "Change your mind"
+msgstr ""
+
+msgctxt "guide.photo_keep.body"
+msgid "Choose Keep photo or use Back to cancel. A separate original outside the catalog is unaffected."
+msgstr ""
+
+msgctxt "guide.topic.sell"
+msgid "List an item and record a sale"
+msgstr ""
+
+msgctxt "guide.sale_start.title"
+msgid "Record a sale"
+msgstr ""
+
+msgctxt "guide.sale_start.body"
+msgid "Use an existing item or fill in the same sections while adding a new one."
+msgstr ""
+
+msgctxt "guide.listing.title"
+msgid "Open the listing section"
+msgstr ""
+
+msgctxt "guide.listing.body"
+msgid "Record the marketplace, link and notes here. Shuba keeps these details locally. Publish the listing on the marketplace yourself."
+msgstr ""
+
+msgctxt "guide.listing_date.title"
+msgid "Enter a date"
+msgstr ""
+
+msgctxt "guide.listing_date.body"
+msgid "Use year, month and day in that order, for example 2026-03-15. If you do not know a date, leave it empty."
+msgstr ""
+
+msgctxt "guide.asking.title"
+msgid "Record the asking price"
+msgstr ""
+
+msgctxt "guide.asking.body"
+msgid "Enter the amount and its currency together. Use a comma or point for decimals. The asking price can differ from the final sale price."
+msgstr ""
+
+msgctxt "guide.mark_sold.title"
+msgid "Update the status"
+msgstr ""
+
+msgctxt "guide.mark_sold.body"
+msgid "Mark the item as listed once it is advertised. After the sale, change the status to Sold and record the actual amount below."
+msgstr ""
+
+msgctxt "guide.finance.title"
+msgid "Open finances"
+msgstr ""
+
+msgctxt "guide.finance.body"
+msgid "Record how you acquired the item, its cost and any original price you want to remember."
+msgstr ""
+
+msgctxt "guide.sale_price.title"
+msgid "Enter what you received"
+msgstr ""
+
+msgctxt "guide.sale_price.body"
+msgid "Enter the actual sale price and total expenses. If there were no expenses, enter zero with the same currency."
+msgstr ""
+
+msgctxt "guide.profit.title"
+msgid "Check profit"
+msgstr ""
+
+msgctxt "guide.profit.body"
+msgid "Profit is the sale price minus cost and expenses. All three amounts need the same currency. The asking price stays separate."
+msgstr ""
+
+msgctxt "guide.sale_save.title"
+msgid "Save the sale"
+msgstr ""
+
+msgctxt "guide.sale_save.body"
+msgid "Save to update the record. The detail screen shows the amounts and the calculated profit when available."
+msgstr ""
+
+msgctxt "guide.topic.archive"
+msgid "Archive and bring back"
+msgstr ""
+
+msgctxt "guide.archive_item.title"
+msgid "Archive an item"
+msgstr ""
+
+msgctxt "guide.archive_item.body"
+msgid "In the item editor, choose Archived and save. This hides the item from the usual list while keeping its details and photos."
+msgstr ""
+
+msgctxt "guide.archive_storage.title"
+msgid "Archive a storage"
+msgstr ""
+
+msgctxt "guide.archive_storage.body"
+msgid "Turn on Archived in the storage editor. Items and nested storages stay linked. Review any warning before confirming."
+msgstr ""
+
+msgctxt "guide.archive_filter.title"
+msgid "Find an archived item"
+msgstr ""
+
+msgctxt "guide.archive_filter.body"
+msgid "In Catalog filters, clear specific statuses to reveal Include archived, or select the Archived status alone. Then apply."
+msgstr ""
+
+msgctxt "guide.archive_place.title"
+msgid "Find an archived place"
+msgstr ""
+
+msgctxt "guide.archive_place.body"
+msgid "In Storages, turn on Include archived. Open the storage, edit it and turn off Archived to bring it back. Save the change."
+msgstr ""
+
+msgctxt "guide.archive_restore.title"
+msgid "Unarchive an item"
+msgstr ""
+
+msgctxt "guide.archive_restore.body"
+msgid "Open the archived item and edit its status. Choose an active status and save. Clear any archive-only filters to see it again."
+msgstr ""
+
+msgctxt "guide.topic.backup"
+msgid "Back up and restore"
+msgstr ""
+
+msgctxt "guide.backup_start.title"
+msgid "Open More"
+msgstr ""
+
+msgctxt "guide.backup_start.body"
+msgid "Shuba stores your catalog on this device. Make a separate backup before changing phones, clearing app data or uninstalling."
+msgstr ""
+
+msgctxt "guide.backup_open.title"
+msgid "Open backup and recovery"
+msgstr ""
+
+msgctxt "guide.backup_open.body"
+msgid "Check the current catalog information and any warnings before exporting or restoring."
+msgstr ""
+
+msgctxt "guide.backup_export.title"
+msgid "Save a ZIP backup"
+msgstr ""
+
+msgctxt "guide.backup_export.body"
+msgid "Export a backup, pick a destination outside the app and wait for confirmation. Keep this archive private because it contains your records and photos."
+msgstr ""
+
+msgctxt "guide.backup_import.title"
+msgid "Restore from a ZIP backup"
+msgstr ""
+
+msgctxt "guide.backup_import.body"
+msgid "Save a copy of the current catalog first. Import opens a file picker. Shuba checks the selected ZIP before offering to replace anything."
+msgstr ""
+
+msgctxt "guide.backup_review.title"
+msgid "Check the contents"
+msgstr ""
+
+msgctxt "guide.backup_review.body"
+msgid "Compare the catalog on this device with the backup. Check items, storages and photo records. A dash means the current catalog could not be opened."
+msgstr ""
+
+msgctxt "guide.backup_cancel.title"
+msgid "Stop safely"
+msgstr ""
+
+msgctxt "guide.backup_cancel.body"
+msgid "Keep the current catalog or go back to close the review. The original ZIP stays where you saved it."
+msgstr ""
+
+msgctxt "guide.backup_replace.title"
+msgid "Confirm only when ready"
+msgstr ""
+
+msgctxt "guide.backup_replace.body"
+msgid "Replace only when you are ready. The backup takes the place of the entire catalog. The two sets of records won’t merge."
+msgstr ""
+
+msgctxt "guide.topic.recovery"
+msgid "Handle catalog warnings"
+msgstr ""
+
+msgctxt "guide.review_issue.title"
+msgid "Review a warning"
+msgstr ""
+
+msgctxt "guide.review_issue.body"
+msgid "Open the warning in Catalog to see what needs attention. When only some records load, you can still browse the accepted ones."
+msgstr ""
+
+msgctxt "guide.inspect.title"
+msgid "Read the report"
+msgstr ""
+
+msgctxt "guide.inspect.body"
+msgid "Open the report to see which records or files need attention. Technical details can help you investigate the problem."
+msgstr ""
+
+msgctxt "guide.diagnostics.title"
+msgid "Keep diagnostic evidence"
+msgstr ""
+
+msgctxt "guide.diagnostics.body"
+msgid "A diagnostic archive can contain private information. Store it securely. Use a normal backup when you need a restorable copy."
+msgstr ""
+
+msgctxt "guide.retry.title"
+msgid "Retry a normal launch"
+msgstr ""
+
+msgctxt "guide.retry.body"
+msgid "If Shuba opens in safe mode after a startup problem, review the warning. Retry normal launch when you are ready."
+msgstr ""
+
+msgctxt "guide.recover.title"
+msgid "Use a known good backup"
+msgstr ""
+
+msgctxt "guide.recover.body"
+msgid "If you need to restore, choose a trusted ZIP and check the preview. Only confirm replacement after protecting the current data."
+msgstr ""
+
+msgctxt "guide.action.next"
+msgid "Next"
+msgstr ""
+
+msgctxt "photo.deck.saved"
+msgid "Saved"
+msgstr ""
+
+msgctxt "photo.deck.added"
+msgid "Added"
+msgstr ""
+
+msgctxt "photo.deck.heading"
+msgid "Photos"
+msgstr ""
+
+msgctxt "photo.deck.clear_all"
+msgid "Clear added photos"
+msgstr ""
+
+msgctxt "photo.deck.keep_all"
+msgid "Keep added photos"
+msgstr ""
+
+msgctxt "photo.deck.clear_warning"
+msgid "Remove all new photos from this draft? Saved photos will stay in the catalog."
+msgstr ""
+
+msgctxt "photo.deck.delete_warning"
+msgid "Delete this saved photo now? Cancelling your other edits will not bring it back."
+msgstr ""
+
+msgctxt "photo.deck.remove"
+msgid "Remove"
+msgstr ""
+
+msgctxt "photo.deck.cancel_main"
+msgid "Undo main choice"
+msgstr ""
+
+msgctxt "photo.deck.new_main"
+msgid "Main on save"
+msgstr ""
+
+msgctxt "photo.deck.broken"
+msgid "Photo unavailable"
+msgstr ""
+
+msgctxt "photo.deck.failed"
+msgid "Could not add this file"
+msgstr ""
+
+msgctxt "photo.deck.change_main"
+msgid "Make main"
+msgstr ""
+
+msgctxt "photo.deck.main"
+msgid "Main"
+msgstr ""
+
+msgctxt "guide.title.draft_main"
+msgid "Choose the cover before saving"
+msgstr ""
+
+msgctxt "guide.text.draft_main"
+msgid "With more than one photo, choose Make main under the one you want on the card. You can undo that choice before saving."
+msgstr ""
+
+msgctxt "guide.title.draft_remove"
+msgid "Leave out one photo"
+msgstr ""
+
+msgctxt "guide.text.draft_remove"
+msgid "Remove takes this photo out of the draft. The original stays on your device."
+msgstr ""
+
+msgctxt "guide.title.draft_clear"
+msgid "Start the selection over"
+msgstr ""
+
+msgctxt "guide.text.draft_clear"
+msgid "Clear added photos asks you to confirm. It leaves saved photos untouched. Use Back to keep the selection."
+msgstr ""
+
+msgctxt "shell.add.item_hint"
+msgid "Start with a name and a category. Add photos or sale details when you’re ready."
+msgstr ""
+
+msgctxt "shell.add.with_photos"
+msgid "Start with photos"
+msgstr ""
+
+msgctxt "shell.add.with_photos_hint"
+msgid "Pick photos for a new item, then fill in its details."
+msgstr ""
+
+msgctxt "shell.add.storage_hint"
+msgid "Create a place to keep things, such as a room, a shelf or a box."
+msgstr ""
+
+msgctxt "shell.add.destination"
+msgid "Starting location"
+msgstr ""
+
+msgctxt "shell.add.unassigned"
+msgid "Choose later in the form"
+msgstr ""
+
+msgctxt "shell.add.location_hint"
+msgid "Use the same place for several new records. Leaving Add clears this choice."
+msgstr ""
+
+msgctxt "shell.add.clear"
+msgid "Clear location"
+msgstr ""
+
+msgctxt "shell.more.backup_hint"
+msgid "Save a ZIP copy, review a backup or restore your catalog."
+msgstr ""
+
+msgctxt "shell.more.guide_hint"
+msgid "Follow highlights on the screen. Examples leave your records unchanged."
+msgstr ""
+
+msgctxt "guide.title.start_with_photos"
+msgid "Start an item with photos"
+msgstr ""
+
+msgctxt "guide.text.start_with_photos"
+msgid "If you already have pictures of one item, choose them first. Shuba opens a new item form so you can finish the record."
+msgstr ""
+
+msgctxt "guide.title.add_location"
+msgid "Set a starting location"
+msgstr ""
+
+msgctxt "guide.text.add_location"
+msgid "Adding several things in the same place? Choose it here once. New items and storages start there until you leave Add. You can change the location in each form."
+msgstr ""
+
+msgctxt "workflow.photo.select_import"
+msgid "Choose the photos to add."
+msgstr ""
+
+msgctxt "workflow.photo.selection_cancelled"
+msgid "No new photos selected."
+msgstr ""
+
+msgctxt "workflow.photo.selection_failed"
+msgid "Couldn’t load the selection. Try choosing the photos again."
+msgstr ""
+
+msgctxt "workflow.photo.picker_unavailable"
+msgid "Couldn’t open the photo picker."
+msgstr ""
+
+msgctxt "workflow.photo.select_pending_item"
+msgid "Choose photos for this item."
+msgstr ""
+
+msgctxt "workflow.photo.select_pending_storage"
+msgid "Choose photos for this storage."
+msgstr ""
+
+msgctxt "workflow.photo.pending_none_selected"
+msgid "No photos selected."
+msgstr ""
+
+msgctxt "workflow.photo.jpeg_destination_cancelled"
+msgid "JPEG export cancelled."
+msgstr ""
+
+msgctxt "workflow.photo.jpeg_destination_failed"
+msgid "Choose another location for the JPEG."
+msgstr ""
+
+msgctxt "workflow.photo.jpeg_cancelled"
+msgid "JPEG export cancelled."
+msgstr ""
+
+msgctxt "workflow.photo.jpeg_failed"
+msgid "Couldn’t save the JPEG. Check the available space and try again."
+msgstr ""
+
+msgctxt "workflow.photo.jpeg_picker_unavailable"
+msgid "Couldn’t open the file picker. Try again."
+msgstr ""
+
+msgctxt "workflow.photo.delete_cancelled"
+msgid "Photo kept."
+msgstr ""
+
+msgctxt "workflow.photo.pending_staging_cancelled"
+msgid "Stopped adding photos. Check the selection before saving."
+msgstr ""
+
+msgctxt "workflow.photo.pending_staging_failed"
+msgid "Couldn’t add these photos to the draft. Check that the files are available."
+msgstr ""
+
+msgctxt "workflow.photo.import_cancelled"
+msgid "Photo import cancelled."
+msgstr ""
+
+msgctxt "workflow.photo.import_failed"
+msgid "Couldn’t add the photos. Check the files and try again."
+msgstr ""
+
+msgctxt "workflow.photo.metadata_update_failed"
+msgid "Couldn’t change the main photo. Try again."
+msgstr ""
+
+msgctxt "workflow.photo.main_updated"
+msgid "Main photo updated."
+msgstr ""
+
+msgctxt "workflow.photo.main_unchanged"
+msgid "This is already the main photo."
+msgstr ""
+
+msgctxt "workflow.photo.delete_failed"
+msgid "Couldn’t delete the photo. Try again."
+msgstr ""
+
+msgctxt "workflow.photo.pending_cleanup_partial"
+msgid "Some temporary copies could not be removed."
+msgstr ""
+
+msgctxt "workflow.photo.pending_cleared"
+msgid "Removed the new photos from this draft."
+msgstr ""
+
+msgctxt "workflow.photo.pending_cleanup_retry"
+msgid "Couldn’t remove the temporary copy. Try removing it again."
+msgstr ""
+
+msgctxt "workflow.photo.pending_removed"
+msgid "Removed this photo from the draft."
+msgstr ""
+
+msgctxt "workflow.photo.none_added"
+msgid "No new photos were added."
+msgstr ""
+
+msgctxt "workflow.photo.item_saved"
+msgid "Item saved."
+msgstr ""
+
+msgctxt "workflow.photo.storage_saved"
+msgid "Storage saved."
+msgstr ""
+
+msgctxt "workflow.photo.choice_applied"
+msgid "The selected photo is now the main photo."
+msgstr ""
+
+msgctxt "workflow.photo.choice_skipped"
+msgid "The selected photo couldn’t be set as main."
+msgstr ""
+
+msgctxt "workflow.photo.deleted"
+msgid "Photo deleted."
+msgstr ""
+
+msgctxt "workflow.photo.unchanged"
+msgid "No photo was deleted."
+msgstr ""
+
+msgctxt "workflow.photo.unused_file"
+msgid "The image file may still take up space on this device."
+msgstr ""
+
+msgctxt "photos.duplicate_pending"
+msgid "This looks like another photo in this draft. Remove one if you only need one copy."
+msgstr ""
+
+msgctxt "photos.duplicate_saved"
+msgid "This looks like a photo already saved here. You can still add it."
+msgstr ""
+
+msgctxt "photos.duplicate_added"
+msgid "Some photos may be duplicates. Check the album before adding more."
+msgstr ""
+
+msgctxt "photos.feedback_review"
+msgid "Some photos need attention."
+msgstr ""
+
+msgctxt "feedback.show_details"
+msgid "Show technical details"
+msgstr ""
+
+msgctxt "feedback.hide_details"
+msgid "Hide technical details"
+msgstr ""
+
+msgctxt "feedback.no_catalog"
+msgid "Shuba can’t open its files. Restart the app and check the available space on this device."
+msgstr ""
+
+msgctxt "guide.title.photo_result"
+msgid "Check what’s ready"
+msgstr ""
+
+msgctxt "guide.text.photo_result"
+msgid "This count is for the last selection. Check any files that couldn’t be read. Remove extra copies and pick another file if needed."
+msgstr ""
+
+msgctxt "backup.review.title"
+msgid "Review backup"
+msgstr ""
+
+msgctxt "backup.counts.current"
+msgid "Current"
+msgstr ""
+
+msgctxt "backup.counts.incoming"
+msgid "Backup"
+msgstr ""
+
+msgctxt "backup.action.export_hint"
+msgid "Save records and available photos in a ZIP file."
+msgstr ""
+
+msgctxt "backup.action.diagnostic_hint"
+msgid "Include reports, original records and extra files for troubleshooting."
+msgstr ""
+
+msgctxt "backup.action.import_hint"
+msgid "Choose a file and check its contents before making changes."
+msgstr ""
+
+msgctxt "backup.action.cancel_recovery"
+msgid "Back to recovery"
+msgstr ""
+
+msgctxt "backup.review.replace"
+msgid "Restoring replaces this catalog. Items won’t merge. Save a separate backup first if you need both copies."
+msgstr ""
+
+msgctxt "backup.review.unavailable"
+msgid "The current catalog could not be opened. Restoring will replace its files with this backup."
+msgstr ""
+
+msgctxt "recovery.warning.open_failed"
+msgid "Shuba couldn’t open your catalog. Save the diagnostics before restoring a trusted backup."
+msgstr ""
+
+msgctxt "recovery.warning.unavailable"
+msgid "Shuba can’t reach its files. Check the device’s storage and restart the app."
+msgstr ""
+
+msgctxt "recovery.warning.safe_mode"
+msgid "Shuba stopped during startup. You can try opening the catalog again or restore a backup."
+msgstr ""
+
+msgctxt "recovery.report.show"
+msgid "View issues"
+msgstr ""
+
+msgctxt "recovery.report.hide"
+msgid "Hide report"
+msgstr ""
+
+msgctxt "recovery.report.details"
+msgid "Show technical details"
+msgstr ""
+
+msgctxt "recovery.report.hide_details"
+msgid "Hide technical details"
+msgstr ""
+
+msgctxt "recovery.report.additional"
+msgid "More details"
+msgstr ""
+
+msgctxt "recovery.counts.items_skipped"
+msgid "Unreadable items"
+msgstr ""
+
+msgctxt "recovery.counts.storages_skipped"
+msgid "Unreadable storages"
+msgstr ""
+
+msgctxt "recovery.counts.photos_skipped"
+msgid "Unreadable photo records"
+msgstr ""
+
+msgctxt "recovery.counts.missing_files"
+msgid "Missing photo files"
+msgstr ""
+
+msgctxt "recovery.counts.broken"
+msgid "Broken links"
+msgstr ""
+
+msgctxt "recovery.counts.orphans"
+msgid "Unlinked photos"
+msgstr ""
+
+msgctxt "recovery.interrupted"
+msgid "Import was interrupted. Shuba restored your previous catalog. Check the records and save a backup."
+msgstr ""
+
+msgctxt "recovery.interrupted_link"
+msgid "Previous catalog restored. Review"
+msgstr ""
+
+msgctxt "recovery.interrupted_blocked"
+msgid "Import was interrupted. Shuba found files it couldn’t safely restore automatically. Your files are still on this device."
+msgstr ""
+
+msgctxt "backup.feedback.damaged"
+msgid "This ZIP is damaged or incomplete. Try another backup. Your catalog hasn’t changed."
+msgstr ""
+
+msgctxt "backup.feedback.no_space"
+msgid "There isn’t enough space to unpack the backup. Free up space on this device and try again."
+msgstr ""
+
+msgctxt "backup.feedback.cleanup_failed"
+msgid "Your catalog hasn’t changed. Some temporary files could not be removed."
+msgstr ""
+
+msgctxt "guide.backup_risk.title"
+msgid "Check warnings first"
+msgstr ""
+
+msgctxt "guide.backup_risk.body"
+msgid "Check for an empty copy, missing files or skipped records. Accepting a warning only shows the Replace button. You can still go back."
+msgstr ""
+
+msgctxt "backup.local.title"
+msgid "Earlier catalogs"
+msgstr ""
+
+msgctxt "backup.local.find"
+msgid "Find earlier catalogs"
+msgstr ""
+
+msgctxt "backup.local.find_hint"
+msgid "Look for a copy saved on this device before a restore."
+msgstr ""
+
+msgctxt "backup.local.on_device"
+msgid "On this device"
+msgstr ""
+
+msgctxt "backup.local.intro"
+msgid "Choose a copy to compare it with your catalog. You can go back without making changes."
+msgstr ""
+
+msgctxt "backup.local.saved"
+msgid "Saved before a restore. Time shown is local."
+msgstr ""
+
+msgctxt "backup.local.interrupted"
+msgid "Interrupted restore"
+msgstr ""
+
+msgctxt "backup.local.interrupted_hint"
+msgid "The previous catalog may be incomplete. Review it carefully."
+msgstr ""
+
+msgctxt "backup.local.retention"
+msgid "A later restore can replace this copy. Save your current catalog as a ZIP outside Shuba for safekeeping."
+msgstr ""
+
+msgctxt "backup.local.empty"
+msgid "No earlier catalogs found"
+msgstr ""
+
+msgctxt "backup.local.empty_hint"
+msgid "Shuba saves the current catalog before a restore. You can also restore a ZIP saved outside Shuba."
+msgstr ""
+
+msgctxt "backup.local.refresh"
+msgid "Check again"
+msgstr ""
+
+msgctxt "backup.local.incoming"
+msgid "Copy"
+msgstr ""
+
+msgctxt "backup.local.cancelled"
+msgid "Canceled. Your catalog hasn’t changed."
+msgstr ""
+
+msgctxt "backup.local.partial"
+msgid "Some folders couldn’t be read. The list may be incomplete."
+msgstr ""
+
+msgctxt "backup.local.scan_failed"
+msgid "Couldn’t open the folder for earlier catalogs. Check device storage and try again."
+msgstr ""
+
+msgctxt "backup.local.review_failed"
+msgid "Couldn’t open this copy. Check again or choose another copy. Your catalog hasn’t changed."
+msgstr ""
+
+msgctxt "backup.local.space"
+msgid "Couldn’t prepare this copy for review. Check free space on the device and try again."
+msgstr ""
+
+msgctxt "guide.topic.local"
+msgid "Recover an earlier catalog"
+msgstr ""
+
+msgctxt "guide.local_open.title"
+msgid "Undo a restore"
+msgstr ""
+
+msgctxt "guide.local_open.body"
+msgid "Open Backup and recovery in More. Shuba may still have the catalog you used before the restore."
+msgstr ""
+
+msgctxt "guide.local_find.title"
+msgid "Look on this device"
+msgstr ""
+
+msgctxt "guide.local_find.body"
+msgid "Tap here to find copies Shuba kept before a restore. You can also use it if the catalog won’t open."
+msgstr ""
+
+msgctxt "guide.local_pick.title"
+msgid "Choose a copy to check"
+msgstr ""
+
+msgctxt "guide.local_pick.body"
+msgid "Dated copies appear newest first. An interrupted restore may have no date. Tap a copy to check it without changing your catalog."
+msgstr ""
+
+msgctxt "guide.local_review.title"
+msgid "Compare the two catalogs"
+msgstr ""
+
+msgctxt "guide.local_review.body"
+msgid "Check the date, item and photo counts, and any warnings. A dash means the current catalog couldn’t be read."
+msgstr ""
+
+msgctxt "guide.local_cancel.title"
+msgid "Go back to the copies"
+msgstr ""
+
+msgctxt "guide.local_cancel.body"
+msgid "Go back to compare another copy. To keep today’s changes as well, exit the list and save a separate ZIP first."
+msgstr ""
+
+msgctxt "guide.local_replace.title"
+msgid "Restore the entire copy"
+msgstr ""
+
+msgctxt "guide.local_replace.body"
+msgid "Confirm only after checking the copy. It replaces the whole catalog. Changes from the two catalogs won’t be combined."
+msgstr ""
+
+msgctxt "guide.local_empty.title"
+msgid "If there’s no local copy"
+msgstr ""
+
+msgctxt "guide.local_empty.body"
+msgid "Choose a ZIP saved earlier to review it first. Keep a ZIP outside Shuba before clearing app data or changing phones."
+msgstr ""
+
+msgctxt "backup.review.runtime_files"
+msgid "Reports, previous copies and temporary files will stay in the ZIP. Shuba will restore only catalog data."
+msgstr ""
+
+msgctxt "backup.review.changed"
+msgid "The copy changed or became unavailable. Your catalog hasn’t changed. Choose the copy again to review it."
+msgstr ""
+
+msgctxt "backup.review.settings_missing"
+msgid "The backup has no settings file. Shuba will use the default settings."
+msgstr ""
+
+msgctxt "backup.review.settings_invalid"
+msgid "Shuba will use default settings and keep the unreadable settings file in diagnostics."
+msgstr ""
+
+msgctxt "backup.review.empty_list"
+msgid "Missing list. Restores empty."
+msgstr ""
+
+msgctxt "backup.feedback.restored_empty"
+msgid "Restored the available records. Missing lists are empty."
+msgstr ""
+
+msgctxt "backup.feedback.restored_settings"
+msgid "Catalog restored with default settings."
+msgstr ""
+
+msgctxt "backup.feedback.defaults_failed"
+msgid "Couldn’t prepare this copy for restore. Check free space and select it again. Your catalog hasn’t changed."
+msgstr ""
+
+msgctxt "guide.action.steps"
+msgid "All steps"
+msgstr ""
+
+msgctxt "guide.action.return"
+msgid "Return to the current step"
+msgstr ""
+
+msgctxt "guide.current_step"
+msgid "Current step"
+msgstr ""
+
+msgctxt "guide.resume"
+msgid "Continue reading"
+msgstr ""
+
+msgctxt "guide.search"
+msgid "Find a guide or step"
+msgstr ""
+
+msgctxt "guide.search.clear"
+msgid "Clear guide search"
+msgstr ""
+
+msgctxt "guide.search.empty"
+msgid "No matching steps"
+msgstr ""
+
+msgctxt "guide.search.hint"
+msgid "Try a shorter phrase, like “photo” or “backup”."
+msgstr ""
+
+msgctxt "guide.continue_draft.title"
+msgid "Return to the draft"
+msgstr ""
+
+msgctxt "guide.continue_draft.body"
+msgid "Keep editing takes you back to your changes, including any photos waiting to be saved. Back does the same here."
+msgstr ""
+
+msgctxt "guide.discard_draft.title"
+msgid "Discard unsaved changes"
+msgstr ""
+
+msgctxt "guide.discard_draft.body"
+msgid "Discard changes closes the form and removes unsaved edits and pending photos. It cannot undo changes already saved, including deleted photos."
+msgstr ""
+
+msgctxt "guide.clear_tags.title"
+msgid "Clear several tags"
+msgstr ""
+
+msgctxt "guide.clear_tags.body"
+msgid "When a record has at least two tags, Clear all asks for confirmation. Use the remove button on a single row to leave the others alone."
+msgstr ""
+
+msgctxt "guide.keep_tags.title"
+msgid "Keep the tags"
+msgstr ""
+
+msgctxt "guide.keep_tags.body"
+msgid "Keep tags or Back cancels the request. Clearing changes only the draft until you save it."
+msgstr ""
+
+msgctxt "guide.keep_pending.title"
+msgid "Keep the selected photos"
+msgstr ""
+
+msgctxt "guide.keep_pending.body"
+msgid "Keep added photos returns to the selection. Clearing removes only unsaved photos from this draft. The originals stay on your device."
+msgstr ""
+
+msgctxt "guide.delete_now.title"
+msgid "Check before deleting"
+msgstr ""
+
+msgctxt "guide.delete_now.body"
+msgid "Confirm only if you want to delete this saved photo from the catalog now. Leaving the editor without saving will not bring it back."
+msgstr ""
+
+msgctxt "guide.retry_photo.title"
+msgid "Retry an unavailable photo"
+msgstr ""
+
+msgctxt "guide.retry_photo.body"
+msgid "Try again reloads the file. If it is still missing, look for the original or check a backup before removing the photo record."
+msgstr ""
+
+msgctxt "guide.sample.size"
+msgid "Size"
+msgstr ""
+
+msgctxt "guide.topic.fix"
+msgid "Fix a form that won’t save"
+msgstr ""
+
+msgctxt "guide.missing_name.title"
+msgid "Fill in a required name"
+msgstr ""
+
+msgctxt "guide.missing_name.body"
+msgid "Give the item or storage a name. Spaces alone do not count. Check the fields marked with an asterisk before saving again."
+msgstr ""
+
+msgctxt "guide.missing_class.title"
+msgid "Enter the category or type"
+msgstr ""
+
+msgctxt "guide.missing_class.body"
+msgid "An item needs a category. A storage needs a type. Type your own label or choose a suggestion if you see one."
+msgstr ""
+
+msgctxt "guide.missing_tag.title"
+msgid "Give the tag a key"
+msgstr ""
+
+msgctxt "guide.missing_tag.body"
+msgid "A value needs a key. For “Blue”, enter “Color” in the first box. Remove the row if you don’t need it."
+msgstr ""
+
+msgctxt "guide.bad_date.title"
+msgid "Correct an invalid date"
+msgstr ""
+
+msgctxt "guide.bad_date.body"
+msgid "Use a real calendar date like 2026-02-28. Put the year first and include both hyphens. If the date is unknown, clear it."
+msgstr ""
+
+msgctxt "guide.money_pair.title"
+msgid "Pair the amount and currency"
+msgstr ""
+
+msgctxt "guide.money_pair.body"
+msgid "Enter a number on the left and its currency on the right, such as 85 and USD. Clear both boxes to leave a price unset."
+msgstr ""
+
+msgctxt "guide.bad_amount.title"
+msgid "Check the number"
+msgstr ""
+
+msgctxt "guide.bad_amount.body"
+msgid "Use digits and one comma or point, like 12.50. Leave out spaces and currency symbols. Check the amount and use at most nine decimal places."
+msgstr ""
+
+msgctxt "guide.optional_warning.title"
+msgid "Save without photos or storage"
+msgstr ""
+
+msgctxt "guide.optional_warning.body"
+msgid "A new item can be saved without a photo or a location. Add what’s missing now or tap Save anyway and edit the item later."
+msgstr ""
+
+msgctxt "guide.archive_warning.title"
+msgid "Check a storage with contents"
+msgstr ""
+
+msgctxt "guide.archive_warning.body"
+msgid "Archiving keeps the items and nested storages linked. Turn off Archived to leave this place active, or choose Save anyway to archive it."
+msgstr ""
+
+msgctxt "guide.listing_url.title"
+msgid "Keep a link to the listing"
+msgstr ""
+
+msgctxt "guide.listing_url.body"
+msgid "Paste the listing address here. The link and marketplace are optional. Use the listing notes for details about the offer."
+msgstr ""
+
+msgctxt "guide.cost.title"
+msgid "Enter what you paid"
+msgstr ""
+
+msgctxt "guide.cost.body"
+msgid "Enter the acquisition cost and its currency. If the item was free, enter zero. A blank amount means you do not know the cost."
+msgstr ""
+
+msgctxt "guide.original_price.title"
+msgid "Keep the original price"
+msgstr ""
+
+msgctxt "guide.original_price.body"
+msgid "The original price is a reference, for example the price on a label before a discount. Profit uses your actual cost and expenses."
+msgstr ""
+
+msgctxt "guide.expenses.title"
+msgid "Add up your expenses"
+msgstr ""
+
+msgctxt "guide.expenses.body"
+msgid "Enter one total for expenses such as shipping and fees. Use the sale currency and exclude the acquisition cost. Enter zero if there were no expenses."
+msgstr ""
+
+msgctxt "guide.acquired.title"
+msgid "Record where and when"
+msgstr ""
+
+msgctxt "guide.acquired.body"
+msgid "Use the source field for a shop, a gift or another origin. Enter the date you got the item here. It can differ from the listing date."
+msgstr ""
+
+msgctxt "guide.sample.shop"
+msgid "Local shop"
+msgstr ""
+
+msgctxt "work.photos.prepare"
+msgid "Preparing photos"
+msgstr ""
+
+msgctxt "work.photos.add"
+msgid "Adding photos"
+msgstr ""
+
+msgctxt "work.photos.cover"
+msgid "Changing cover photo"
+msgstr ""
+
+msgctxt "work.photos.remove"
+msgid "Deleting photo"
+msgstr ""
+
+msgctxt "work.save.item"
+msgid "Saving item"
+msgstr ""
+
+msgctxt "work.save.storage"
+msgid "Saving storage"
+msgstr ""
+
+msgctxt "work.jpeg"
+msgid "Exporting JPEG"
+msgstr ""
+
+msgctxt "work.backup"
+msgid "Creating backup"
+msgstr ""
+
+msgctxt "work.report"
+msgid "Saving diagnostics"
+msgstr ""
+
+msgctxt "work.review"
+msgid "Checking backup"
+msgstr ""
+
+msgctxt "work.restore"
+msgid "Restoring catalog"
+msgstr ""
+
+msgctxt "work.discard"
+msgid "Closing review"
+msgstr ""
+
+msgctxt "work.earlier.find"
+msgid "Looking for catalogs"
+msgstr ""
+
+msgctxt "work.earlier.review"
+msgid "Checking catalog"
+msgstr ""
+
+msgctxt "work.step.preparing"
+msgid "Getting ready…"
+msgstr ""
+
+msgctxt "work.step.copy"
+msgid "Copying data"
+msgstr ""
+
+msgctxt "work.step.duplicate"
+msgid "Checking for duplicates"
+msgstr ""
+
+msgctxt "work.step.open"
+msgid "Reading photo"
+msgstr ""
+
+msgctxt "work.step.compress"
+msgid "Encoding photo"
+msgstr ""
+
+msgctxt "work.step.catalog"
+msgid "Updating records"
+msgstr ""
+
+msgctxt "work.step.photo"
+msgid "Saving photo"
+msgstr ""
+
+msgctxt "work.step.verify"
+msgid "Checking files"
+msgstr ""
+
+msgctxt "work.step.pack"
+msgid "Writing ZIP"
+msgstr ""
+
+msgctxt "work.step.unpack"
+msgid "Unpacking ZIP"
+msgstr ""
+
+msgctxt "work.step.previous"
+msgid "Saving current catalog"
+msgstr ""
+
+msgctxt "work.step.load"
+msgid "Opening catalog"
+msgstr ""
+
+msgctxt "work.step.folder"
+msgid "Searching this device"
+msgstr ""
+
+msgctxt "work.step.finish"
+msgid "Finishing…"
+msgstr ""
+
+msgctxt "work.stopping"
+msgid "Stopping…"
+msgstr ""
+
+msgctxt "work.step.wait"
+msgid "Waiting for a safe point"
+msgstr ""
+
+msgctxt "guide.topic.work"
+msgid "Track or cancel a task"
+msgstr ""
+
+msgctxt "guide.work.photos.title"
+msgid "Follow a group of photos"
+msgstr ""
+
+msgctxt "guide.work.photos.body"
+msgid "The count shows which photo Shuba is working on. A large photo can take longer. Wait for the result to see which files were added."
+msgstr ""
+
+msgctxt "guide.work.zip.title"
+msgid "Watch the current step"
+msgstr ""
+
+msgctxt "guide.work.zip.body"
+msgid "The bar follows the current step, like copying or checking files. It can start again when the next step begins. Wait for the final message before closing the app."
+msgstr ""
+
+msgctxt "guide.work.stop.title"
+msgid "Cancel a running task"
+msgstr ""
+
+msgctxt "guide.work.stop.body"
+msgid "Tap Cancel when it appears. Shuba stops at a safe point. Photos already saved in the catalog stay there. Check the result before you retry."
+msgstr ""
+
+msgctxt "guide.work.finish.title"
+msgid "Let the catalog finish saving"
+msgstr ""
+
+msgctxt "guide.work.finish.body"
+msgid "While Shuba installs a catalog, Cancel is unavailable. Leave the app open. When saving finishes, check the records and any warnings."
+msgstr ""
+
+msgctxt "storage.filters.types"
+msgid "Storage types"
+msgstr ""
+
+msgctxt "storage.filters.parent"
+msgid "Direct parent"
+msgstr ""
+
+msgctxt "storage.filters.clear_types"
+msgid "Clear type selection"
+msgstr ""
+
+msgctxt "storage.filters.clear_parent"
+msgid "Show all levels"
+msgstr ""
+
+msgctxt "guide.topic.storage_find"
+msgid "Find and filter storages"
+msgstr ""
+
+msgctxt "guide.place_bridge.title"
+msgid "See every matching storage"
+msgstr ""
+
+msgctxt "guide.place_bridge.body"
+msgid "In Catalog, tap View all above the storage cards. The search, photo filter, archive choice and sort order follow you."
+msgstr ""
+
+msgctxt "guide.place_search.title"
+msgid "Search your places"
+msgstr ""
+
+msgctxt "guide.place_search.body"
+msgid "Type a name, type, tag or location. A parent’s name can also find the storages inside it."
+msgstr ""
+
+msgctxt "guide.place_filters.title"
+msgid "Narrow the list"
+msgstr ""
+
+msgctxt "guide.place_filters.body"
+msgid "Open Filters. Your search stays in effect, and the number at the top previews how many storages match."
+msgstr ""
+
+msgctxt "guide.place_types.title"
+msgid "Pick one or more types"
+msgstr ""
+
+msgctxt "guide.place_types.body"
+msgid "Choose the kinds of places to include. For example, select both boxes and shelves. Tap a selected type again to remove it."
+msgstr ""
+
+msgctxt "guide.place_parent.title"
+msgid "Look one level inside"
+msgstr ""
+
+msgctxt "guide.place_parent.body"
+msgid "Pick a parent to see only its immediate children. Top level shows places with no parent. Any searches every level."
+msgstr ""
+
+msgctxt "guide.place_photos.title"
+msgid "Check storage photos"
+msgstr ""
+
+msgctxt "guide.place_photos.body"
+msgid "These choices check the photos of each storage. To find items without photos, use the photo filter in Catalog."
+msgstr ""
+
+msgctxt "guide.place_archive.title"
+msgid "Include archived places"
+msgstr ""
+
+msgctxt "guide.place_archive.body"
+msgid "Turn this on to see archived storages alongside active ones. Opening an archived storage leaves it archived."
+msgstr ""
+
+msgctxt "guide.place_clear.title"
+msgid "Clear the draft filters"
+msgstr ""
+
+msgctxt "guide.place_clear.body"
+msgid "Clear filters resets these choices. It keeps the search and sorting. Use Back to keep the filters you had before."
+msgstr ""
+
+msgctxt "guide.place_apply.title"
+msgid "Show the matches"
+msgstr ""
+
+msgctxt "guide.place_apply.body"
+msgid "Apply updates your storage list. Tap the × by a type, parent or photo filter to clear just that choice."
+msgstr ""
+
+msgctxt "guide.place_order.title"
+msgid "Sort the storages"
+msgstr ""
+
+msgctxt "guide.place_order.body"
+msgid "Sort by name or by the time you last updated a storage. Open a storage and go back to return to the same part of the list."
+msgstr ""
+
+msgctxt "guide.place_reset.title"
+msgid "When nothing matches"
+msgstr ""
+
+msgctxt "guide.place_reset.body"
+msgid "Reset search and filters clears both the query and the filters. Your storages and sort order stay the same."
+msgstr ""
+
+msgctxt "guide.catalog_reset.title"
+msgid "Find your way back to all records"
+msgstr ""
+
+msgctxt "guide.catalog_reset.body"
+msgid "When a search has no matches, reset the search and filters in one tap. The sort order stays the same."
+msgstr ""
+
+msgctxt "guide.action.compact_index"
+msgid "Topics"
+msgstr ""
+
+msgctxt "catalog.filters.clear_category"
+msgid "Clear category selection"
+msgstr ""
+
+msgctxt "catalog.filters.clear_status"
+msgid "Remove this status filter"
+msgstr ""
+
+msgctxt "catalog.filters.clear_location"
+msgid "Show items in all locations"
+msgstr ""
+
+msgctxt "catalog.filters.direct_only"
+msgid "Direct only"
+msgstr ""
+
+msgctxt "catalog.filters.clear_photo"
+msgid "Clear photo filter"
+msgstr ""
+
+msgctxt "catalog.filters.exclude_archive"
+msgid "Hide archived items"
+msgstr ""
+
+msgctxt "guide.filter_remove.title"
+msgid "Remove one filter"
+msgstr ""
+
+msgctxt "guide.filter_remove.body"
+msgid "Tap a filter with a × to remove it. The category button clears all selected categories. Your search and sort order stay the same."
+msgstr ""
+
+msgctxt "guide.place_remove.title"
+msgid "Widen your search"
+msgstr ""
+
+msgctxt "guide.place_remove.body"
+msgid "Tap a filter with a × to remove it. The type button clears all selected types. Other filters and your search stay in place."
+msgstr ""
+
+msgctxt "guide.action.locate"
+msgid "Show me"
+msgstr ""
+
+msgctxt "guide.action.locate_hint"
+msgid "Close the guide and highlight this control without pressing it."
+msgstr ""
+
+msgctxt "backup.warning.empty_replacement"
+msgid "This copy has no readable records. Replacing your catalog will leave it with no items, storages or photos."
+msgstr ""
+
+msgctxt "settings.title"
+msgid "Catalog settings"
+msgstr ""
+
+msgctxt "settings.summary"
+msgid "Currency shortcut {currency} · JPEG quality {quality}%"
+msgstr ""
+
+msgctxt "settings.currency"
+msgid "Suggested currency"
+msgstr ""
+
+msgctxt "settings.currency.hint"
+msgid "Enter an amount, then tap + next to the currency field to use this label. Saved prices stay the same."
+msgstr ""
+
+msgctxt "settings.quality"
+msgid "JPEG export quality, 1–100"
+msgstr ""
+
+msgctxt "settings.quality.hint"
+msgid "Lower values make smaller JPEGs. Higher values keep more detail. Originals and backups are unchanged."
+msgstr ""
+
+msgctxt "settings.reset"
+msgid "Use defaults"
+msgstr ""
+
+msgctxt "settings.reset.hint"
+msgid "BYN and 90% quality. Save to apply."
+msgstr ""
+
+msgctxt "settings.save"
+msgid "Save settings"
+msgstr ""
+
+msgctxt "settings.saved"
+msgid "Catalog settings saved."
+msgstr ""
+
+msgctxt "settings.saved.warning"
+msgid "Settings saved, but Shuba couldn’t maintain all previous copies. Export a backup for safekeeping."
+msgstr ""
+
+msgctxt "settings.discard"
+msgid "Your unsaved settings will be lost. Other catalog data will stay the same."
+msgstr ""
+
+msgctxt "settings.error.currency"
+msgid "Enter a currency label, such as BYN or EUR."
+msgstr ""
+
+msgctxt "settings.error.quality"
+msgid "Enter a whole number from 1 to 100."
+msgstr ""
+
+msgctxt "settings.error.unavailable"
+msgid "Settings couldn’t be read. Restart Shuba and check the catalog before trying again."
+msgstr ""
+
+msgctxt "settings.error.conflict"
+msgid "The catalog changed. Restart Shuba to load the latest settings before editing."
+msgstr ""
+
+msgctxt "settings.error.failed"
+msgid "Settings couldn’t be saved. Check free space and try again."
+msgstr ""
+
+msgctxt "settings.progress"
+msgid "Saving settings"
+msgstr ""
+
+msgctxt "settings.shortcut"
+msgid "Use {currency} for this amount"
+msgstr ""
+
+msgctxt "guide.topic.settings"
+msgid "Currency and JPEG quality"
+msgstr ""
+
+msgctxt "guide.settings_open.title"
+msgid "Set up this catalog"
+msgstr ""
+
+msgctxt "guide.settings_open.body"
+msgid "Open Catalog settings in More. These choices travel with your catalog when you restore it from a backup."
+msgstr ""
+
+msgctxt "guide.settings_currency.title"
+msgid "Choose a currency shortcut"
+msgstr ""
+
+msgctxt "guide.settings_currency.body"
+msgid "Enter the label you use most, such as BYN or EUR. The shortcut helps with new amounts. It never converts prices."
+msgstr ""
+
+msgctxt "guide.settings_quality.title"
+msgid "Adjust JPEG quality"
+msgstr ""
+
+msgctxt "guide.settings_quality.body"
+msgid "Type a whole number from 1 to 100 or tap a preset. Try 70 for smaller files or 90 for more detail. Stored photos stay intact."
+msgstr ""
+
+msgctxt "guide.settings_reset.title"
+msgid "Return to the defaults"
+msgstr ""
+
+msgctxt "guide.settings_reset.body"
+msgid "Use defaults puts BYN and 90 back in the form. You can still change either value or leave without saving."
+msgstr ""
+
+msgctxt "guide.settings_save.title"
+msgid "Save your choices"
+msgstr ""
+
+msgctxt "guide.settings_save.body"
+msgid "Save to use the new shortcut and JPEG quality. Cancel lets you check unsaved changes before you leave."
+msgstr ""
+
+msgctxt "guide.settings_shortcut.title"
+msgid "Fill in a currency"
+msgstr ""
+
+msgctxt "guide.settings_shortcut.body"
+msgid "After entering an amount, tap + to use the suggested currency or type another label. The shortcut leaves existing currencies alone."
+msgstr ""
+
+msgctxt "guide.settings_keep.title"
+msgid "Keep editing settings"
+msgstr ""
+
+msgctxt "guide.settings_keep.body"
+msgid "Tap Keep editing or press Back to check the settings you entered. Nothing has been saved yet."
+msgstr ""
+
+msgctxt "guide.settings_discard.title"
+msgid "Leave without saving"
+msgstr ""
+
+msgctxt "guide.settings_discard.body"
+msgid "Discard changes returns to More. The catalog keeps the last saved currency shortcut and JPEG quality."
+msgstr ""
+
+msgctxt "recovery.records.title"
+msgid "Open a record"
+msgstr ""
+
+msgctxt "recovery.records.photo"
+msgid "Photo file missing. Check an earlier backup or add another copy."
+msgstr ""
+
+msgctxt "recovery.records.several_main"
+msgid "Several main photos. Choose one in the viewer."
+msgstr ""
+
+msgctxt "recovery.records.position"
+msgid "Some photos share a position. They are shown in date order."
+msgstr ""
+
+msgctxt "recovery.records.next"
+msgid "Next issues"
+msgstr ""
+
+msgctxt "recovery.records.previous"
+msgid "Previous issues"
+msgstr ""
+
+msgctxt "recovery.report.media_scan"
+msgid "Shuba couldn’t check every photo file. Keep your backups until you can verify the photos."
+msgstr ""
+
+msgctxt "recovery.counts.no_owner"
+msgid "Photos without an item or storage"
+msgstr ""
+
+msgctxt "recovery.counts.ignored"
+msgid "Other files in the photo folder"
+msgstr ""
+
+msgctxt "recovery.report.unlinked"
+msgid "Some data has no record you can open. Save a ZIP before trying an earlier catalog. Technical details list the affected entries."
+msgstr ""
+
+msgctxt "recovery.report.resolved"
+msgid "Shuba found no remaining issues when it reloaded this catalog."
+msgstr ""
+
+msgctxt "guide.recovery.affected.title"
+msgid "Open an affected record"
+msgstr ""
+
+msgctxt "guide.recovery.affected.body"
+msgid "Tap a name to open the item or storage. For a missing file, the album points to that photo. Back returns you to this report."
+msgstr ""
+
+msgctxt "guide.recovery.location.title"
+msgid "Repair a missing location"
+msgstr ""
+
+msgctxt "guide.recovery.location.body"
+msgid "On the record, tap Edit. Choose a different storage or clear the link and save. To break a loop, set one storage to Top level."
+msgstr ""
+
+msgctxt "guide.recovery.details.title"
+msgid "Read skipped entries"
+msgstr ""
+
+msgctxt "guide.recovery.details.body"
+msgid "Open technical details for IDs and line numbers. An unreadable record has no link to open. Save a separate ZIP before restoring an earlier catalog."
+msgstr ""
+
+msgctxt "guide.photo.quick_export.title"
+msgid "Save a JPEG from the album"
+msgstr ""
+
+msgctxt "guide.photo.quick_export.body"
+msgid "Select a photo with the arrows and export it here. Choose a folder in Android. The original stays in Shuba."
+msgstr ""
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr ""
@@ -948,10 +3524,6 @@ msgstr ""
 
 msgctxt "shell.operation.cancel"
 msgid "Cancel operation"
-msgstr ""
-
-msgctxt "shell.operation.cancelling"
-msgid "Operation cancellation requested."
 msgstr ""
 
 msgctxt "shell.operation.failed"
@@ -1159,732 +3731,40 @@ msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
 
+msgctxt "workflow.photo.added"
+msgid "Added {count} photo."
+msgid_plural "Added {count} photos."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgctxt "workflow.photo.skipped"
+msgid "Couldn’t add {count} photo."
+msgid_plural "Couldn’t add {count} photos."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgctxt "workflow.photo.ready"
+msgid "{count} photo ready to save."
+msgid_plural "{count} photos ready to save."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
+msgctxt "workflow.photo.saved_jpeg"
+msgid "Saved a JPEG ({count} byte)."
+msgid_plural "Saved a JPEG ({count} bytes)."
+msgstr[0] ""
+msgstr[1] ""
+msgstr[2] ""
+
 msgctxt "common.photo_count"
 msgid "photo"
 msgid_plural "photos"
 msgstr[0] ""
 msgstr[1] ""
 msgstr[2] ""
-
-msgctxt "workflow.photo.select_import"
-msgid "Select photos to import."
-msgstr ""
-
-msgctxt "workflow.photo.selection_cancelled"
-msgid "Photo selection cancelled."
-msgstr ""
-
-msgctxt "workflow.photo.selection_failed"
-msgid "Photo selection failed."
-msgstr ""
-
-msgctxt "workflow.photo.picker_unavailable"
-msgid "Photo picker could not be opened."
-msgstr ""
-
-msgctxt "workflow.photo.select_pending_item"
-msgid "Select photos to stage before saving the item."
-msgstr ""
-
-msgctxt "workflow.photo.select_pending_storage"
-msgid "Select photos to stage before saving the storage."
-msgstr ""
-
-msgctxt "workflow.photo.pending_selection_cancelled"
-msgid "Pending photo selection cancelled."
-msgstr ""
-
-msgctxt "workflow.photo.pending_selection_failed"
-msgid "Pending photo selection failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_none_selected"
-msgid "No photos selected for pending staging."
-msgstr ""
-
-msgctxt "workflow.photo.pending_picker_unavailable"
-msgid "Pending photo picker could not be opened."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_destination_cancelled"
-msgid "JPEG export destination cancelled."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_destination_failed"
-msgid "JPEG export destination failed."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_cancelled"
-msgid "JPEG export cancelled."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_failed"
-msgid "JPEG export failed."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_picker_unavailable"
-msgid "JPEG export destination picker could not be opened."
-msgstr ""
-
-msgctxt "workflow.photo.delete_instruction"
-msgid "Tap Confirm delete to remove the selected photo metadata first."
-msgstr ""
-
-msgctxt "workflow.photo.delete_cancelled"
-msgid "Photo deletion cancelled."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_cancelled"
-msgid "Pending photo staging cancelled."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_failed"
-msgid "Pending photo staging failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_cancelled"
-msgid "Photo import cancelled."
-msgstr ""
-
-msgctxt "workflow.photo.import_failed"
-msgid "Photo import failed."
-msgstr ""
-
-msgctxt "workflow.photo.metadata_update_failed"
-msgid "Photo metadata update failed."
-msgstr ""
-
-msgctxt "workflow.photo.main_updated"
-msgid "Main photo updated."
-msgstr ""
-
-msgctxt "workflow.photo.main_unchanged"
-msgid "Main photo unchanged."
-msgstr ""
-
-msgctxt "workflow.photo.delete_failed"
-msgid "Photo deletion failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_cleanup_partial"
-msgid "Some pending staged photos could not be cleaned."
-msgstr ""
-
-msgctxt "workflow.photo.pending_cleared"
-msgid "Pending photos cleared."
-msgstr ""
-
-msgctxt "workflow.photo.pending_cleanup_retry"
-msgid "Pending photo cleanup needs attention; source kept for retry."
-msgstr ""
-
-msgctxt "workflow.photo.pending_removed"
-msgid "Pending photo removed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_one.failed_one"
-msgid "Photo import completed: {imported} photo imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_one.failed_one"
-msgid "Pending photo staging completed: {staged} photo staged; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_one.failed_few"
-msgid "Photo import completed: {imported} photo imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_one.failed_few"
-msgid "Pending photo staging completed: {staged} photo staged; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_one.failed_many"
-msgid "Photo import completed: {imported} photo imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_one.failed_many"
-msgid "Pending photo staging completed: {staged} photo staged; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_few.failed_one"
-msgid "Photo import completed: {imported} photos imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_few.failed_one"
-msgid "Pending photo staging completed: {staged} photos staged; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_few.failed_few"
-msgid "Photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_few.failed_few"
-msgid "Pending photo staging completed: {staged} photos staged; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_few.failed_many"
-msgid "Photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_few.failed_many"
-msgid "Pending photo staging completed: {staged} photos staged; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_many.failed_one"
-msgid "Photo import completed: {imported} photos imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_many.failed_one"
-msgid "Pending photo staging completed: {staged} photos staged; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_many.failed_few"
-msgid "Photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_many.failed_few"
-msgid "Pending photo staging completed: {staged} photos staged; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.import_completed.imported_many.failed_many"
-msgid "Photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.pending_staging_completed.staged_many.failed_many"
-msgid "Pending photo staging completed: {staged} photos staged; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_completed.bytes_one"
-msgid "JPEG export completed: {bytes} byte."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_completed.bytes_few"
-msgid "JPEG export completed: {bytes} bytes."
-msgstr ""
-
-msgctxt "workflow.photo.jpeg_completed.bytes_many"
-msgid "JPEG export completed: {bytes} bytes."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_clear.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_clear.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_clear.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_attention.main_not_selected"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_attention.main_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_attention.main_not_applied"
-msgid "Item saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.cancelled.cleanup_clear.main_not_selected"
-msgid "Item saved, but pending photo import was cancelled."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.cancelled.cleanup_clear.main_not_applied"
-msgid "Item saved, but pending photo import was cancelled. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.cancelled.cleanup_attention.main_not_selected"
-msgid "Item saved, but pending photo import was cancelled. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.cancelled.cleanup_attention.main_not_applied"
-msgid "Item saved, but pending photo import was cancelled. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.failed.cleanup_clear.main_not_selected"
-msgid "Item saved, but pending photo import failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.failed.cleanup_clear.main_not_applied"
-msgid "Item saved, but pending photo import failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.failed.cleanup_attention.main_not_selected"
-msgid "Item saved, but pending photo import failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.failed.cleanup_attention.main_not_applied"
-msgid "Item saved, but pending photo import failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_item.no_ready"
-msgid "Item saved, but no staged pending photos were ready."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photo imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photo failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_clear.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_clear.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_clear.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_attention.main_not_selected"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_attention.main_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo is now main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_attention.main_not_applied"
-msgid "Storage saved. Pending photo import completed: {imported} photos imported; {failed} photos failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.cancelled.cleanup_clear.main_not_selected"
-msgid "Storage saved, but pending photo import was cancelled."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.cancelled.cleanup_clear.main_not_applied"
-msgid "Storage saved, but pending photo import was cancelled. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.cancelled.cleanup_attention.main_not_selected"
-msgid "Storage saved, but pending photo import was cancelled. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.cancelled.cleanup_attention.main_not_applied"
-msgid "Storage saved, but pending photo import was cancelled. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.failed.cleanup_clear.main_not_selected"
-msgid "Storage saved, but pending photo import failed."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.failed.cleanup_clear.main_not_applied"
-msgid "Storage saved, but pending photo import failed. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.failed.cleanup_attention.main_not_selected"
-msgid "Storage saved, but pending photo import failed. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.failed.cleanup_attention.main_not_applied"
-msgid "Storage saved, but pending photo import failed. Pending source cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-
-msgctxt "workflow.edit.pending_storage.no_ready"
-msgid "Storage saved, but no staged pending photos were ready."
-msgstr ""
-
-msgctxt "workflow.photo.delete.deleted.cleanup_clear"
-msgid "Photo deleted."
-msgstr ""
-
-msgctxt "workflow.photo.delete.deleted.cleanup_attention"
-msgid "Photo deleted. Pending source cleanup needs attention."
-msgstr ""
-
-msgctxt "workflow.photo.delete.no_changes.cleanup_clear"
-msgid "Photo deletion made no changes."
-msgstr ""
-
-msgctxt "workflow.photo.delete.no_changes.cleanup_attention"
-msgid "Photo deletion made no changes. Pending source cleanup needs attention."
-msgstr ""
 
 msgctxt "recovery.technical_information"
 msgid "Technical information"
@@ -2428,4 +4308,20 @@ msgstr ""
 
 msgctxt "progress.catalog-replacement-done.message"
 msgid "Catalog replacement completed."
+msgstr ""
+
+msgctxt "progress.find-local-copies.phase"
+msgid "Catalog recovery"
+msgstr ""
+
+msgctxt "progress.find-local-copies.message"
+msgid "Looking for earlier catalogs on this device."
+msgstr ""
+
+msgctxt "progress.review-local-copy.phase"
+msgid "Catalog recovery"
+msgstr ""
+
+msgctxt "progress.review-local-copy.message"
+msgid "Preparing a local catalog for review."
 msgstr ""

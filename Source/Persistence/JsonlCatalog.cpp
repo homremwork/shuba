@@ -397,7 +397,7 @@ template<class Envelope, class Parser>
 template<class Envelope, class Serializer>
 [[nodiscard]] JsonTextWriteResult write_entity_jsonl(
 	std::span<const Envelope> records, EntityTableKind kind,
-	Serializer serializer) {
+	Serializer serializer, std::span<const QuarantineEntry> retained) {
 	auto ordered = std::vector<const Envelope*>{};
 	ordered.reserve(records.size());
 	for (const auto& record : records)
@@ -424,6 +424,19 @@ template<class Envelope, class Serializer>
 		}
 
 		output += serialized.json;
+		output.push_back('\n');
+	}
+	for (const auto& entry : retained) {
+		if (entry.source != table_path(kind)
+			|| entry.raw.find('\n') != std::string::npos) {
+			return {.diagnostics = {
+						make_diagnostic(kind, LoadDiagnosticSeverity::Error,
+										"invalid_quarantine_entry", entry.line,
+										"Rejected metadata does not belong to "
+										"this table or spans multiple lines.",
+										entry.source)}};
+		}
+		output += entry.raw;
 		output.push_back('\n');
 	}
 
@@ -587,20 +600,41 @@ CatalogJsonlLoadResult load_catalog_jsonl(
 	return result;
 }
 
-JsonTextWriteResult write_item_jsonl(std::span<const ItemEnvelope> records) {
+JsonTextWriteResult write_item_jsonl(
+	std::span<const ItemEnvelope> records,
+	std::span<const QuarantineEntry> retained) {
 	return write_entity_jsonl(records, EntityTableKind::Items,
-							  serialize_item_record_json);
+							  serialize_item_record_json, retained);
 }
 
 JsonTextWriteResult write_storage_jsonl(
-	std::span<const StorageEnvelope> records) {
+	std::span<const StorageEnvelope> records,
+	std::span<const QuarantineEntry> retained) {
 	return write_entity_jsonl(records, EntityTableKind::Storages,
-							  serialize_storage_record_json);
+							  serialize_storage_record_json, retained);
 }
 
-JsonTextWriteResult write_photo_jsonl(std::span<const PhotoEnvelope> records) {
+JsonTextWriteResult write_photo_jsonl(
+	std::span<const PhotoEnvelope> records,
+	std::span<const QuarantineEntry> retained) {
 	return write_entity_jsonl(records, EntityTableKind::Photos,
-							  serialize_photo_record_json);
+							  serialize_photo_record_json, retained);
+}
+
+bool matches_retained_quarantine(std::span<const QuarantineEntry> loaded,
+								 std::span<const QuarantineEntry> retained,
+								 std::size_t accepted_count) {
+	if (loaded.size() != retained.size())
+		return false;
+	for (std::size_t index = 0; index < retained.size(); ++index) {
+		const auto& actual	 = loaded[index];
+		const auto& original = retained[index];
+		if (actual.line != accepted_count + index + 1U
+			|| actual.source != original.source || actual.code != original.code
+			|| actual.raw != original.raw)
+			return false;
+	}
+	return true;
 }
 
 RecoveryReport make_recovery_report(

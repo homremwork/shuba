@@ -105,12 +105,12 @@ msgid "Photo viewer"
 msgstr "Просмотр фотографии"
 
 msgctxt "shell.title.fatal_recovery"
-msgid "Fatal recovery"
-msgstr "Аварийное восстановление"
+msgid "Catalog recovery"
+msgstr "Восстановление"
 
 msgctxt "shell.title.backup_recovery"
-msgid "Backup and recovery"
-msgstr "Резервное копирование и восстановление"
+msgid "Backup and restore"
+msgstr "Резервные копии"
 
 msgctxt "recovery.summary.fatal"
 msgid ""
@@ -192,87 +192,60 @@ msgstr ""
 "ссылки={broken_references} · потерянные медиафайлы={orphan_media}"
 
 msgctxt "shell.add.description"
-msgid ""
-"Create metadata first. Photo import and previews are available from item or "
-"storage details. Backup/import is in More."
-msgstr ""
-"Сначала создайте метаданные. Импорт фотографий и предпросмотр доступны в "
-"сведениях о предмете или хранилище. Резервное копирование и импорт находятся "
-"в разделе «Ещё»."
+msgid "What are you adding?"
+msgstr "Что добавить?"
 
 msgctxt "shell.more.description"
-msgid ""
-"Maintenance hub for manual unencrypted ZIP backup, staged import, "
-"diagnostics, and recovery."
-msgstr ""
-"Центр обслуживания для ручного незашифрованного ZIP-резервирования, "
-"подготовленного импорта, диагностики и восстановления."
+msgid "Your catalog"
+msgstr "Ваш каталог"
 
 msgctxt "shell.more.open_recovery"
-msgid "Open backup/import/recovery"
-msgstr "Открыть резервное копирование, импорт и восстановление"
+msgid "Backup and recovery"
+msgstr "Копии и восстановление"
 
 msgctxt "shell.more.degraded_guidance"
-msgid ""
-"Degraded load: valid records remain usable. Open recovery to review counts, "
-"export backup, or export diagnostic archive."
-msgstr ""
-"Деградированная загрузка: доступные записи остаются пригодными. Откройте "
-"восстановление, чтобы просмотреть количества, экспортировать резервную копию "
-"или диагностический архив."
+msgid "Some records need attention. Check what’s missing and save a copy of the files you have."
+msgstr "Некоторые записи требуют проверки. Узнайте, чего не хватает, и сохраните копию доступных файлов."
 
 msgctxt "shell.more.scope_note"
-msgid ""
-"No cloud, accounts, marketplace automation, SQL, broad media permissions, or "
-"Java/Kotlin business logic is added."
-msgstr ""
-"Не добавляются облако, учётные записи, автоматизация маркетплейсов, SQL, "
-"широкие разрешения на медиафайлы или бизнес-логика Java/Kotlin."
+msgid "Your catalog stays on this device. Save a backup somewhere safe before switching phones or uninstalling Shuba."
+msgstr "Каталог хранится на этом устройстве. Перед сменой телефона или удалением Shuba сохраните резервную копию в надёжном месте."
 
 msgctxt "backup.action.export_normal"
-msgid "Export normal backup ZIP"
-msgstr "Экспортировать обычную резервную копию ZIP"
+msgid "Save a backup"
+msgstr "Сохранить копию"
 
 msgctxt "backup.action.export_diagnostic"
-msgid "Export diagnostic archive ZIP"
-msgstr "Экспортировать диагностический архив ZIP"
+msgid "Save diagnostics"
+msgstr "Сохранить диагностику"
 
 msgctxt "backup.action.import"
-msgid "Import backup ZIP: select and validate"
-msgstr "Импортировать ZIP резервной копии: выбрать и проверить"
+msgid "Restore from ZIP"
+msgstr "Восстановить из ZIP"
 
 msgctxt "recovery.action.retry_launch"
-msgid "Retry normal launch"
-msgstr "Повторить обычный запуск"
+msgid "Try opening the catalog"
+msgstr "Попробовать открыть каталог"
 
 msgctxt "backup.action.ack_degraded"
-msgid "Acknowledge degraded import warning"
-msgstr "Подтвердить предупреждение о деградированном импорте"
+msgid "I understand the risks"
+msgstr "Я понимаю риски"
 
 msgctxt "backup.action.confirm_replacement"
-msgid "Confirm replacement with validated backup"
-msgstr "Подтвердить замену проверенной резервной копией"
+msgid "Replace catalog"
+msgstr "Заменить каталог"
 
 msgctxt "backup.action.cancel_staged"
-msgid "Cancel staged import"
-msgstr "Отменить подготовленный импорт"
+msgid "Keep current catalog"
+msgstr "Оставить текущий каталог"
 
 msgctxt "backup.warning.unencrypted"
-msgid ""
-"ZIP exports are unencrypted and may contain photos, notes, tags, listing "
-"data, and finance values."
-msgstr ""
-"Экспортируемые ZIP-файлы не зашифрованы и могут содержать фотографии, "
-"заметки, теги, данные объявлений и финансовые значения."
+msgid "ZIP files are not encrypted. Keep them private."
+msgstr "ZIP-файлы не зашифрованы. Храните их в надёжном месте."
 
 msgctxt "backup.warning.degraded"
-msgid ""
-"Degraded normal backup preserves raw canonical metadata files and readable "
-"media. Export a diagnostic archive as a companion if manual repair is needed."
-msgstr ""
-"Обычная резервная копия деградированного каталога сохраняет исходные "
-"канонические файлы метаданных и читаемые медиафайлы. Если нужен ручной "
-"ремонт, дополнительно экспортируйте диагностический архив."
+msgid "Some records or photos need attention. Backups preserve damaged records as they are."
+msgstr "Есть проблемы с записями или фото. Повреждённые записи попадут в копию без исправлений."
 
 msgctxt "recovery.warning.fatal"
 msgid ""
@@ -284,28 +257,16 @@ msgstr ""
 "подтверждение замены."
 
 msgctxt "recovery.warning.retry"
-msgid ""
-"Retry normal launch is explicit and one-shot. Startup cleanup and normal "
-"catalog loading run only after this action."
-msgstr ""
-"Повтор обычного запуска выполняется явно и однократно. Очистка запуска и "
-"обычная загрузка каталога выполняются только после этого действия."
+msgid "Try once to load the existing files."
+msgstr "Повторить загрузку имеющихся файлов один раз."
 
 msgctxt "backup.warning.degraded_acknowledged"
-msgid ""
-"Degraded import warning is acknowledged. Confirming now will replace the "
-"active catalog."
-msgstr ""
-"Предупреждение о деградированном импорте подтверждено. Теперь подтверждение "
-"заменит активный каталог."
+msgid "You accepted the warning. Check the counts once more before replacing your catalog."
+msgstr "Вы приняли предупреждение. Ещё раз проверьте количество записей перед заменой каталога."
 
 msgctxt "backup.warning.degraded_confirmation"
-msgid ""
-"Degraded staged import can replace current data only after explicit warning "
-"acknowledgement."
-msgstr ""
-"Подготовленный деградированный импорт может заменить текущие данные только "
-"после явного подтверждения предупреждения."
+msgid "This backup has problems. Some records or photos may be unavailable after restoring."
+msgstr "В копии есть проблемы. Часть записей или фото может быть недоступна после восстановления."
 
 msgctxt "backup.feedback.no_staged"
 msgid "No validated staged backup is ready to import."
@@ -360,16 +321,16 @@ msgid "Normal startup retry completed."
 msgstr "Повтор обычного запуска завершён."
 
 msgctxt "backup.feedback.diagnostic_completed"
-msgid "Diagnostic archive export completed."
-msgstr "Экспорт диагностического архива завершён."
+msgid "Diagnostics saved. Keep the ZIP private."
+msgstr "Диагностика сохранена. Храните ZIP в надёжном месте."
 
 msgctxt "backup.feedback.export_completed"
-msgid "Backup ZIP export completed."
-msgstr "Экспорт ZIP резервной копии завершён."
+msgid "Backup saved."
+msgstr "Резервная копия сохранена."
 
 msgctxt "backup.feedback.degraded_preserved"
-msgid "Degraded catalog state was preserved as raw files."
-msgstr "Состояние деградированного каталога сохранено как исходные файлы."
+msgid "Existing issues are also in the backup."
+msgstr "В копии остались те же проблемы."
 
 msgctxt "backup.feedback.diagnostic_cancelled"
 msgid "Diagnostic export cancelled."
@@ -400,36 +361,28 @@ msgid "Backup ZIP validated. Confirm replacement to import."
 msgstr "ZIP резервной копии проверен. Подтвердите замену для импорта."
 
 msgctxt "backup.feedback.staging_cancelled"
-msgid "Backup import staging cancelled."
-msgstr "Подготовка импорта резервной копии отменена."
+msgid "Backup check cancelled. Your catalog hasn’t changed."
+msgstr "Проверка отменена. Каталог не изменился."
 
 msgctxt "backup.feedback.rejected"
-msgid "Backup import rejected before replacement."
-msgstr "Импорт резервной копии отклонён до замены."
+msgid "This file could not be restored. Nothing changed in your catalog."
+msgstr "Не удалось восстановить данные из файла. Каталог не изменился."
 
 msgctxt "backup.feedback.completed"
-msgid "Backup import completed and catalog reloaded."
-msgstr "Импорт резервной копии завершён, каталог перезагружен."
+msgid "Backup restored. Your catalog is ready."
+msgstr "Каталог восстановлен и готов к работе."
 
 msgctxt "backup.feedback.replacement_cancelled"
-msgid "Backup import replacement cancelled."
-msgstr "Замена при импорте резервной копии отменена."
+msgid "Restore cancelled. Your catalog hasn’t changed."
+msgstr "Восстановление отменено. Каталог не изменился."
 
 msgctxt "backup.feedback.fatal_recovery"
-msgid ""
-"Catalog replacement failed and rollback failed. Fatal recovery actions are "
-"required."
-msgstr ""
-"Замена каталога завершилась ошибкой, и откат не удался. Требуются действия "
-"аварийного восстановления."
+msgid "Restore failed and the previous catalog couldn’t be reopened. Save diagnostics before trying another backup."
+msgstr "Не удалось восстановить копию и открыть прежний каталог. Сохраните диагностику перед новой попыткой."
 
 msgctxt "backup.feedback.replacement_failed"
-msgid ""
-"Backup replacement failed; current catalog was not replaced or was rolled "
-"back."
-msgstr ""
-"Замена резервной копией не удалась; текущий каталог не заменён или "
-"восстановлен откатом."
+msgid "Restore failed. Your previous catalog is still in place."
+msgstr "Не удалось восстановить копию. Сохранился прежний каталог."
 
 msgctxt "backup.feedback.warning_acknowledged"
 msgid ""
@@ -440,8 +393,8 @@ msgstr ""
 "ещё раз, чтобы заменить текущий каталог."
 
 msgctxt "backup.feedback.staged_cleared"
-msgid "Validated staged import cleared. Active catalog unchanged."
-msgstr "Проверенный подготовленный импорт очищен. Активный каталог не изменён."
+msgid "Review closed. Your catalog hasn’t changed."
+msgstr "Проверка закрыта. Каталог не изменился."
 
 msgctxt "common.action.save_item"
 msgid "Save item"
@@ -902,12 +855,12 @@ msgid "Clear all"
 msgstr "Очистить всё"
 
 msgctxt "forms.item.display_name"
-msgid "Display name (required)"
-msgstr "Отображаемое название (обязательно)"
+msgid "Item name *"
+msgstr "Название предмета *"
 
 msgctxt "forms.item.category"
-msgid "Category (required)"
-msgstr "Категория (обязательно)"
+msgid "Category *"
+msgstr "Категория *"
 
 msgctxt "forms.choice.hide"
 msgid "Hide choices"
@@ -922,8 +875,8 @@ msgid "Choose"
 msgstr "Выбрать"
 
 msgctxt "forms.storage.unassigned"
-msgid "Unassigned storage"
-msgstr "Хранилище не назначено"
+msgid "No storage"
+msgstr "Без хранилища"
 
 msgctxt "forms.storage.choices"
 msgid "Storage choices"
@@ -985,13 +938,85 @@ msgctxt "forms.finance.acquisition_source"
 msgid "Acquisition source"
 msgstr "Источник приобретения"
 
-msgctxt "forms.finance.money_note"
-msgid ""
-"Money fields stay omitted from this compact JUCE form pass; existing values "
-"are preserved when editing."
-msgstr ""
-"Денежные поля не отображаются в этой компактной форме JUCE; существующие "
-"значения сохраняются при редактировании."
+msgctxt "forms.listing.date"
+msgid "Listing date"
+msgstr "Дата размещения"
+
+msgctxt "forms.listing.price"
+msgid "Asking price"
+msgstr "Цена в объявлении"
+
+msgctxt "forms.finance.date"
+msgid "Acquisition date"
+msgstr "Дата приобретения"
+
+msgctxt "forms.finance.cost"
+msgid "Acquisition cost"
+msgstr "Стоимость приобретения"
+
+msgctxt "forms.finance.original_price"
+msgid "Original price"
+msgstr "Изначальная цена"
+
+msgctxt "forms.finance.sale_price"
+msgid "Sale price"
+msgstr "Цена продажи"
+
+msgctxt "forms.finance.expenses"
+msgid "Total expenses"
+msgstr "Общие расходы"
+
+msgctxt "forms.finance.profit"
+msgid "Profit"
+msgstr "Прибыль"
+
+msgctxt "forms.finance.profit_hint"
+msgid "To see profit, enter the sale price, cost and expenses in the same currency. Use 0 for no expenses."
+msgstr "Для расчёта прибыли укажите цену продажи, стоимость приобретения и расходы в одной валюте. Если расходов нет, введите 0."
+
+msgctxt "forms.finance.profit_currency"
+msgid "Profit is unavailable because the currencies differ."
+msgstr "Валюты различаются, поэтому прибыль не рассчитана."
+
+msgctxt "forms.finance.profit_overflow"
+msgid "The amounts are too large to calculate profit."
+msgstr "Суммы слишком велики для расчёта прибыли."
+
+msgctxt "forms.money.amount"
+msgid "Amount"
+msgstr "Сумма"
+
+msgctxt "forms.money.currency"
+msgid "Currency"
+msgstr "Валюта"
+
+msgctxt "forms.date.hint"
+msgid "YYYY-MM-DD"
+msgstr "ГГГГ-ММ-ДД"
+
+msgctxt "forms.date.invalid"
+msgid "Enter a valid date in YYYY-MM-DD format."
+msgstr "Укажите дату в формате ГГГГ-ММ-ДД."
+
+msgctxt "forms.money.missing_amount"
+msgid "Enter an amount or clear the currency."
+msgstr "Введите сумму или уберите валюту."
+
+msgctxt "forms.money.missing_currency"
+msgid "Enter a currency or clear the amount."
+msgstr "Укажите валюту или уберите сумму."
+
+msgctxt "forms.money.invalid"
+msgid "Use digits and a single decimal point or comma."
+msgstr "Введите цифры с одной точкой или запятой."
+
+msgctxt "forms.money.precision"
+msgid "Use up to 9 digits after the decimal separator."
+msgstr "Можно указать до 9 знаков после запятой."
+
+msgctxt "forms.money.overflow"
+msgid "That amount is too large to save."
+msgstr "Слишком большая сумма для сохранения."
 
 msgctxt "forms.edit_only_actions"
 msgid "Edit-only actions"
@@ -1007,24 +1032,24 @@ msgstr ""
 "Полное удаление отключено, пока не пройдут тесты последовательности удаления"
 
 msgctxt "forms.storage.display_name"
-msgid "Display name (required)"
-msgstr "Отображаемое название (обязательно)"
+msgid "Storage name *"
+msgstr "Название хранилища *"
 
 msgctxt "forms.storage.type"
-msgid "Storage type (required)"
-msgstr "Тип хранилища (обязательно)"
+msgid "Storage type *"
+msgstr "Тип хранилища *"
 
 msgctxt "forms.storage.no_parent"
-msgid "No parent storage"
-msgstr "Родительского хранилища нет"
+msgid "Top level"
+msgstr "Верхний уровень"
 
 msgctxt "forms.storage.parent_choices"
 msgid "Parent choices"
 msgstr "Варианты родительского хранилища"
 
 msgctxt "forms.storage.location"
-msgid "Physical location"
-msgstr "Физическое расположение"
+msgid "Location"
+msgstr "Где находится"
 
 msgctxt "forms.storage.archived"
 msgid "Storage archived"
@@ -1079,6 +1104,2506 @@ msgctxt "workflow.preview.scheduler_unavailable"
 msgid "Photo preview is unavailable."
 msgstr "Предпросмотр фотографии недоступен."
 
+msgctxt "chrome.demo"
+msgid "Demo"
+msgstr "Демо"
+
+msgctxt "catalog.review_issues"
+msgid "Some records need attention"
+msgstr "Есть записи с ошибками"
+
+msgctxt "catalog.view_all"
+msgid "View all"
+msgstr "Все"
+
+msgctxt "catalog.show_more"
+msgid "Show more"
+msgstr "Показать ещё"
+
+msgctxt "catalog.sort.title"
+msgid "Sort by"
+msgstr "Сортировка"
+
+msgctxt "catalog.sort.suggested"
+msgid "Best match"
+msgstr "По совпадению"
+
+msgctxt "catalog.sort.recent"
+msgid "Recently updated"
+msgstr "По обновлению"
+
+msgctxt "catalog.sort.name"
+msgid "Name"
+msgstr "По названию"
+
+msgctxt "catalog.sort.oldest"
+msgid "Oldest update"
+msgstr "Сначала старые"
+
+msgctxt "catalog.storage.root_only"
+msgid "Top level"
+msgstr "Верхний уровень"
+
+msgctxt "catalog.filters.include_archived"
+msgid "Include archived"
+msgstr "Включая архив"
+
+msgctxt "catalog.reset_search"
+msgid "Reset search and filters"
+msgstr "Сбросить поиск и фильтры"
+
+msgctxt "catalog.new_title"
+msgid "Your catalog is empty"
+msgstr "Каталог пока пуст"
+
+msgctxt "catalog.new_hint"
+msgid "Start with an item or a place to store it."
+msgstr "Добавьте вещь или место хранения."
+
+msgctxt "catalog.no_matches"
+msgid "No matches"
+msgstr "Ничего не найдено"
+
+msgctxt "catalog.no_matches_hint"
+msgid "Try another name, tag or location."
+msgstr "Попробуйте другое название, тег или место."
+
+msgctxt "storage.new_title"
+msgid "Where do you keep things?"
+msgstr "Где вы храните вещи?"
+
+msgctxt "storage.new_hint"
+msgid "Add a room, a shelf or a box. You can put one inside another."
+msgstr "Добавьте комнату, полку или коробку. Места хранения можно вкладывать друг в друга."
+
+msgctxt "catalog.item.unassigned"
+msgid "No storage"
+msgstr "Без места хранения"
+
+msgctxt "catalog.item.missing_storage"
+msgid "Missing storage"
+msgstr "Хранилище не найдено"
+
+msgctxt "catalog.storage.missing_parent"
+msgid "Missing parent"
+msgstr "Родитель не найден"
+
+msgctxt "catalog.storage.in_archive"
+msgid "Archived storage"
+msgstr "Хранилище в архиве"
+
+msgctxt "catalog.all_archived"
+msgid "Everything is archived"
+msgstr "Все записи в архиве"
+
+msgctxt "catalog.all_archived_hint"
+msgid "Include archived records to browse your items and storages."
+msgstr "Включите показ архива, чтобы увидеть свои предметы и хранилища."
+
+msgctxt "forms.item.example"
+msgid "e.g. Linen jacket"
+msgstr "Например, льняной пиджак"
+
+msgctxt "forms.category.example"
+msgid "e.g. Clothing"
+msgstr "Например, одежда"
+
+msgctxt "forms.storage.example"
+msgid "e.g. Hallway closet"
+msgstr "Например, шкаф в прихожей"
+
+msgctxt "forms.type.example"
+msgid "e.g. Closet, shelf or box"
+msgstr "Например, шкаф или коробка"
+
+msgctxt "forms.location.example"
+msgid "e.g. Top shelf on the left"
+msgstr "Например, слева на верхней полке"
+
+msgctxt "forms.errors.name"
+msgid "Enter a name."
+msgstr "Укажите название."
+
+msgctxt "forms.errors.category"
+msgid "Enter a category."
+msgstr "Укажите категорию."
+
+msgctxt "forms.errors.type"
+msgid "Enter a storage type."
+msgstr "Укажите тип хранилища."
+
+msgctxt "forms.errors.tag"
+msgid "Enter a key or remove this tag."
+msgstr "Введите ключ или удалите этот тег."
+
+msgctxt "forms.required_hint"
+msgid "* Required fields"
+msgstr "* Обязательные поля"
+
+msgctxt "forms.discard.title"
+msgid "Discard changes?"
+msgstr "Отменить изменения?"
+
+msgctxt "forms.discard.hint"
+msgid "Your edits and any photos waiting to be added will be lost."
+msgstr "Введённые данные и фотографии, ожидающие добавления, будут потеряны."
+
+msgctxt "forms.discard.confirm"
+msgid "Discard changes"
+msgstr "Отменить изменения"
+
+msgctxt "forms.discard.continue"
+msgid "Keep editing"
+msgstr "Продолжить редактирование"
+
+msgctxt "forms.warning.save_anyway"
+msgid "Save anyway"
+msgstr "Всё равно сохранить"
+
+msgctxt "forms.warning.no_storage"
+msgid "You can assign this item to a storage later."
+msgstr "Хранилище для этого предмета можно выбрать позже."
+
+msgctxt "forms.warning.no_photos"
+msgid "You can add photos later."
+msgstr "Фотографии можно добавить позже."
+
+msgctxt "forms.warning.no_storage_or_photos"
+msgid "You can add photos and choose a storage later."
+msgstr "Фотографии и хранилище можно добавить позже."
+
+msgctxt "forms.warning.archive"
+msgid "This storage contains other records. Its contents will stay linked to it."
+msgstr "В этом хранилище есть записи. При перемещении в архив они останутся привязаны к нему."
+
+msgctxt "forms.storage.archive_switch"
+msgid "Archived"
+msgstr "В архиве"
+
+msgctxt "forms.feedback.saved"
+msgid "Saved"
+msgstr "Сохранено"
+
+msgctxt "forms.feedback.unchanged"
+msgid "No changes"
+msgstr "Без изменений"
+
+msgctxt "forms.feedback.failed"
+msgid "Couldn’t save changes. Review the details below."
+msgstr "Не удалось сохранить изменения. Проверьте сведения ниже."
+
+msgctxt "forms.feedback.confirm"
+msgid "Review before saving"
+msgstr "Проверьте перед сохранением"
+
+msgctxt "forms.warning.parent_missing"
+msgid "Choose another parent or move this storage to the top level."
+msgstr "Выберите другое хранилище или перенесите это на верхний уровень."
+
+msgctxt "forms.warning.parent_cycle"
+msgid "A storage can’t go inside itself or one of its contents."
+msgstr "Хранилище нельзя поместить внутрь него самого или в одно из вложенных хранилищ."
+
+msgctxt "forms.warning.storage_missing"
+msgid "Choose an existing storage or leave the item unassigned."
+msgstr "Выберите существующее хранилище или оставьте предмет без хранилища."
+
+msgctxt "forms.tags.suggestions"
+msgid "Use an existing tag key"
+msgstr "Выбрать ключ тега"
+
+msgctxt "forms.tags.clear_confirm"
+msgid "Remove all tags?"
+msgstr "Удалить все теги?"
+
+msgctxt "forms.tags.keep"
+msgid "Keep tags"
+msgstr "Оставить теги"
+
+msgctxt "forms.category.recent"
+msgid "Choose a category"
+msgstr "Выбрать категорию"
+
+msgctxt "forms.type.recent"
+msgid "Choose a storage type"
+msgstr "Выбрать тип хранилища"
+
+msgctxt "forms.storage.parent_label"
+msgid "Parent storage"
+msgstr "Родительское хранилище"
+
+msgctxt "forms.photos.pending_main"
+msgid "This will be the main photo after saving."
+msgstr "После сохранения это фото станет основным."
+
+msgctxt "forms.photos.unavailable"
+msgid "This photo is not ready to become the main photo."
+msgstr "Эту фотографию пока нельзя назначить основной."
+
+msgctxt "forms.warning.id_conflict"
+msgid "This record couldn’t be assigned a unique ID. Save again to retry."
+msgstr "Не удалось присвоить уникальный идентификатор. Повторите сохранение."
+
+msgctxt "forms.feedback.retry"
+msgid "Check free space and try saving again."
+msgstr "Проверьте свободное место и повторите сохранение."
+
+msgctxt "forms.feedback.failed_title"
+msgid "Couldn’t save changes"
+msgstr "Не удалось сохранить изменения"
+
+msgctxt "choice.search"
+msgid "Search this list"
+msgstr "Поиск по списку"
+
+msgctxt "details.listing"
+msgid "Listing"
+msgstr "Объявление"
+
+msgctxt "details.finance"
+msgid "Finances"
+msgstr "Финансы"
+
+msgctxt "details.photos.broken"
+msgid "Photo unavailable. Open to manage it."
+msgstr "Фото недоступно. Нажмите для управления."
+
+msgctxt "details.photos.loading"
+msgid "Loading photo…"
+msgstr "Загрузка фото…"
+
+msgctxt "details.photos.export"
+msgid "Export photo as JPEG"
+msgstr "Экспорт фото в JPEG"
+
+msgctxt "details.storage.missing"
+msgid "Storage is missing. Edit the item to choose another one."
+msgstr "Хранилище не найдено. Выберите другое при редактировании предмета."
+
+msgctxt "details.parent.cycle"
+msgid "This storage is inside itself. Edit it to choose another parent."
+msgstr "Хранилище вложено само в себя. Выберите другое родительское хранилище."
+
+msgctxt "details.parent.missing"
+msgid "Parent storage is missing. Edit this storage to choose another one."
+msgstr "Родительское хранилище не найдено. Выберите другое при редактировании."
+
+msgctxt "details.nested"
+msgid "Include nested"
+msgstr "С вложенными"
+
+msgctxt "details.collapse"
+msgid "Collapse"
+msgstr "Свернуть"
+
+msgctxt "details.items.empty"
+msgid "No items here yet."
+msgstr "Здесь пока нет предметов."
+
+msgctxt "details.items.hidden"
+msgid "All items here are archived. Include archived to see them."
+msgstr "Все предметы в архиве. Включите показ архивных предметов."
+
+msgctxt "photo.viewer.zoom_out"
+msgid "Zoom out"
+msgstr "Уменьшить"
+
+msgctxt "photo.viewer.zoom_in"
+msgid "Zoom in"
+msgstr "Увеличить"
+
+msgctxt "photo.viewer.fit"
+msgid "Fit to screen"
+msgstr "Вписать в экран"
+
+msgctxt "photo.viewer.retry"
+msgid "Try again"
+msgstr "Повторить"
+
+msgctxt "photo.viewer.unavailable"
+msgid "This photo is missing or unreadable."
+msgstr "Фотография не найдена или повреждена."
+
+msgctxt "photo.viewer.empty_hint"
+msgid "Add a photo from your device."
+msgstr "Добавьте фото с устройства."
+
+msgctxt "photo.viewer.metadata"
+msgid "Photo details"
+msgstr "Сведения о фото"
+
+msgctxt "photo.viewer.item"
+msgid "Item"
+msgstr "Предмет"
+
+msgctxt "photo.viewer.storage"
+msgid "Storage"
+msgstr "Хранилище"
+
+msgctxt "photo.viewer.dimensions"
+msgid "Dimensions"
+msgstr "Размеры"
+
+msgctxt "photo.viewer.size"
+msgid "Stored size"
+msgstr "Размер файла"
+
+msgctxt "photo.viewer.source"
+msgid "Source format"
+msgstr "Исходный формат"
+
+msgctxt "photo.viewer.rotation_hint"
+msgid "Rotation only affects this view. The stored photo and JPEG export keep their original orientation."
+msgstr "Поворот действует только при просмотре. Сохранённое фото и экспорт в JPEG сохранят исходную ориентацию."
+
+msgctxt "photo.viewer.delete_warning"
+msgid "Delete this photo from the catalog? This cannot be undone. The original on your device will stay where it is."
+msgstr "Удалить это фото из каталога? Действие нельзя отменить. Исходный файл на устройстве сохранится."
+
+msgctxt "photo.viewer.keep"
+msgid "Keep photo"
+msgstr "Оставить фото"
+
+msgctxt "photo.viewer.main"
+msgid "Main photo"
+msgstr "Главное фото"
+
+msgctxt "photo.size.bytes"
+msgid "B"
+msgstr "Б"
+
+msgctxt "photo.size.kib"
+msgid "KiB"
+msgstr "КиБ"
+
+msgctxt "photo.size.mib"
+msgid "MiB"
+msgstr "МиБ"
+
+msgctxt "guide.action.open"
+msgid "Show guide"
+msgstr "Показать подсказки"
+
+msgctxt "guide.action.index"
+msgid "All guides"
+msgstr "Все инструкции"
+
+msgctxt "guide.action.close"
+msgid "Close guide"
+msgstr "Закрыть подсказки"
+
+msgctxt "guide.action.previous"
+msgid "Previous step"
+msgstr "Назад на шаг"
+
+msgctxt "guide.action.done"
+msgid "Done"
+msgstr "Готово"
+
+msgctxt "guide.here"
+msgid "On this screen"
+msgstr "На этом экране"
+
+msgctxt "guide.sample"
+msgid "Example"
+msgstr "Пример"
+
+msgctxt "guide.browse"
+msgid "Choose a guide"
+msgstr "Выберите инструкцию"
+
+msgctxt "guide.description"
+msgid "Follow the highlights. Tap the step number to skip ahead. Examples leave your catalog untouched."
+msgstr "Следуйте подсказкам. Нажмите номер шага для перехода. Примеры не меняют ваш каталог."
+
+msgctxt "guide.sample.item"
+msgid "Blue jacket"
+msgstr "Синяя куртка"
+
+msgctxt "guide.sample.category"
+msgid "Clothing"
+msgstr "Одежда"
+
+msgctxt "guide.sample.home"
+msgid "Home"
+msgstr "Дом"
+
+msgctxt "guide.sample.storage"
+msgid "Bedroom wardrobe"
+msgstr "Шкаф в спальне"
+
+msgctxt "guide.sample.type"
+msgid "Wardrobe"
+msgstr "Шкаф"
+
+msgctxt "guide.sample.location"
+msgid "Top shelf, left side"
+msgstr "Верхняя полка слева"
+
+msgctxt "guide.sample.key"
+msgid "Color"
+msgstr "Цвет"
+
+msgctxt "guide.sample.blue"
+msgid "Blue"
+msgstr "Синий"
+
+msgctxt "guide.sample.note"
+msgid "Cotton, size M"
+msgstr "Хлопок, размер M"
+
+msgctxt "guide.sample.market"
+msgid "Local listings"
+msgstr "Доска объявлений"
+
+msgctxt "guide.topic.overview"
+msgid "Getting started"
+msgstr "Знакомство с приложением"
+
+msgctxt "guide.welcome.title"
+msgid "Welcome to Shuba"
+msgstr "Добро пожаловать в Shuba"
+
+msgctxt "guide.welcome.body"
+msgid "Track your things, where they are and what you sell. Tap Show me to find a control on your screen without pressing it."
+msgstr "Записывайте, где лежат вещи и что вы продали. Нажмите «Показать», чтобы найти нужную кнопку на экране. Она не сработает сама."
+
+msgctxt "guide.first_item.title"
+msgid "Add your first item"
+msgstr "Добавьте первую вещь"
+
+msgctxt "guide.first_item.body"
+msgid "Start here. A name and category are enough. You can add photos, prices and a storage later."
+msgstr "Начните здесь. Достаточно названия и категории. Фото, цены и место хранения можно добавить позже."
+
+msgctxt "guide.places.title"
+msgid "Remember where things are"
+msgstr "Запоминайте места хранения"
+
+msgctxt "guide.places.body"
+msgid "A storage can be a room, a shelf or a box. Put one inside another to follow a path from room to shelf."
+msgstr "Хранилищем может быть комната, полка или коробка. Вложите одно в другое, чтобы видеть весь путь до вещи."
+
+msgctxt "guide.look_up.title"
+msgid "Find something quickly"
+msgstr "Быстрый поиск"
+
+msgctxt "guide.look_up.body"
+msgid "Search the catalog by name or tag. Open Filters to narrow the results by status, location or photos."
+msgstr "Ищите по названию или тегу. В фильтрах можно уточнить статус, место хранения и наличие фотографий."
+
+msgctxt "guide.private.title"
+msgid "Keep a copy"
+msgstr "Сделайте копию"
+
+msgctxt "guide.private.body"
+msgid "Your catalog stays on this device. Open More to save a ZIP backup somewhere safe, especially before changing phones."
+msgstr "Каталог хранится на этом устройстве. В разделе «Ещё» можно сохранить резервную копию в ZIP. Сделайте это перед сменой телефона."
+
+msgctxt "guide.anytime.title"
+msgid "Help on every screen"
+msgstr "Подсказки на каждом экране"
+
+msgctxt "guide.anytime.body"
+msgid "Tap the question mark for help here, or choose All guides to walk through a task. Screens marked Example use sample data."
+msgstr "Нажмите на вопросительный знак для подсказок. Откройте «Все инструкции», чтобы выбрать задачу. На экранах с пометкой «Пример» показаны вымышленные данные."
+
+msgctxt "guide.topic.new_item"
+msgid "Add an item"
+msgstr "Добавление вещи"
+
+msgctxt "guide.start_item.title"
+msgid "Open Add"
+msgstr "Откройте «Добавить»"
+
+msgctxt "guide.start_item.body"
+msgid "Use the plus tab to create an item or a storage. Inside a storage, Add item here fills in the location for you."
+msgstr "Здесь можно создать вещь или хранилище. Если начать внутри хранилища, кнопка «Добавить предмет сюда» сразу подставит место."
+
+msgctxt "guide.choose_item.title"
+msgid "Choose Add item"
+msgstr "Выберите «Добавить предмет»"
+
+msgctxt "guide.choose_item.body"
+msgid "Create a separate record for each thing you want to find, photograph or sell."
+msgstr "Создайте отдельную карточку для каждой вещи, которую хотите найти, сфотографировать или продать."
+
+msgctxt "guide.item_name.title"
+msgid "Give it a name"
+msgstr "Назовите вещь"
+
+msgctxt "guide.item_name.body"
+msgid "Use a name you will remember, such as Blue jacket. An asterisk marks each required field."
+msgstr "Выберите понятное название, например «Синяя куртка». Обязательные поля отмечены звёздочкой."
+
+msgctxt "guide.category.title"
+msgid "Choose a category"
+msgstr "Выберите категорию"
+
+msgctxt "guide.category.body"
+msgid "Type a category such as Clothing. When categories already exist, you can pick one to keep spelling consistent."
+msgstr "Введите категорию, например «Одежда». Если она уже есть, выберите её из списка, чтобы избежать разных написаний."
+
+msgctxt "guide.optional_photos.title"
+msgid "Add pictures if you like"
+msgstr "Добавьте фото по желанию"
+
+msgctxt "guide.optional_photos.body"
+msgid "Choose photos from your device. They stay with this draft until you save. You can also add them later."
+msgstr "Выберите фото на устройстве. До сохранения они остаются в черновике. Их можно добавить и позже."
+
+msgctxt "guide.locate.title"
+msgid "Choose where it lives"
+msgstr "Укажите место"
+
+msgctxt "guide.locate.body"
+msgid "Choose a storage or leave the item unassigned. You can move it later by editing this field."
+msgstr "Выберите хранилище или оставьте поле пустым. Чтобы переместить вещь позже, измените это поле."
+
+msgctxt "guide.status.title"
+msgid "Track its status"
+msgstr "Укажите статус"
+
+msgctxt "guide.status.body"
+msgid "Draft is fine to start. Choose Planned, Listed or Sold as the sale progresses. Archived hides the item from the usual list."
+msgstr "Начните с черновика. Меняйте статус по мере подготовки и продажи. Архив скрывает вещь из обычного списка."
+
+msgctxt "guide.tags.title"
+msgid "Add searchable details"
+msgstr "Добавьте теги для поиска"
+
+msgctxt "guide.tags.body"
+msgid "Add a row for each detail. Use a short key such as Color and a value such as Blue. Notes are useful for longer descriptions."
+msgstr "Добавьте строку для каждого признака. Например, ключ «Цвет» и значение «Синий». Для подробного описания есть заметки."
+
+msgctxt "guide.save_item.title"
+msgid "Save the record"
+msgstr "Сохраните карточку"
+
+msgctxt "guide.save_item.body"
+msgid "Save keeps your changes. If a field needs attention, fix the highlighted value and save again. Cancel lets you review unsaved changes."
+msgstr "Сохраните изменения. Если поле выделено, исправьте значение и сохраните ещё раз. При отмене можно вернуться к несохранённым правкам."
+
+msgctxt "guide.topic.new_storage"
+msgid "Set up a storage"
+msgstr "Создание хранилища"
+
+msgctxt "guide.start_storage.title"
+msgid "Add a place"
+msgstr "Добавьте место"
+
+msgctxt "guide.start_storage.body"
+msgid "Start with a broad location such as Home. Later you can put a wardrobe or a box inside it."
+msgstr "Начните с общего места, например «Дом». Внутри можно создать шкаф или коробку."
+
+msgctxt "guide.choose_storage.title"
+msgid "Choose Add storage"
+msgstr "Выберите «Добавить хранилище»"
+
+msgctxt "guide.choose_storage.body"
+msgid "Use a storage for a place that holds items or other storages. Use an item for an individual thing."
+msgstr "Хранилище вмещает вещи и другие хранилища. Для отдельной вещи создайте карточку вещи."
+
+msgctxt "guide.storage_name.title"
+msgid "Name the place"
+msgstr "Назовите место"
+
+msgctxt "guide.storage_name.body"
+msgid "Choose a name that will make sense in a path, such as Bedroom wardrobe."
+msgstr "Выберите название, по которому легко узнать место в пути, например «Шкаф в спальне»."
+
+msgctxt "guide.storage_type.title"
+msgid "Describe the type"
+msgstr "Укажите тип"
+
+msgctxt "guide.storage_type.body"
+msgid "Enter a type such as Room, Shelf or Box. You can reuse a type from your catalog."
+msgstr "Введите тип, например «Комната», «Полка» или «Коробка». Можно выбрать уже знакомый тип из каталога."
+
+msgctxt "guide.parent.title"
+msgid "Choose a parent"
+msgstr "Выберите родительское хранилище"
+
+msgctxt "guide.parent.body"
+msgid "Leave Top level for an independent place. To put a box inside a wardrobe, choose the wardrobe here."
+msgstr "Для отдельного места оставьте верхний уровень. Чтобы поместить коробку в шкаф, выберите здесь шкаф."
+
+msgctxt "guide.storage_hint.title"
+msgid "Leave a location hint"
+msgstr "Подскажите, где искать"
+
+msgctxt "guide.storage_hint.body"
+msgid "Write a clue such as Top shelf, left side. Add a photo or tags to make the place easier to recognize."
+msgstr "Уточните место, например «Верхняя полка слева». Фото и теги помогут узнать хранилище."
+
+msgctxt "guide.save_storage.title"
+msgid "Save the storage"
+msgstr "Сохраните хранилище"
+
+msgctxt "guide.save_storage.body"
+msgid "Open the saved storage to add items or make a smaller storage inside it."
+msgstr "Откройте сохранённое хранилище, чтобы добавить вещи или создать вложенное хранилище."
+
+msgctxt "guide.topic.find"
+msgid "Search and filter"
+msgstr "Поиск и фильтры"
+
+msgctxt "guide.search.title"
+msgid "Start with a few words"
+msgstr "Введите несколько слов"
+
+msgctxt "guide.search.body"
+msgid "Type part of a name, category or tag. Matching items and storages appear together. Clear the query with the cross."
+msgstr "Введите часть названия, категории или тега. Поиск покажет и вещи, и хранилища. Крестик очищает запрос."
+
+msgctxt "guide.sort.title"
+msgid "Change the order"
+msgstr "Измените порядок"
+
+msgctxt "guide.sort.body"
+msgid "Sort by name or when records changed. Use Show more at the end of a long list to see the next group."
+msgstr "Сортируйте по названию или дате изменения. В конце длинного списка нажмите «Показать ещё»."
+
+msgctxt "guide.open_filters.title"
+msgid "Narrow the results"
+msgstr "Уточните результаты"
+
+msgctxt "guide.open_filters.body"
+msgid "Filters work together with the search text. The count shows how many results match your draft filters."
+msgstr "Фильтры работают вместе с поисковым запросом. Счётчик показывает число совпадений до применения фильтров."
+
+msgctxt "guide.filter_categories.title"
+msgid "Choose categories"
+msgstr "Выберите категории"
+
+msgctxt "guide.filter_categories.body"
+msgid "Select one or more categories. For long lists, type in the field above the choices to find one quickly."
+msgstr "Выберите одну или несколько категорий. В длинном списке можно найти нужную через поле над вариантами."
+
+msgctxt "guide.filter_statuses.title"
+msgid "Pick a status"
+msgstr "Выберите статус"
+
+msgctxt "guide.filter_statuses.body"
+msgid "Select the stages you want to see. To find only archived items, select Archived here."
+msgstr "Отметьте нужные этапы. Чтобы увидеть только вещи из архива, выберите здесь архивный статус."
+
+msgctxt "guide.filter_place.title"
+msgid "Limit the location"
+msgstr "Ограничьте место поиска"
+
+msgctxt "guide.filter_place.body"
+msgid "Choose a storage, then decide whether to include its nested storages. Unassigned finds items without a location."
+msgstr "Выберите хранилище и решите, учитывать ли вложенные. Вариант без хранилища покажет вещи без места."
+
+msgctxt "guide.filter_photos.title"
+msgid "Look for missing pictures"
+msgstr "Найдите вещи без фото"
+
+msgctxt "guide.filter_photos.body"
+msgid "Use the photo choices to find records without photos or with broken media."
+msgstr "Фильтр по фото поможет найти записи без фотографий или с повреждёнными файлами."
+
+msgctxt "guide.apply.title"
+msgid "Apply or start over"
+msgstr "Примените или сбросьте"
+
+msgctxt "guide.apply.body"
+msgid "Apply shows the matches. Clear resets the choices. Close the panel to leave the previous filters in place."
+msgstr "Примените фильтры для просмотра результатов. Сбросьте выбор, чтобы начать заново. Закрытие панели оставит прежние фильтры."
+
+msgctxt "guide.topic.organize"
+msgid "Browse and move things"
+msgstr "Навигация и перемещение"
+
+msgctxt "guide.open_places.title"
+msgid "Open Storages"
+msgstr "Откройте хранилища"
+
+msgctxt "guide.open_places.body"
+msgid "Find a place by name or explore from the top of your storage tree."
+msgstr "Найдите место по названию или начните с верхнего уровня."
+
+msgctxt "guide.storage_filters.title"
+msgid "Choose what to show"
+msgstr "Выберите, что показывать"
+
+msgctxt "guide.storage_filters.body"
+msgid "Top level shows the starting places. Include archived brings hidden storages back into view."
+msgstr "Ограничьте список верхним уровнем или включите архивные хранилища."
+
+msgctxt "guide.storage_card.title"
+msgid "Look inside"
+msgstr "Загляните внутрь"
+
+msgctxt "guide.storage_card.body"
+msgid "Open a storage to see its location, photos, nested places and items. Back returns to the previous list."
+msgstr "Откройте хранилище, чтобы увидеть его расположение, фото, вложенные места и вещи. Кнопка «Назад» вернёт к списку."
+
+msgctxt "guide.add_here.title"
+msgid "Add an item here"
+msgstr "Добавьте вещь сюда"
+
+msgctxt "guide.add_here.body"
+msgid "The new item starts in this storage. You can still change its location before saving."
+msgstr "В новой карточке уже выбрано это хранилище. До сохранения его можно изменить."
+
+msgctxt "guide.nest.title"
+msgid "Create a smaller place"
+msgstr "Создайте вложенное место"
+
+msgctxt "guide.nest.body"
+msgid "For example, add a box inside this wardrobe. The current storage becomes its parent."
+msgstr "Например, добавьте коробку в шкаф. Текущее хранилище станет родительским."
+
+msgctxt "guide.scope.title"
+msgid "Explore nested contents"
+msgstr "Проверьте содержимое"
+
+msgctxt "guide.scope.body"
+msgid "Include nested to see items further down the tree. Turn it off to see only the items directly inside this storage."
+msgstr "Включите вложенные хранилища, чтобы видеть вещи внутри них. Выключите, чтобы оставить только вещи из этого хранилища."
+
+msgctxt "guide.move_place.title"
+msgid "Move a storage"
+msgstr "Переместите хранилище"
+
+msgctxt "guide.move_place.body"
+msgid "Edit the storage and change its parent. The items and smaller storages inside move with it."
+msgstr "Измените родительское хранилище в редакторе. Вместе с ним переместятся его вещи и вложенные хранилища."
+
+msgctxt "guide.move_item.title"
+msgid "Move a single item"
+msgstr "Переместите одну вещь"
+
+msgctxt "guide.move_item.body"
+msgid "Open an item, choose Edit, then select another storage here and save. Choose Unassigned to remove the link."
+msgstr "Откройте вещь для редактирования, выберите другое хранилище и сохраните. Чтобы убрать связь, выберите вариант без хранилища."
+
+msgctxt "guide.topic.edit"
+msgid "Edit a record and its tags"
+msgstr "Карточки и теги"
+
+msgctxt "guide.select_item.title"
+msgid "Open a record"
+msgstr "Откройте карточку"
+
+msgctxt "guide.select_item.body"
+msgid "Tap an item in the results. Its detail screen brings together the location, photos, prices, tags and notes."
+msgstr "Нажмите на вещь в списке. В карточке собраны место хранения, фото, цены, теги и заметки."
+
+msgctxt "guide.follow_place.title"
+msgid "Follow the storage path"
+msgstr "Перейдите по пути"
+
+msgctxt "guide.follow_place.body"
+msgid "Tap the location to see the storage and other items there. Back returns to this record."
+msgstr "Нажмите на путь, чтобы открыть хранилище и посмотреть соседние вещи. Кнопка «Назад» вернёт к карточке."
+
+msgctxt "guide.edit_item.title"
+msgid "Edit the item"
+msgstr "Измените вещь"
+
+msgctxt "guide.edit_item.body"
+msgid "Open the editor to update the name, category, location, status or other details."
+msgstr "Откройте редактор, чтобы изменить название, категорию, место, статус или другие сведения."
+
+msgctxt "guide.edit_tags.title"
+msgid "Add or remove a tag"
+msgstr "Измените теги"
+
+msgctxt "guide.edit_tags.body"
+msgid "Add a key and a value in a new row. Reuse an existing key for consistent searches. The cross removes that row."
+msgstr "Введите ключ и значение в новой строке. Готовые ключи помогают искать по одинаковым признакам. Крестик убирает строку."
+
+msgctxt "guide.notes.title"
+msgid "Write a note"
+msgstr "Сделайте заметку"
+
+msgctxt "guide.notes.body"
+msgid "Use notes for details such as condition or repairs. Storage records have notes and tags too."
+msgstr "В заметках удобно описать состояние или ремонт. У хранилищ тоже есть заметки и теги."
+
+msgctxt "guide.discard.title"
+msgid "Leave without saving"
+msgstr "Выйдите без сохранения"
+
+msgctxt "guide.discard.body"
+msgid "Cancel or Back asks what to do with unsaved edits. Keep editing to return to the form, or discard the draft."
+msgstr "При отмене или возврате приложение спросит, что делать с правками. Можно продолжить редактирование или отказаться от изменений."
+
+msgctxt "guide.keep_edits.title"
+msgid "Keep your changes"
+msgstr "Сохраните изменения"
+
+msgctxt "guide.keep_edits.body"
+msgid "Review any warning before saving again. Saved changes appear in the catalog and searches."
+msgstr "Если появилось предупреждение, прочитайте его перед повторным сохранением. Обновлённая карточка появится в каталоге и поиске."
+
+msgctxt "guide.topic.photos"
+msgid "Manage photos"
+msgstr "Фотографии"
+
+msgctxt "guide.photo_pick.title"
+msgid "Choose photos"
+msgstr "Выберите фотографии"
+
+msgctxt "guide.photo_pick.body"
+msgid "Add photos to an item or storage with the system picker. Select several at once if your photo provider allows it."
+msgstr "Добавьте фотографии предмета или хранилища через системное окно. Если источник поддерживает выбор нескольких файлов, отметьте их сразу."
+
+msgctxt "guide.photo_draft.title"
+msgid "Review before saving"
+msgstr "Проверьте перед сохранением"
+
+msgctxt "guide.photo_draft.body"
+msgid "Browse the photos you added. Remove any you do not want. New photos in a form join the catalog when you save."
+msgstr "Просмотрите добавленные фото и уберите лишние. Новые фото из формы попадут в каталог при сохранении."
+
+msgctxt "guide.photo_stored.title"
+msgid "Add to a saved record"
+msgstr "Пополните готовую карточку"
+
+msgctxt "guide.photo_stored.body"
+msgid "On a detail screen, Add photos imports directly into the catalog. Keep the screen open while the progress indicator is visible."
+msgstr "В карточке кнопка «Добавить фотографии» сразу импортирует файлы в каталог. Дождитесь окончания операции."
+
+msgctxt "guide.photo_open.title"
+msgid "Open a photo"
+msgstr "Откройте фотографию"
+
+msgctxt "guide.photo_open.body"
+msgid "Tap a photo for a larger view. Use the arrows to switch photos. Open an unavailable one to retry or remove it."
+msgstr "Нажмите на фото для увеличения. Переключайтесь стрелками. Недоступное фото можно открыть и повторить загрузку или удалить."
+
+msgctxt "guide.photo_zoom.title"
+msgid "Look closer"
+msgstr "Рассмотрите детали"
+
+msgctxt "guide.photo_zoom.body"
+msgid "Pinch, double-tap or use the zoom buttons. Drag a zoomed photo to pan. Fit it back to the screen before swiping between photos."
+msgstr "Изменяйте масштаб двумя пальцами, двойным касанием или кнопками. Двигайте увеличенное фото. Вернитесь к полному виду для перелистывания."
+
+msgctxt "guide.photo_rotate.title"
+msgid "Rotate the view"
+msgstr "Поверните изображение"
+
+msgctxt "guide.photo_rotate.body"
+msgid "The rotate buttons change only this view. The catalog file and exported JPEG keep their original orientation."
+msgstr "Поворот действует только при просмотре. Файл в каталоге и экспортированный JPEG сохранят исходную ориентацию."
+
+msgctxt "guide.photo_main.title"
+msgid "Pick a cover"
+msgstr "Выберите главное фото"
+
+msgctxt "guide.photo_main.body"
+msgid "On a different photo, choose Set as main to change the preview used for this record."
+msgstr "Откройте другое фото и нажмите «Сделать главной», чтобы изменить изображение в списке."
+
+msgctxt "guide.photo_export.title"
+msgid "Export a JPEG copy of a photo"
+msgstr "Экспортируйте фото в JPEG"
+
+msgctxt "guide.photo_export.body"
+msgid "Choose Export photo as JPEG and pick a destination. The copy contains only the selected picture. Use a backup for the full catalog."
+msgstr "Выберите экспорт в JPEG и укажите место для копии. Экспортируется только выбранное фото. Для всего каталога сделайте резервную копию."
+
+msgctxt "guide.photo_info.title"
+msgid "Check file details"
+msgstr "Проверьте сведения о файле"
+
+msgctxt "guide.photo_info.body"
+msgid "Expand Photo details to see the linked record, dimensions, stored size and source format when available."
+msgstr "Разверните сведения о фото. Здесь можно увидеть связанную карточку, размеры, объём файла и исходный формат, если они известны."
+
+msgctxt "guide.photo_delete.title"
+msgid "Delete a photo"
+msgstr "Удалите фото"
+
+msgctxt "guide.photo_delete.body"
+msgid "Delete asks for confirmation. Check that you have the right photo. Deleting the catalog copy cannot be undone."
+msgstr "Перед удалением проверьте фотографию. После подтверждения вернуть копию из каталога нельзя."
+
+msgctxt "guide.photo_keep.title"
+msgid "Change your mind"
+msgstr "Отмените удаление"
+
+msgctxt "guide.photo_keep.body"
+msgid "Choose Keep photo or use Back to cancel. A separate original outside the catalog is unaffected."
+msgstr "Нажмите «Оставить фото» или вернитесь назад для отмены. Отдельный оригинал вне каталога останется на месте."
+
+msgctxt "guide.topic.sell"
+msgid "List an item and record a sale"
+msgstr "Объявление и продажа"
+
+msgctxt "guide.sale_start.title"
+msgid "Record a sale"
+msgstr "Откройте вещь для продажи"
+
+msgctxt "guide.sale_start.body"
+msgid "Use an existing item or fill in the same sections while adding a new one."
+msgstr "Откройте существующий предмет или заполните те же разделы при создании нового."
+
+msgctxt "guide.listing.title"
+msgid "Open the listing section"
+msgstr "Откройте раздел объявления"
+
+msgctxt "guide.listing.body"
+msgid "Record the marketplace, link and notes here. Shuba keeps these details locally. Publish the listing on the marketplace yourself."
+msgstr "Запишите площадку, ссылку и заметки. Shuba хранит эти сведения на устройстве. Разместите объявление на площадке самостоятельно."
+
+msgctxt "guide.listing_date.title"
+msgid "Enter a date"
+msgstr "Укажите дату"
+
+msgctxt "guide.listing_date.body"
+msgid "Use year, month and day in that order, for example 2026-03-15. If you do not know a date, leave it empty."
+msgstr "Используйте формат год-месяц-день, например 2026-03-15. Если дата неизвестна, оставьте поле пустым."
+
+msgctxt "guide.asking.title"
+msgid "Record the asking price"
+msgstr "Укажите цену объявления"
+
+msgctxt "guide.asking.body"
+msgid "Enter the amount and its currency together. Use a comma or point for decimals. The asking price can differ from the final sale price."
+msgstr "Введите сумму и валюту. Для дробной части подойдёт запятая или точка. Цена в объявлении может отличаться от цены продажи."
+
+msgctxt "guide.mark_sold.title"
+msgid "Update the status"
+msgstr "Измените статус"
+
+msgctxt "guide.mark_sold.body"
+msgid "Mark the item as listed once it is advertised. After the sale, change the status to Sold and record the actual amount below."
+msgstr "После публикации отметьте, что предмет выставлен. После сделки выберите «Продано» и укажите фактическую сумму ниже."
+
+msgctxt "guide.finance.title"
+msgid "Open finances"
+msgstr "Откройте финансы"
+
+msgctxt "guide.finance.body"
+msgid "Record how you acquired the item, its cost and any original price you want to remember."
+msgstr "Укажите, как вы получили предмет, его себестоимость и первоначальную цену, если она нужна."
+
+msgctxt "guide.sale_price.title"
+msgid "Enter what you received"
+msgstr "Запишите итог сделки"
+
+msgctxt "guide.sale_price.body"
+msgid "Enter the actual sale price and total expenses. If there were no expenses, enter zero with the same currency."
+msgstr "Укажите цену продажи и общие расходы. Если расходов не было, введите ноль в той же валюте."
+
+msgctxt "guide.profit.title"
+msgid "Check profit"
+msgstr "Проверьте прибыль"
+
+msgctxt "guide.profit.body"
+msgid "Profit is the sale price minus cost and expenses. All three amounts need the same currency. The asking price stays separate."
+msgstr "Прибыль равна цене продажи за вычетом себестоимости и расходов. Все три суммы нужны в одной валюте. Цена объявления в расчёт не входит."
+
+msgctxt "guide.sale_save.title"
+msgid "Save the sale"
+msgstr "Сохраните продажу"
+
+msgctxt "guide.sale_save.body"
+msgid "Save to update the record. The detail screen shows the amounts and the calculated profit when available."
+msgstr "Сохраните изменения. В карточке появятся суммы и рассчитанная прибыль, если данных достаточно."
+
+msgctxt "guide.topic.archive"
+msgid "Archive and bring back"
+msgstr "Архив и возврат"
+
+msgctxt "guide.archive_item.title"
+msgid "Archive an item"
+msgstr "Перенесите предмет в архив"
+
+msgctxt "guide.archive_item.body"
+msgid "In the item editor, choose Archived and save. This hides the item from the usual list while keeping its details and photos."
+msgstr "В редакторе выберите архивный статус и сохраните. Предмет исчезнет из обычного списка, а сведения и фотографии останутся."
+
+msgctxt "guide.archive_storage.title"
+msgid "Archive a storage"
+msgstr "Перенесите хранилище в архив"
+
+msgctxt "guide.archive_storage.body"
+msgid "Turn on Archived in the storage editor. Items and nested storages stay linked. Review any warning before confirming."
+msgstr "Включите «В архиве» в редакторе хранилища. Предметы и вложенные хранилища сохранят связь. Прочитайте предупреждение перед подтверждением."
+
+msgctxt "guide.archive_filter.title"
+msgid "Find an archived item"
+msgstr "Найдите предмет в архиве"
+
+msgctxt "guide.archive_filter.body"
+msgid "In Catalog filters, clear specific statuses to reveal Include archived, or select the Archived status alone. Then apply."
+msgstr "В фильтрах каталога снимите выбранные статусы, чтобы увидеть переключатель «Включая архив», или выберите только архивный статус. Примените фильтры."
+
+msgctxt "guide.archive_place.title"
+msgid "Find an archived place"
+msgstr "Найдите хранилище в архиве"
+
+msgctxt "guide.archive_place.body"
+msgid "In Storages, turn on Include archived. Open the storage, edit it and turn off Archived to bring it back. Save the change."
+msgstr "В разделе «Хранилища» включите архив. Откройте нужное хранилище, отключите архивный статус в редакторе и сохраните."
+
+msgctxt "guide.archive_restore.title"
+msgid "Unarchive an item"
+msgstr "Верните предмет из архива"
+
+msgctxt "guide.archive_restore.body"
+msgid "Open the archived item and edit its status. Choose an active status and save. Clear any archive-only filters to see it again."
+msgstr "Откройте архивный предмет. Выберите другой статус и сохраните. Сбросьте фильтр по архиву, чтобы снова увидеть предмет."
+
+msgctxt "guide.topic.backup"
+msgid "Back up and restore"
+msgstr "Копирование и восстановление"
+
+msgctxt "guide.backup_start.title"
+msgid "Open More"
+msgstr "Откройте «Ещё»"
+
+msgctxt "guide.backup_start.body"
+msgid "Shuba stores your catalog on this device. Make a separate backup before changing phones, clearing app data or uninstalling."
+msgstr "Shuba хранит каталог на этом устройстве. Создайте отдельную копию перед сменой телефона, очисткой данных или удалением приложения."
+
+msgctxt "guide.backup_open.title"
+msgid "Open backup and recovery"
+msgstr "Откройте резервное копирование"
+
+msgctxt "guide.backup_open.body"
+msgid "Check the current catalog information and any warnings before exporting or restoring."
+msgstr "Перед копированием или восстановлением проверьте сведения о каталоге и предупреждения."
+
+msgctxt "guide.backup_export.title"
+msgid "Save a ZIP backup"
+msgstr "Создайте резервную копию ZIP"
+
+msgctxt "guide.backup_export.body"
+msgid "Export a backup, pick a destination outside the app and wait for confirmation. Keep this archive private because it contains your records and photos."
+msgstr "Выберите экспорт, укажите место вне приложения и дождитесь подтверждения. Храните ZIP в надёжном месте, в нём есть ваши записи и фотографии."
+
+msgctxt "guide.backup_import.title"
+msgid "Restore from a ZIP backup"
+msgstr "Восстановите каталог из ZIP"
+
+msgctxt "guide.backup_import.body"
+msgid "Save a copy of the current catalog first. Import opens a file picker. Shuba checks the selected ZIP before offering to replace anything."
+msgstr "Сначала сохраните текущий каталог. При импорте укажите ZIP-файл. Shuba проверит его до предложения заменить данные."
+
+msgctxt "guide.backup_review.title"
+msgid "Check the contents"
+msgstr "Проверьте содержимое"
+
+msgctxt "guide.backup_review.body"
+msgid "Compare the catalog on this device with the backup. Check items, storages and photo records. A dash means the current catalog could not be opened."
+msgstr "Сравните предметы, хранилища и записи о фото на устройстве и в копии. Прочерк означает, что текущий каталог не удалось открыть."
+
+msgctxt "guide.backup_cancel.title"
+msgid "Stop safely"
+msgstr "Отмените восстановление"
+
+msgctxt "guide.backup_cancel.body"
+msgid "Keep the current catalog or go back to close the review. The original ZIP stays where you saved it."
+msgstr "Чтобы закрыть проверку, оставьте текущий каталог или вернитесь назад. Исходный ZIP-файл останется на месте."
+
+msgctxt "guide.backup_replace.title"
+msgid "Confirm only when ready"
+msgstr "Подтвердите замену осознанно"
+
+msgctxt "guide.backup_replace.body"
+msgid "Replace only when you are ready. The backup takes the place of the entire catalog. The two sets of records won’t merge."
+msgstr "Заменяйте каталог только после проверки. Копия займёт место всего каталога. Записи из двух версий не объединяются."
+
+msgctxt "guide.topic.recovery"
+msgid "Handle catalog warnings"
+msgstr "Предупреждения и ошибки"
+
+msgctxt "guide.review_issue.title"
+msgid "Review a warning"
+msgstr "Прочитайте предупреждение"
+
+msgctxt "guide.review_issue.body"
+msgid "Open the warning in Catalog to see what needs attention. When only some records load, you can still browse the accepted ones."
+msgstr "Откройте предупреждение в каталоге, чтобы узнать причину. Если загрузилась только часть записей, доступные карточки можно просматривать."
+
+msgctxt "guide.inspect.title"
+msgid "Read the report"
+msgstr "Изучите отчёт"
+
+msgctxt "guide.inspect.body"
+msgid "Open the report to see which records or files need attention. Technical details can help you investigate the problem."
+msgstr "Откройте отчёт, чтобы узнать, с какими записями или файлами возникли проблемы. Технические сведения помогут найти причину."
+
+msgctxt "guide.diagnostics.title"
+msgid "Keep diagnostic evidence"
+msgstr "Сохраните данные диагностики"
+
+msgctxt "guide.diagnostics.body"
+msgid "A diagnostic archive can contain private information. Store it securely. Use a normal backup when you need a restorable copy."
+msgstr "Архив диагностики может содержать личные данные. Храните его в безопасном месте. Для восстановления нужна обычная резервная копия."
+
+msgctxt "guide.retry.title"
+msgid "Retry a normal launch"
+msgstr "Повторите обычный запуск"
+
+msgctxt "guide.retry.body"
+msgid "If Shuba opens in safe mode after a startup problem, review the warning. Retry normal launch when you are ready."
+msgstr "Если после ошибки запуска открылся безопасный режим, прочитайте предупреждение. Когда будете готовы, повторите обычный запуск."
+
+msgctxt "guide.recover.title"
+msgid "Use a known good backup"
+msgstr "Выберите исправную копию"
+
+msgctxt "guide.recover.body"
+msgid "If you need to restore, choose a trusted ZIP and check the preview. Only confirm replacement after protecting the current data."
+msgstr "Для восстановления выберите надёжную ZIP-копию и проверьте её содержимое. Подтверждайте замену только после сохранения текущих данных."
+
+msgctxt "guide.action.next"
+msgid "Next"
+msgstr "Далее"
+
+msgctxt "photo.deck.saved"
+msgid "Saved"
+msgstr "В каталоге"
+
+msgctxt "photo.deck.added"
+msgid "Added"
+msgstr "Новые"
+
+msgctxt "photo.deck.heading"
+msgid "Photos"
+msgstr "Фото"
+
+msgctxt "photo.deck.clear_all"
+msgid "Clear added photos"
+msgstr "Убрать все новые фото"
+
+msgctxt "photo.deck.keep_all"
+msgid "Keep added photos"
+msgstr "Оставить новые фото"
+
+msgctxt "photo.deck.clear_warning"
+msgid "Remove all new photos from this draft? Saved photos will stay in the catalog."
+msgstr "Убрать все новые фото из черновика? Сохранённые фото останутся в каталоге."
+
+msgctxt "photo.deck.delete_warning"
+msgid "Delete this saved photo now? Cancelling your other edits will not bring it back."
+msgstr "Удалить сохранённое фото сейчас? Отмена других правок его не вернёт."
+
+msgctxt "photo.deck.remove"
+msgid "Remove"
+msgstr "Убрать"
+
+msgctxt "photo.deck.cancel_main"
+msgid "Undo main choice"
+msgstr "Отменить выбор"
+
+msgctxt "photo.deck.new_main"
+msgid "Main on save"
+msgstr "Станет главным"
+
+msgctxt "photo.deck.broken"
+msgid "Photo unavailable"
+msgstr "Фото недоступно"
+
+msgctxt "photo.deck.failed"
+msgid "Could not add this file"
+msgstr "Не удалось добавить файл"
+
+msgctxt "photo.deck.change_main"
+msgid "Make main"
+msgstr "Сделать главным"
+
+msgctxt "photo.deck.main"
+msgid "Main"
+msgstr "Главное"
+
+msgctxt "guide.title.draft_main"
+msgid "Choose the cover before saving"
+msgstr "Выберите главное фото"
+
+msgctxt "guide.text.draft_main"
+msgid "With more than one photo, choose Make main under the one you want on the card. You can undo that choice before saving."
+msgstr "Если фото несколько, нажмите «Сделать главным» под нужным снимком. До сохранения выбор можно отменить."
+
+msgctxt "guide.title.draft_remove"
+msgid "Leave out one photo"
+msgstr "Уберите один снимок"
+
+msgctxt "guide.text.draft_remove"
+msgid "Remove takes this photo out of the draft. The original stays on your device."
+msgstr "Нажмите «Убрать», чтобы удалить этот снимок из черновика. Оригинал останется на устройстве."
+
+msgctxt "guide.title.draft_clear"
+msgid "Start the selection over"
+msgstr "Выберите снимки заново"
+
+msgctxt "guide.text.draft_clear"
+msgid "Clear added photos asks you to confirm. It leaves saved photos untouched. Use Back to keep the selection."
+msgstr "Прежде чем убрать все новые фото, приложение попросит подтверждение. Сохранённые снимки останутся. Нажмите «Назад», чтобы оставить выбранные фото."
+
+msgctxt "shell.add.item_hint"
+msgid "Start with a name and a category. Add photos or sale details when you’re ready."
+msgstr "Начните с названия и категории. Фото и сведения о продаже можно добавить позже."
+
+msgctxt "shell.add.with_photos"
+msgid "Start with photos"
+msgstr "Начать с фото"
+
+msgctxt "shell.add.with_photos_hint"
+msgid "Pick photos for a new item, then fill in its details."
+msgstr "Выберите снимки для нового предмета и заполните его карточку."
+
+msgctxt "shell.add.storage_hint"
+msgid "Create a place to keep things, such as a room, a shelf or a box."
+msgstr "Добавьте место для вещей, например комнату, полку или коробку."
+
+msgctxt "shell.add.destination"
+msgid "Starting location"
+msgstr "Куда добавить"
+
+msgctxt "shell.add.unassigned"
+msgid "Choose later in the form"
+msgstr "Выбрать позже в форме"
+
+msgctxt "shell.add.location_hint"
+msgid "Use the same place for several new records. Leaving Add clears this choice."
+msgstr "Выберите место сразу для нескольких карточек. При выходе из раздела выбор сбросится."
+
+msgctxt "shell.add.clear"
+msgid "Clear location"
+msgstr "Сбросить место"
+
+msgctxt "shell.more.backup_hint"
+msgid "Save a ZIP copy, review a backup or restore your catalog."
+msgstr "Сохраните ZIP, проверьте копию или восстановите каталог."
+
+msgctxt "shell.more.guide_hint"
+msgid "Follow highlights on the screen. Examples leave your records unchanged."
+msgstr "Следуйте подсказкам на экране. Примеры не меняют ваши записи."
+
+msgctxt "guide.title.start_with_photos"
+msgid "Start an item with photos"
+msgstr "Начните с фотографий"
+
+msgctxt "guide.text.start_with_photos"
+msgid "If you already have pictures of one item, choose them first. Shuba opens a new item form so you can finish the record."
+msgstr "Если снимки одного предмета уже готовы, выберите их сразу. Shuba откроет новую карточку, и вы сможете её заполнить."
+
+msgctxt "guide.title.add_location"
+msgid "Set a starting location"
+msgstr "Выберите место"
+
+msgctxt "guide.text.add_location"
+msgid "Adding several things in the same place? Choose it here once. New items and storages start there until you leave Add. You can change the location in each form."
+msgstr "Чтобы добавить несколько вещей в одно место, выберите его здесь. Оно будет подставляться в новые карточки до выхода из раздела. В форме место можно изменить."
+
+msgctxt "workflow.photo.select_import"
+msgid "Choose the photos to add."
+msgstr "Выберите фотографии."
+
+msgctxt "workflow.photo.selection_cancelled"
+msgid "No new photos selected."
+msgstr "Новые фотографии не выбраны."
+
+msgctxt "workflow.photo.selection_failed"
+msgid "Couldn’t load the selection. Try choosing the photos again."
+msgstr "Не удалось загрузить снимки. Выберите их ещё раз."
+
+msgctxt "workflow.photo.picker_unavailable"
+msgid "Couldn’t open the photo picker."
+msgstr "Не удалось открыть выбор фотографий."
+
+msgctxt "workflow.photo.select_pending_item"
+msgid "Choose photos for this item."
+msgstr "Выберите фото предмета."
+
+msgctxt "workflow.photo.select_pending_storage"
+msgid "Choose photos for this storage."
+msgstr "Выберите фото хранилища."
+
+msgctxt "workflow.photo.pending_none_selected"
+msgid "No photos selected."
+msgstr "Фотографии не выбраны."
+
+msgctxt "workflow.photo.jpeg_destination_cancelled"
+msgid "JPEG export cancelled."
+msgstr "Экспорт JPEG отменён."
+
+msgctxt "workflow.photo.jpeg_destination_failed"
+msgid "Choose another location for the JPEG."
+msgstr "Выберите другое место для файла JPEG."
+
+msgctxt "workflow.photo.jpeg_cancelled"
+msgid "JPEG export cancelled."
+msgstr "Экспорт JPEG отменён."
+
+msgctxt "workflow.photo.jpeg_failed"
+msgid "Couldn’t save the JPEG. Check the available space and try again."
+msgstr "Не удалось сохранить JPEG. Проверьте свободное место и повторите попытку."
+
+msgctxt "workflow.photo.jpeg_picker_unavailable"
+msgid "Couldn’t open the file picker. Try again."
+msgstr "Не удалось выбрать место для файла. Повторите попытку."
+
+msgctxt "workflow.photo.delete_cancelled"
+msgid "Photo kept."
+msgstr "Фотография оставлена."
+
+msgctxt "workflow.photo.pending_staging_cancelled"
+msgid "Stopped adding photos. Check the selection before saving."
+msgstr "Добавление фото остановлено. Перед сохранением проверьте выбор."
+
+msgctxt "workflow.photo.pending_staging_failed"
+msgid "Couldn’t add these photos to the draft. Check that the files are available."
+msgstr "Не удалось добавить фото в черновик. Проверьте, доступны ли файлы."
+
+msgctxt "workflow.photo.import_cancelled"
+msgid "Photo import cancelled."
+msgstr "Импорт фотографий отменён."
+
+msgctxt "workflow.photo.import_failed"
+msgid "Couldn’t add the photos. Check the files and try again."
+msgstr "Не удалось добавить фотографии. Проверьте файлы и повторите попытку."
+
+msgctxt "workflow.photo.metadata_update_failed"
+msgid "Couldn’t change the main photo. Try again."
+msgstr "Не удалось сменить главное фото. Повторите попытку."
+
+msgctxt "workflow.photo.main_updated"
+msgid "Main photo updated."
+msgstr "Главное фото изменено."
+
+msgctxt "workflow.photo.main_unchanged"
+msgid "This is already the main photo."
+msgstr "Это уже главное фото."
+
+msgctxt "workflow.photo.delete_failed"
+msgid "Couldn’t delete the photo. Try again."
+msgstr "Не удалось удалить фото. Повторите попытку."
+
+msgctxt "workflow.photo.pending_cleanup_partial"
+msgid "Some temporary copies could not be removed."
+msgstr "Не удалось удалить некоторые временные копии."
+
+msgctxt "workflow.photo.pending_cleared"
+msgid "Removed the new photos from this draft."
+msgstr "Новые фотографии убраны из черновика."
+
+msgctxt "workflow.photo.pending_cleanup_retry"
+msgid "Couldn’t remove the temporary copy. Try removing it again."
+msgstr "Не удалось удалить временную копию. Повторите попытку."
+
+msgctxt "workflow.photo.pending_removed"
+msgid "Removed this photo from the draft."
+msgstr "Фотография убрана из черновика."
+
+msgctxt "workflow.photo.none_added"
+msgid "No new photos were added."
+msgstr "Новые фотографии не добавлены."
+
+msgctxt "workflow.photo.item_saved"
+msgid "Item saved."
+msgstr "Предмет сохранён."
+
+msgctxt "workflow.photo.storage_saved"
+msgid "Storage saved."
+msgstr "Хранилище сохранено."
+
+msgctxt "workflow.photo.choice_applied"
+msgid "The selected photo is now the main photo."
+msgstr "Выбранная фотография стала главной."
+
+msgctxt "workflow.photo.choice_skipped"
+msgid "The selected photo couldn’t be set as main."
+msgstr "Не удалось сделать выбранное фото главным."
+
+msgctxt "workflow.photo.deleted"
+msgid "Photo deleted."
+msgstr "Фотография удалена."
+
+msgctxt "workflow.photo.unchanged"
+msgid "No photo was deleted."
+msgstr "Фотография не удалена."
+
+msgctxt "workflow.photo.unused_file"
+msgid "The image file may still take up space on this device."
+msgstr "Файл снимка может по-прежнему занимать место на устройстве."
+
+msgctxt "photos.duplicate_pending"
+msgid "This looks like another photo in this draft. Remove one if you only need one copy."
+msgstr "В черновике уже есть похожее фото. Уберите один снимок, если нужна только одна копия."
+
+msgctxt "photos.duplicate_saved"
+msgid "This looks like a photo already saved here. You can still add it."
+msgstr "Похожее фото уже сохранено в этой карточке. Вы всё равно можете добавить снимок."
+
+msgctxt "photos.duplicate_added"
+msgid "Some photos may be duplicates. Check the album before adding more."
+msgstr "Среди снимков могут быть повторы. Проверьте фото в карточке, прежде чем добавлять новые."
+
+msgctxt "photos.feedback_review"
+msgid "Some photos need attention."
+msgstr "Проверьте фотографии."
+
+msgctxt "feedback.show_details"
+msgid "Show technical details"
+msgstr "Показать технические сведения"
+
+msgctxt "feedback.hide_details"
+msgid "Hide technical details"
+msgstr "Скрыть технические сведения"
+
+msgctxt "feedback.no_catalog"
+msgid "Shuba can’t open its files. Restart the app and check the available space on this device."
+msgstr "Shuba не может открыть свои файлы. Перезапустите приложение и проверьте свободное место на устройстве."
+
+msgctxt "guide.title.photo_result"
+msgid "Check what’s ready"
+msgstr "Проверьте выбранные фото"
+
+msgctxt "guide.text.photo_result"
+msgid "This count is for the last selection. Check any files that couldn’t be read. Remove extra copies and pick another file if needed."
+msgstr "Здесь указано, сколько фото из последней подборки готово к сохранению. Если снимок не открылся, замените его. Проверьте, нет ли повторов."
+
+msgctxt "backup.review.title"
+msgid "Review backup"
+msgstr "Проверка копии"
+
+msgctxt "backup.counts.current"
+msgid "Current"
+msgstr "Сейчас"
+
+msgctxt "backup.counts.incoming"
+msgid "Backup"
+msgstr "В копии"
+
+msgctxt "backup.action.export_hint"
+msgid "Save records and available photos in a ZIP file."
+msgstr "Записи и доступные фото в ZIP-файле."
+
+msgctxt "backup.action.diagnostic_hint"
+msgid "Include reports, original records and extra files for troubleshooting."
+msgstr "Отчёты, исходные записи и дополнительные файлы для поиска ошибок."
+
+msgctxt "backup.action.import_hint"
+msgid "Choose a file and check its contents before making changes."
+msgstr "Выберите файл и проверьте содержимое до замены каталога."
+
+msgctxt "backup.action.cancel_recovery"
+msgid "Back to recovery"
+msgstr "К восстановлению"
+
+msgctxt "backup.review.replace"
+msgid "Restoring replaces this catalog. Items won’t merge. Save a separate backup first if you need both copies."
+msgstr "При восстановлении каталог заменяется целиком. Записи не объединяются. Чтобы сохранить обе версии, сначала сделайте отдельную копию."
+
+msgctxt "backup.review.unavailable"
+msgid "The current catalog could not be opened. Restoring will replace its files with this backup."
+msgstr "Текущий каталог открыть не удалось. При восстановлении его файлы будут заменены файлами из копии."
+
+msgctxt "recovery.warning.open_failed"
+msgid "Shuba couldn’t open your catalog. Save the diagnostics before restoring a trusted backup."
+msgstr "Не удалось открыть каталог. Сохраните диагностику перед восстановлением из надёжной копии."
+
+msgctxt "recovery.warning.unavailable"
+msgid "Shuba can’t reach its files. Check the device’s storage and restart the app."
+msgstr "Нет доступа к файлам приложения. Проверьте память устройства и перезапустите приложение."
+
+msgctxt "recovery.warning.safe_mode"
+msgid "Shuba stopped during startup. You can try opening the catalog again or restore a backup."
+msgstr "При запуске произошёл сбой. Попробуйте открыть каталог снова или восстановите его из копии."
+
+msgctxt "recovery.report.show"
+msgid "View issues"
+msgstr "Посмотреть проблемы"
+
+msgctxt "recovery.report.hide"
+msgid "Hide report"
+msgstr "Скрыть отчёт"
+
+msgctxt "recovery.report.details"
+msgid "Show technical details"
+msgstr "Технические сведения"
+
+msgctxt "recovery.report.hide_details"
+msgid "Hide technical details"
+msgstr "Скрыть технические сведения"
+
+msgctxt "recovery.report.additional"
+msgid "More details"
+msgstr "Ещё сведения"
+
+msgctxt "recovery.counts.items_skipped"
+msgid "Unreadable items"
+msgstr "Не прочитано предметов"
+
+msgctxt "recovery.counts.storages_skipped"
+msgid "Unreadable storages"
+msgstr "Не прочитано хранилищ"
+
+msgctxt "recovery.counts.photos_skipped"
+msgid "Unreadable photo records"
+msgstr "Не прочитано записей о фото"
+
+msgctxt "recovery.counts.missing_files"
+msgid "Missing photo files"
+msgstr "Нет файлов фото"
+
+msgctxt "recovery.counts.broken"
+msgid "Broken links"
+msgstr "Нарушенные связи"
+
+msgctxt "recovery.counts.orphans"
+msgid "Unlinked photos"
+msgstr "Фото без привязки"
+
+msgctxt "recovery.interrupted"
+msgid "Import was interrupted. Shuba restored your previous catalog. Check the records and save a backup."
+msgstr "Импорт прервался. Восстановлен предыдущий каталог. Проверьте записи и сохраните копию."
+
+msgctxt "recovery.interrupted_link"
+msgid "Previous catalog restored. Review"
+msgstr "Каталог восстановлен. Проверить"
+
+msgctxt "recovery.interrupted_blocked"
+msgid "Import was interrupted. Shuba found files it couldn’t safely restore automatically. Your files are still on this device."
+msgstr "Импорт прервался. Не удалось безопасно восстановить каталог автоматически. Файлы остались на устройстве."
+
+msgctxt "backup.feedback.damaged"
+msgid "This ZIP is damaged or incomplete. Try another backup. Your catalog hasn’t changed."
+msgstr "ZIP-файл повреждён или загружен не полностью. Попробуйте другую копию. Каталог не изменился."
+
+msgctxt "backup.feedback.no_space"
+msgid "There isn’t enough space to unpack the backup. Free up space on this device and try again."
+msgstr "Не хватает места для распаковки. Освободите память на устройстве и попробуйте снова."
+
+msgctxt "backup.feedback.cleanup_failed"
+msgid "Your catalog hasn’t changed. Some temporary files could not be removed."
+msgstr "Каталог не изменился. Не удалось удалить часть временных файлов."
+
+msgctxt "guide.backup_risk.title"
+msgid "Check warnings first"
+msgstr "Проверьте предупреждения"
+
+msgctxt "guide.backup_risk.body"
+msgid "Check for an empty copy, missing files or skipped records. Accepting a warning only shows the Replace button. You can still go back."
+msgstr "Проверьте, не пуста ли копия, все ли файлы и записи на месте. После принятия предупреждения появится кнопка замены. Можно вернуться назад."
+
+msgctxt "backup.local.title"
+msgid "Earlier catalogs"
+msgstr "Прежние каталоги"
+
+msgctxt "backup.local.find"
+msgid "Find earlier catalogs"
+msgstr "Найти прежние каталоги"
+
+msgctxt "backup.local.find_hint"
+msgid "Look for a copy saved on this device before a restore."
+msgstr "Найти копию, сохранённую на устройстве до восстановления."
+
+msgctxt "backup.local.on_device"
+msgid "On this device"
+msgstr "На устройстве"
+
+msgctxt "backup.local.intro"
+msgid "Choose a copy to compare it with your catalog. You can go back without making changes."
+msgstr "Выберите копию для сравнения с текущим каталогом. Можно вернуться без изменений."
+
+msgctxt "backup.local.saved"
+msgid "Saved before a restore. Time shown is local."
+msgstr "Копия до восстановления. Время местное."
+
+msgctxt "backup.local.interrupted"
+msgid "Interrupted restore"
+msgstr "После сбоя"
+
+msgctxt "backup.local.interrupted_hint"
+msgid "The previous catalog may be incomplete. Review it carefully."
+msgstr "Прежний каталог может быть неполным. Внимательно проверьте его."
+
+msgctxt "backup.local.retention"
+msgid "A later restore can replace this copy. Save your current catalog as a ZIP outside Shuba for safekeeping."
+msgstr "При следующем восстановлении копия может быть заменена. Сохраняйте ZIP-архив текущего каталога вне Shuba."
+
+msgctxt "backup.local.empty"
+msgid "No earlier catalogs found"
+msgstr "Прежние каталоги не найдены"
+
+msgctxt "backup.local.empty_hint"
+msgid "Shuba saves the current catalog before a restore. You can also restore a ZIP saved outside Shuba."
+msgstr "Перед восстановлением Shuba сохраняет текущий каталог. Если у вас есть ZIP-архив, можно восстановить каталог из него."
+
+msgctxt "backup.local.refresh"
+msgid "Check again"
+msgstr "Проверить ещё раз"
+
+msgctxt "backup.local.incoming"
+msgid "Copy"
+msgstr "Копия"
+
+msgctxt "backup.local.cancelled"
+msgid "Canceled. Your catalog hasn’t changed."
+msgstr "Отменено. Каталог не изменился."
+
+msgctxt "backup.local.partial"
+msgid "Some folders couldn’t be read. The list may be incomplete."
+msgstr "Некоторые папки не удалось прочитать. В списке могут быть не все копии."
+
+msgctxt "backup.local.scan_failed"
+msgid "Couldn’t open the folder for earlier catalogs. Check device storage and try again."
+msgstr "Не удалось открыть папку прежних каталогов. Проверьте память устройства и повторите попытку."
+
+msgctxt "backup.local.review_failed"
+msgid "Couldn’t open this copy. Check again or choose another copy. Your catalog hasn’t changed."
+msgstr "Не удалось открыть копию. Обновите список или выберите другую копию. Каталог не изменился."
+
+msgctxt "backup.local.space"
+msgid "Couldn’t prepare this copy for review. Check free space on the device and try again."
+msgstr "Не удалось подготовить копию к проверке. Проверьте свободное место на устройстве и повторите попытку."
+
+msgctxt "guide.topic.local"
+msgid "Recover an earlier catalog"
+msgstr "Вернуть прежний каталог"
+
+msgctxt "guide.local_open.title"
+msgid "Undo a restore"
+msgstr "Как отменить восстановление"
+
+msgctxt "guide.local_open.body"
+msgid "Open Backup and recovery in More. Shuba may still have the catalog you used before the restore."
+msgstr "В меню «Ещё» выберите «Копии и восстановление». На устройстве мог сохраниться каталог, который был у вас до восстановления."
+
+msgctxt "guide.local_find.title"
+msgid "Look on this device"
+msgstr "Поиск на устройстве"
+
+msgctxt "guide.local_find.body"
+msgid "Tap here to find copies Shuba kept before a restore. You can also use it if the catalog won’t open."
+msgstr "Здесь можно найти копии, которые Shuba сохранила перед восстановлением. Поиск доступен, даже если каталог не открывается."
+
+msgctxt "guide.local_pick.title"
+msgid "Choose a copy to check"
+msgstr "Выберите копию для проверки"
+
+msgctxt "guide.local_pick.body"
+msgid "Dated copies appear newest first. An interrupted restore may have no date. Tap a copy to check it without changing your catalog."
+msgstr "Сначала идут самые свежие копии. У копии после сбоя может не быть даты. Нажмите на копию, чтобы проверить её без изменений."
+
+msgctxt "guide.local_review.title"
+msgid "Compare the two catalogs"
+msgstr "Сравните каталоги"
+
+msgctxt "guide.local_review.body"
+msgid "Check the date, item and photo counts, and any warnings. A dash means the current catalog couldn’t be read."
+msgstr "Проверьте дату, число вещей и фото, а также предупреждения. Прочерк означает, что текущий каталог не удалось прочитать."
+
+msgctxt "guide.local_cancel.title"
+msgid "Go back to the copies"
+msgstr "Вернитесь к списку копий"
+
+msgctxt "guide.local_cancel.body"
+msgid "Go back to compare another copy. To keep today’s changes as well, exit the list and save a separate ZIP first."
+msgstr "Вернитесь, чтобы проверить другую копию. Если хотите сохранить и текущие изменения, выйдите из списка и сначала сделайте отдельный ZIP-архив."
+
+msgctxt "guide.local_replace.title"
+msgid "Restore the entire copy"
+msgstr "Восстановите копию целиком"
+
+msgctxt "guide.local_replace.body"
+msgid "Confirm only after checking the copy. It replaces the whole catalog. Changes from the two catalogs won’t be combined."
+msgstr "Подтвердите замену только после проверки. Копия заменит каталог целиком. Изменения из двух каталогов не объединятся."
+
+msgctxt "guide.local_empty.title"
+msgid "If there’s no local copy"
+msgstr "Если копии на устройстве нет"
+
+msgctxt "guide.local_empty.body"
+msgid "Choose a ZIP saved earlier to review it first. Keep a ZIP outside Shuba before clearing app data or changing phones."
+msgstr "Выберите сохранённый ZIP-архив для проверки. Перед очисткой данных приложения или сменой телефона сохраните архив вне Shuba."
+
+msgctxt "backup.review.runtime_files"
+msgid "Reports, previous copies and temporary files will stay in the ZIP. Shuba will restore only catalog data."
+msgstr "Отчёты, старые копии и временные файлы останутся в ZIP-архиве. Shuba восстановит только данные каталога."
+
+msgctxt "backup.review.changed"
+msgid "The copy changed or became unavailable. Your catalog hasn’t changed. Choose the copy again to review it."
+msgstr "Копия изменилась или стала недоступна. Каталог остался без изменений. Выберите копию снова для проверки."
+
+msgctxt "backup.review.settings_missing"
+msgid "The backup has no settings file. Shuba will use the default settings."
+msgstr "В копии нет файла настроек. Shuba применит настройки по умолчанию."
+
+msgctxt "backup.review.settings_invalid"
+msgid "Shuba will use default settings and keep the unreadable settings file in diagnostics."
+msgstr "Shuba применит настройки по умолчанию и сохранит исходный файл настроек в диагностических данных."
+
+msgctxt "backup.review.empty_list"
+msgid "Missing list. Restores empty."
+msgstr "Списка нет. Будет пустым."
+
+msgctxt "backup.feedback.restored_empty"
+msgid "Restored the available records. Missing lists are empty."
+msgstr "Доступные записи восстановлены. Отсутствовавшие списки созданы пустыми."
+
+msgctxt "backup.feedback.restored_settings"
+msgid "Catalog restored with default settings."
+msgstr "Каталог восстановлен с настройками по умолчанию."
+
+msgctxt "backup.feedback.defaults_failed"
+msgid "Couldn’t prepare this copy for restore. Check free space and select it again. Your catalog hasn’t changed."
+msgstr "Не удалось подготовить копию к восстановлению. Проверьте свободное место и выберите копию снова. Каталог не изменился."
+
+msgctxt "guide.action.steps"
+msgid "All steps"
+msgstr "Все шаги"
+
+msgctxt "guide.action.return"
+msgid "Return to the current step"
+msgstr "Вернуться к текущему шагу"
+
+msgctxt "guide.current_step"
+msgid "Current step"
+msgstr "Текущий шаг"
+
+msgctxt "guide.resume"
+msgid "Continue reading"
+msgstr "Продолжить просмотр"
+
+msgctxt "guide.search"
+msgid "Find a guide or step"
+msgstr "Найти инструкцию или шаг"
+
+msgctxt "guide.search.clear"
+msgid "Clear guide search"
+msgstr "Очистить поиск по инструкциям"
+
+msgctxt "guide.search.empty"
+msgid "No matching steps"
+msgstr "Шаги не найдены"
+
+msgctxt "guide.search.hint"
+msgid "Try a shorter phrase, like “photo” or “backup”."
+msgstr "Попробуйте сократить запрос. Например, введите «фото» или «копия»."
+
+msgctxt "guide.continue_draft.title"
+msgid "Return to the draft"
+msgstr "Вернитесь к черновику"
+
+msgctxt "guide.continue_draft.body"
+msgid "Keep editing takes you back to your changes, including any photos waiting to be saved. Back does the same here."
+msgstr "«Продолжить редактирование» вернёт вас к изменениям вместе с добавленными фото. На этом экране кнопка «Назад» делает то же самое."
+
+msgctxt "guide.discard_draft.title"
+msgid "Discard unsaved changes"
+msgstr "Откажитесь от изменений"
+
+msgctxt "guide.discard_draft.body"
+msgid "Discard changes closes the form and removes unsaved edits and pending photos. It cannot undo changes already saved, including deleted photos."
+msgstr "«Отменить изменения» закроет форму и удалит черновик вместе с добавленными фото. Он не отменит уже сохранённые изменения и не вернёт удалённые фото."
+
+msgctxt "guide.clear_tags.title"
+msgid "Clear several tags"
+msgstr "Удалите несколько тегов"
+
+msgctxt "guide.clear_tags.body"
+msgid "When a record has at least two tags, Clear all asks for confirmation. Use the remove button on a single row to leave the others alone."
+msgstr "Если у записи есть хотя бы два тега, очистку списка нужно подтвердить. Чтобы убрать один тег, нажмите кнопку удаления в его строке."
+
+msgctxt "guide.keep_tags.title"
+msgid "Keep the tags"
+msgstr "Оставьте теги"
+
+msgctxt "guide.keep_tags.body"
+msgid "Keep tags or Back cancels the request. Clearing changes only the draft until you save it."
+msgstr "Чтобы отменить очистку, нажмите «Оставить теги» или «Назад». Если подтвердить очистку, изменения попадут в каталог только после сохранения."
+
+msgctxt "guide.keep_pending.title"
+msgid "Keep the selected photos"
+msgstr "Оставьте выбранные фото"
+
+msgctxt "guide.keep_pending.body"
+msgid "Keep added photos returns to the selection. Clearing removes only unsaved photos from this draft. The originals stay on your device."
+msgstr "Вернитесь к выбору, чтобы оставить фото. Очистка уберёт из черновика только несохранённые снимки. Оригиналы останутся на устройстве."
+
+msgctxt "guide.delete_now.title"
+msgid "Check before deleting"
+msgstr "Проверьте фото перед удалением"
+
+msgctxt "guide.delete_now.body"
+msgid "Confirm only if you want to delete this saved photo from the catalog now. Leaving the editor without saving will not bring it back."
+msgstr "Подтвердите удаление, только если хотите сразу убрать это фото из каталога. Даже если выйти из редактора без сохранения, вернуть снимок не получится."
+
+msgctxt "guide.retry_photo.title"
+msgid "Retry an unavailable photo"
+msgstr "Повторите загрузку фото"
+
+msgctxt "guide.retry_photo.body"
+msgid "Try again reloads the file. If it is still missing, look for the original or check a backup before removing the photo record."
+msgstr "Повторите загрузку файла. Если его по-прежнему нет, поищите оригинал или проверьте резервную копию, прежде чем удалять запись о фото."
+
+msgctxt "guide.sample.size"
+msgid "Size"
+msgstr "Размер"
+
+msgctxt "guide.topic.fix"
+msgid "Fix a form that won’t save"
+msgstr "Если форма не сохраняется"
+
+msgctxt "guide.missing_name.title"
+msgid "Fill in a required name"
+msgstr "Заполните название"
+
+msgctxt "guide.missing_name.body"
+msgid "Give the item or storage a name. Spaces alone do not count. Check the fields marked with an asterisk before saving again."
+msgstr "Введите название предмета или хранилища. Одних пробелов недостаточно. Перед сохранением проверьте поля со звёздочкой."
+
+msgctxt "guide.missing_class.title"
+msgid "Enter the category or type"
+msgstr "Укажите категорию или тип"
+
+msgctxt "guide.missing_class.body"
+msgid "An item needs a category. A storage needs a type. Type your own label or choose a suggestion if you see one."
+msgstr "Для предмета нужна категория, для хранилища — тип. Введите своё название или выберите вариант из подсказок."
+
+msgctxt "guide.missing_tag.title"
+msgid "Give the tag a key"
+msgstr "Укажите ключ тега"
+
+msgctxt "guide.missing_tag.body"
+msgid "A value needs a key. For “Blue”, enter “Color” in the first box. Remove the row if you don’t need it."
+msgstr "У значения должен быть ключ. Для значения «Синий» введите «Цвет» в первом поле. Ненужную строку можно удалить."
+
+msgctxt "guide.bad_date.title"
+msgid "Correct an invalid date"
+msgstr "Исправьте неверную дату"
+
+msgctxt "guide.bad_date.body"
+msgid "Use a real calendar date like 2026-02-28. Put the year first and include both hyphens. If the date is unknown, clear it."
+msgstr "Проверьте, есть ли такой день в календаре. Введите сначала год, затем месяц и день через дефис, например 2026-02-28. Если дата неизвестна, очистите поле."
+
+msgctxt "guide.money_pair.title"
+msgid "Pair the amount and currency"
+msgstr "Заполните сумму и валюту"
+
+msgctxt "guide.money_pair.body"
+msgid "Enter a number on the left and its currency on the right, such as 85 and USD. Clear both boxes to leave a price unset."
+msgstr "Слева введите число, справа валюту, например 85 и USD. Если цена неизвестна, очистите оба поля."
+
+msgctxt "guide.bad_amount.title"
+msgid "Check the number"
+msgstr "Проверьте число"
+
+msgctxt "guide.bad_amount.body"
+msgid "Use digits and one comma or point, like 12.50. Leave out spaces and currency symbols. Check the amount and use at most nine decimal places."
+msgstr "Введите число с запятой или точкой, например 12,50. Уберите пробелы и знак валюты. Проверьте сумму и оставьте не более девяти знаков после запятой."
+
+msgctxt "guide.optional_warning.title"
+msgid "Save without photos or storage"
+msgstr "Сохраните без фото или хранилища"
+
+msgctxt "guide.optional_warning.body"
+msgid "A new item can be saved without a photo or a location. Add what’s missing now or tap Save anyway and edit the item later."
+msgstr "Новый предмет можно сохранить без фото или места хранения. Заполните данные сейчас или нажмите «Всё равно сохранить» и добавьте их позже."
+
+msgctxt "guide.archive_warning.title"
+msgid "Check a storage with contents"
+msgstr "Проверьте содержимое хранилища"
+
+msgctxt "guide.archive_warning.body"
+msgid "Archiving keeps the items and nested storages linked. Turn off Archived to leave this place active, or choose Save anyway to archive it."
+msgstr "Предметы и вложенные хранилища сохранят связь с этим местом. Снимите отметку архива или подтвердите сохранение."
+
+msgctxt "guide.listing_url.title"
+msgid "Keep a link to the listing"
+msgstr "Сохраните ссылку на объявление"
+
+msgctxt "guide.listing_url.body"
+msgid "Paste the listing address here. The link and marketplace are optional. Use the listing notes for details about the offer."
+msgstr "Вставьте адрес объявления. Ссылку и площадку можно не указывать. Для условий продажи есть поле заметок к объявлению."
+
+msgctxt "guide.cost.title"
+msgid "Enter what you paid"
+msgstr "Укажите затраты на покупку"
+
+msgctxt "guide.cost.body"
+msgid "Enter the acquisition cost and its currency. If the item was free, enter zero. A blank amount means you do not know the cost."
+msgstr "Укажите стоимость приобретения и валюту. Если вещь досталась бесплатно, введите ноль. Пустое поле означает, что стоимость неизвестна."
+
+msgctxt "guide.original_price.title"
+msgid "Keep the original price"
+msgstr "Запомните первоначальную цену"
+
+msgctxt "guide.original_price.body"
+msgid "The original price is a reference, for example the price on a label before a discount. Profit uses your actual cost and expenses."
+msgstr "Первоначальная цена нужна для справки, например цена на ярлыке до скидки. При расчёте прибыли используется фактическая стоимость приобретения."
+
+msgctxt "guide.expenses.title"
+msgid "Add up your expenses"
+msgstr "Сложите расходы на продажу"
+
+msgctxt "guide.expenses.body"
+msgid "Enter one total for expenses such as shipping and fees. Use the sale currency and exclude the acquisition cost. Enter zero if there were no expenses."
+msgstr "Укажите расходы на доставку, комиссии и другие услуги в валюте продажи. Покупку не учитывайте. Если расходов нет, введите ноль."
+
+msgctxt "guide.acquired.title"
+msgid "Record where and when"
+msgstr "Укажите место и дату покупки"
+
+msgctxt "guide.acquired.body"
+msgid "Use the source field for a shop, a gift or another origin. Enter the date you got the item here. It can differ from the listing date."
+msgstr "В поле источника можно указать магазин или подарок. Здесь укажите дату получения вещи. Она может отличаться от даты объявления."
+
+msgctxt "guide.sample.shop"
+msgid "Local shop"
+msgstr "Магазин у дома"
+
+msgctxt "work.photos.prepare"
+msgid "Preparing photos"
+msgstr "Подготовка фото"
+
+msgctxt "work.photos.add"
+msgid "Adding photos"
+msgstr "Добавление фото"
+
+msgctxt "work.photos.cover"
+msgid "Changing cover photo"
+msgstr "Смена главного фото"
+
+msgctxt "work.photos.remove"
+msgid "Deleting photo"
+msgstr "Удаление фото"
+
+msgctxt "work.save.item"
+msgid "Saving item"
+msgstr "Сохранение предмета"
+
+msgctxt "work.save.storage"
+msgid "Saving storage"
+msgstr "Сохранение хранилища"
+
+msgctxt "work.jpeg"
+msgid "Exporting JPEG"
+msgstr "Экспорт в JPEG"
+
+msgctxt "work.backup"
+msgid "Creating backup"
+msgstr "Резервная копия"
+
+msgctxt "work.report"
+msgid "Saving diagnostics"
+msgstr "Архив диагностики"
+
+msgctxt "work.review"
+msgid "Checking backup"
+msgstr "Проверка копии"
+
+msgctxt "work.restore"
+msgid "Restoring catalog"
+msgstr "Восстановление"
+
+msgctxt "work.discard"
+msgid "Closing review"
+msgstr "Закрытие просмотра"
+
+msgctxt "work.earlier.find"
+msgid "Looking for catalogs"
+msgstr "Поиск каталогов"
+
+msgctxt "work.earlier.review"
+msgid "Checking catalog"
+msgstr "Проверка каталога"
+
+msgctxt "work.step.preparing"
+msgid "Getting ready…"
+msgstr "Подготовка…"
+
+msgctxt "work.step.copy"
+msgid "Copying data"
+msgstr "Копирование"
+
+msgctxt "work.step.duplicate"
+msgid "Checking for duplicates"
+msgstr "Проверка совпадений"
+
+msgctxt "work.step.open"
+msgid "Reading photo"
+msgstr "Чтение фото"
+
+msgctxt "work.step.compress"
+msgid "Encoding photo"
+msgstr "Кодирование фото"
+
+msgctxt "work.step.catalog"
+msgid "Updating records"
+msgstr "Обновление записей"
+
+msgctxt "work.step.photo"
+msgid "Saving photo"
+msgstr "Сохранение фото"
+
+msgctxt "work.step.verify"
+msgid "Checking files"
+msgstr "Проверка файлов"
+
+msgctxt "work.step.pack"
+msgid "Writing ZIP"
+msgstr "Создание ZIP"
+
+msgctxt "work.step.unpack"
+msgid "Unpacking ZIP"
+msgstr "Распаковка ZIP"
+
+msgctxt "work.step.previous"
+msgid "Saving current catalog"
+msgstr "Сохранение текущего каталога"
+
+msgctxt "work.step.load"
+msgid "Opening catalog"
+msgstr "Открытие каталога"
+
+msgctxt "work.step.folder"
+msgid "Searching this device"
+msgstr "Поиск на устройстве"
+
+msgctxt "work.step.finish"
+msgid "Finishing…"
+msgstr "Завершение…"
+
+msgctxt "work.stopping"
+msgid "Stopping…"
+msgstr "Отмена…"
+
+msgctxt "work.step.wait"
+msgid "Waiting for a safe point"
+msgstr "Ожидание безопасной остановки"
+
+msgctxt "guide.topic.work"
+msgid "Track or cancel a task"
+msgstr "Ход работы и отмена"
+
+msgctxt "guide.work.photos.title"
+msgid "Follow a group of photos"
+msgstr "Проверьте ход добавления фото"
+
+msgctxt "guide.work.photos.body"
+msgid "The count shows which photo Shuba is working on. A large photo can take longer. Wait for the result to see which files were added."
+msgstr "Счётчик показывает, какое фото сейчас обрабатывается. Большой снимок может занять больше времени. Когда работа завершится, проверьте, какие фото добавились."
+
+msgctxt "guide.work.zip.title"
+msgid "Watch the current step"
+msgstr "Следите за текущим этапом"
+
+msgctxt "guide.work.zip.body"
+msgid "The bar follows the current step, like copying or checking files. It can start again when the next step begins. Wait for the final message before closing the app."
+msgstr "Полоса показывает ход копирования или проверки. На новом этапе отсчёт может начаться заново. Не закрывайте приложение до конца работы."
+
+msgctxt "guide.work.stop.title"
+msgid "Cancel a running task"
+msgstr "Остановите работу"
+
+msgctxt "guide.work.stop.body"
+msgid "Tap Cancel when it appears. Shuba stops at a safe point. Photos already saved in the catalog stay there. Check the result before you retry."
+msgstr "Если видна кнопка «Отмена», нажмите её и дождитесь остановки. Уже сохранённые в каталоге фотографии останутся там. Проверьте результат перед повторной попыткой."
+
+msgctxt "guide.work.finish.title"
+msgid "Let the catalog finish saving"
+msgstr "Дождитесь сохранения каталога"
+
+msgctxt "guide.work.finish.body"
+msgid "While Shuba installs a catalog, Cancel is unavailable. Leave the app open. When saving finishes, check the records and any warnings."
+msgstr "Во время замены каталога отмена недоступна. Оставьте приложение открытым. Дождитесь завершения, затем проверьте записи и предупреждения."
+
+msgctxt "storage.filters.types"
+msgid "Storage types"
+msgstr "Типы хранилищ"
+
+msgctxt "storage.filters.parent"
+msgid "Direct parent"
+msgstr "Родительское хранилище"
+
+msgctxt "storage.filters.clear_types"
+msgid "Clear type selection"
+msgstr "Сбросить выбор типов"
+
+msgctxt "storage.filters.clear_parent"
+msgid "Show all levels"
+msgstr "Показать все уровни"
+
+msgctxt "guide.topic.storage_find"
+msgid "Find and filter storages"
+msgstr "Поиск хранилищ и фильтры"
+
+msgctxt "guide.place_bridge.title"
+msgid "See every matching storage"
+msgstr "Откройте весь список"
+
+msgctxt "guide.place_bridge.body"
+msgid "In Catalog, tap View all above the storage cards. The search, photo filter, archive choice and sort order follow you."
+msgstr "В каталоге нажмите «Все» над карточками хранилищ. Поиск, фильтр по фото, показ архива и сортировка сохранятся."
+
+msgctxt "guide.place_search.title"
+msgid "Search your places"
+msgstr "Найдите хранилище"
+
+msgctxt "guide.place_search.body"
+msgid "Type a name, type, tag or location. A parent’s name can also find the storages inside it."
+msgstr "Введите название, тип, метку или место. По названию родительского хранилища можно найти и вложенные."
+
+msgctxt "guide.place_filters.title"
+msgid "Narrow the list"
+msgstr "Уточните поиск"
+
+msgctxt "guide.place_filters.body"
+msgid "Open Filters. Your search stays in effect, and the number at the top previews how many storages match."
+msgstr "Откройте «Фильтры». Запрос останется в силе. Счётчик вверху покажет, сколько хранилищ подходит."
+
+msgctxt "guide.place_types.title"
+msgid "Pick one or more types"
+msgstr "Выберите типы хранилищ"
+
+msgctxt "guide.place_types.body"
+msgid "Choose the kinds of places to include. For example, select both boxes and shelves. Tap a selected type again to remove it."
+msgstr "Выберите один или несколько типов, например коробки и полки. Нажмите на выбранный тип ещё раз, чтобы снять отметку."
+
+msgctxt "guide.place_parent.title"
+msgid "Look one level inside"
+msgstr "Загляните на один уровень"
+
+msgctxt "guide.place_parent.body"
+msgid "Pick a parent to see only its immediate children. Top level shows places with no parent. Any searches every level."
+msgstr "Выберите место, чтобы увидеть только прямые вложения. «Верхний уровень» покажет хранилища без родителя. «Любое» вернёт все уровни."
+
+msgctxt "guide.place_photos.title"
+msgid "Check storage photos"
+msgstr "Проверьте фото хранилищ"
+
+msgctxt "guide.place_photos.body"
+msgid "These choices check the photos of each storage. To find items without photos, use the photo filter in Catalog."
+msgstr "Фильтр проверяет фотографии самих хранилищ. Чтобы найти предметы без фотографий, используйте фильтр по фото в каталоге."
+
+msgctxt "guide.place_archive.title"
+msgid "Include archived places"
+msgstr "Включите архив"
+
+msgctxt "guide.place_archive.body"
+msgid "Turn this on to see archived storages alongside active ones. Opening an archived storage leaves it archived."
+msgstr "Покажите архивные хранилища вместе с активными. Если открыть такое хранилище, оно останется в архиве."
+
+msgctxt "guide.place_clear.title"
+msgid "Clear the draft filters"
+msgstr "Очистите выбранные фильтры"
+
+msgctxt "guide.place_clear.body"
+msgid "Clear filters resets these choices. It keeps the search and sorting. Use Back to keep the filters you had before."
+msgstr "Кнопка «Очистить фильтры» сбрасывает выбор, сохраняя запрос и сортировку. Чтобы оставить прежние фильтры, нажмите «Назад»."
+
+msgctxt "guide.place_apply.title"
+msgid "Show the matches"
+msgstr "Покажите результаты"
+
+msgctxt "guide.place_apply.body"
+msgid "Apply updates your storage list. Tap the × by a type, parent or photo filter to clear just that choice."
+msgstr "Нажмите «Применить». В списке хранилищ можно убрать одно условие, нажав × рядом с типом, родителем или фильтром по фото."
+
+msgctxt "guide.place_order.title"
+msgid "Sort the storages"
+msgstr "Отсортируйте хранилища"
+
+msgctxt "guide.place_order.body"
+msgid "Sort by name or by the time you last updated a storage. Open a storage and go back to return to the same part of the list."
+msgstr "Выберите порядок по названию или времени обновления. Откройте хранилище и вернитесь к тому же месту списка."
+
+msgctxt "guide.place_reset.title"
+msgid "When nothing matches"
+msgstr "Если ничего не найдено"
+
+msgctxt "guide.place_reset.body"
+msgid "Reset search and filters clears both the query and the filters. Your storages and sort order stay the same."
+msgstr "Нажмите «Сбросить поиск и фильтры», чтобы убрать и запрос, и условия поиска. Хранилища и порядок сортировки сохранятся."
+
+msgctxt "guide.catalog_reset.title"
+msgid "Find your way back to all records"
+msgstr "Вернитесь ко всем записям"
+
+msgctxt "guide.catalog_reset.body"
+msgid "When a search has no matches, reset the search and filters in one tap. The sort order stays the same."
+msgstr "Если ничего не найдено, сбросьте запрос и фильтры одним нажатием. Выбранная сортировка сохранится."
+
+msgctxt "guide.action.compact_index"
+msgid "Topics"
+msgstr "Темы"
+
+msgctxt "catalog.filters.clear_category"
+msgid "Clear category selection"
+msgstr "Сбросить выбор категорий"
+
+msgctxt "catalog.filters.clear_status"
+msgid "Remove this status filter"
+msgstr "Убрать этот статус из фильтра"
+
+msgctxt "catalog.filters.clear_location"
+msgid "Show items in all locations"
+msgstr "Показать предметы из всех хранилищ"
+
+msgctxt "catalog.filters.direct_only"
+msgid "Direct only"
+msgstr "Без вложенных"
+
+msgctxt "catalog.filters.clear_photo"
+msgid "Clear photo filter"
+msgstr "Сбросить фильтр по фото"
+
+msgctxt "catalog.filters.exclude_archive"
+msgid "Hide archived items"
+msgstr "Скрыть архивные предметы"
+
+msgctxt "guide.filter_remove.title"
+msgid "Remove one filter"
+msgstr "Уберите один фильтр"
+
+msgctxt "guide.filter_remove.body"
+msgid "Tap a filter with a × to remove it. The category button clears all selected categories. Your search and sort order stay the same."
+msgstr "Нажмите на фильтр с крестиком, чтобы убрать его. Кнопка категорий снимает выбор сразу со всех категорий. Запрос и сортировка сохранятся."
+
+msgctxt "guide.place_remove.title"
+msgid "Widen your search"
+msgstr "Расширьте поиск"
+
+msgctxt "guide.place_remove.body"
+msgid "Tap a filter with a × to remove it. The type button clears all selected types. Other filters and your search stay in place."
+msgstr "Нажмите на фильтр с крестиком, чтобы убрать его. Кнопка типов снимает выбор со всех типов. Запрос и остальные фильтры сохранятся."
+
+msgctxt "guide.action.locate"
+msgid "Show me"
+msgstr "Показать"
+
+msgctxt "guide.action.locate_hint"
+msgid "Close the guide and highlight this control without pressing it."
+msgstr "Закрыть инструкцию и выделить элемент на экране, не нажимая на него."
+
+msgctxt "backup.warning.empty_replacement"
+msgid "This copy has no readable records. Replacing your catalog will leave it with no items, storages or photos."
+msgstr "В копии нет доступных записей. После замены в каталоге не останется ни предметов, ни хранилищ, ни фотографий."
+
+msgctxt "settings.title"
+msgid "Catalog settings"
+msgstr "Настройки каталога"
+
+msgctxt "settings.summary"
+msgid "Currency shortcut {currency} · JPEG quality {quality}%"
+msgstr "Быстрый выбор валюты {currency} · Качество JPEG {quality}%"
+
+msgctxt "settings.currency"
+msgid "Suggested currency"
+msgstr "Валюта для быстрого выбора"
+
+msgctxt "settings.currency.hint"
+msgid "Enter an amount, then tap + next to the currency field to use this label. Saved prices stay the same."
+msgstr "Введите сумму и нажмите «+» рядом с полем валюты, чтобы подставить её. Сохранённые цены не изменятся."
+
+msgctxt "settings.quality"
+msgid "JPEG export quality, 1–100"
+msgstr "Качество JPEG при экспорте, 1–100"
+
+msgctxt "settings.quality.hint"
+msgid "Lower values make smaller JPEGs. Higher values keep more detail. Originals and backups are unchanged."
+msgstr "Чем ниже число, тем меньше файл JPEG. Чем выше, тем больше деталей. Оригиналы и резервные копии не изменятся."
+
+msgctxt "settings.reset"
+msgid "Use defaults"
+msgstr "Вернуть исходные значения"
+
+msgctxt "settings.reset.hint"
+msgid "BYN and 90% quality. Save to apply."
+msgstr "Валюта BYN и качество 90%. Для применения нажмите «Сохранить»."
+
+msgctxt "settings.save"
+msgid "Save settings"
+msgstr "Сохранить"
+
+msgctxt "settings.saved"
+msgid "Catalog settings saved."
+msgstr "Настройки каталога сохранены."
+
+msgctxt "settings.saved.warning"
+msgid "Settings saved, but Shuba couldn’t maintain all previous copies. Export a backup for safekeeping."
+msgstr "Настройки сохранены, но возникла проблема с прежними копиями. Создайте резервную копию."
+
+msgctxt "settings.discard"
+msgid "Your unsaved settings will be lost. Other catalog data will stay the same."
+msgstr "Несохранённые настройки будут потеряны. Остальные данные каталога не изменятся."
+
+msgctxt "settings.error.currency"
+msgid "Enter a currency label, such as BYN or EUR."
+msgstr "Введите обозначение валюты, например BYN или EUR."
+
+msgctxt "settings.error.quality"
+msgid "Enter a whole number from 1 to 100."
+msgstr "Введите целое число от 1 до 100."
+
+msgctxt "settings.error.unavailable"
+msgid "Settings couldn’t be read. Restart Shuba and check the catalog before trying again."
+msgstr "Не удалось прочитать настройки. Перезапустите Shuba и проверьте каталог."
+
+msgctxt "settings.error.conflict"
+msgid "The catalog changed. Restart Shuba to load the latest settings before editing."
+msgstr "Каталог изменился. Перезапустите Shuba, чтобы загрузить актуальные настройки."
+
+msgctxt "settings.error.failed"
+msgid "Settings couldn’t be saved. Check free space and try again."
+msgstr "Не удалось сохранить настройки. Проверьте свободное место и повторите попытку."
+
+msgctxt "settings.progress"
+msgid "Saving settings"
+msgstr "Сохранение настроек"
+
+msgctxt "settings.shortcut"
+msgid "Use {currency} for this amount"
+msgstr "Подставить {currency} для этой суммы"
+
+msgctxt "guide.topic.settings"
+msgid "Currency and JPEG quality"
+msgstr "Валюта и качество JPEG"
+
+msgctxt "guide.settings_open.title"
+msgid "Set up this catalog"
+msgstr "Настройте каталог"
+
+msgctxt "guide.settings_open.body"
+msgid "Open Catalog settings in More. These choices travel with your catalog when you restore it from a backup."
+msgstr "Откройте «Настройки каталога» в разделе «Ещё». При восстановлении из копии загрузятся и настройки этого каталога."
+
+msgctxt "guide.settings_currency.title"
+msgid "Choose a currency shortcut"
+msgstr "Выберите валюту"
+
+msgctxt "guide.settings_currency.body"
+msgid "Enter the label you use most, such as BYN or EUR. The shortcut helps with new amounts. It never converts prices."
+msgstr "Укажите привычное обозначение, например BYN или EUR. Кнопка быстрого выбора поможет ввести валюту. Цены не пересчитываются."
+
+msgctxt "guide.settings_quality.title"
+msgid "Adjust JPEG quality"
+msgstr "Выберите качество JPEG"
+
+msgctxt "guide.settings_quality.body"
+msgid "Type a whole number from 1 to 100 or tap a preset. Try 70 for smaller files or 90 for more detail. Stored photos stay intact."
+msgstr "Введите целое число от 1 до 100 или нажмите готовое значение. Для небольших файлов выберите 70, для детализации — 90. Оригиналы не изменятся."
+
+msgctxt "guide.settings_reset.title"
+msgid "Return to the defaults"
+msgstr "Верните исходные значения"
+
+msgctxt "guide.settings_reset.body"
+msgid "Use defaults puts BYN and 90 back in the form. You can still change either value or leave without saving."
+msgstr "Кнопка «Вернуть исходные значения» подставит BYN и 90. Можно изменить любое значение или выйти без сохранения."
+
+msgctxt "guide.settings_save.title"
+msgid "Save your choices"
+msgstr "Сохраните настройки"
+
+msgctxt "guide.settings_save.body"
+msgid "Save to use the new shortcut and JPEG quality. Cancel lets you check unsaved changes before you leave."
+msgstr "Нажмите «Сохранить», чтобы применить валюту и качество JPEG. При отмене можно проверить изменения перед выходом."
+
+msgctxt "guide.settings_shortcut.title"
+msgid "Fill in a currency"
+msgstr "Укажите валюту"
+
+msgctxt "guide.settings_shortcut.body"
+msgid "After entering an amount, tap + to use the suggested currency or type another label. The shortcut leaves existing currencies alone."
+msgstr "Введите сумму. Нажмите «+», чтобы выбрать предложенную валюту, или укажите другую вручную. Кнопка не заменяет введённую валюту."
+
+msgctxt "guide.settings_keep.title"
+msgid "Keep editing settings"
+msgstr "Продолжите настройку"
+
+msgctxt "guide.settings_keep.body"
+msgid "Tap Keep editing or press Back to check the settings you entered. Nothing has been saved yet."
+msgstr "Нажмите «Продолжить редактирование» или «Назад», чтобы проверить введённые значения. Они ещё не сохранены."
+
+msgctxt "guide.settings_discard.title"
+msgid "Leave without saving"
+msgstr "Выйдите без сохранения"
+
+msgctxt "guide.settings_discard.body"
+msgid "Discard changes returns to More. The catalog keeps the last saved currency shortcut and JPEG quality."
+msgstr "При отказе от изменений откроется раздел «Ещё». В каталоге останутся сохранённые ранее валюта и качество JPEG."
+
+msgctxt "recovery.records.title"
+msgid "Open a record"
+msgstr "Открыть запись"
+
+msgctxt "recovery.records.photo"
+msgid "Photo file missing. Check an earlier backup or add another copy."
+msgstr "Нет файла фото. Проверьте прежнюю копию каталога или добавьте фото снова."
+
+msgctxt "recovery.records.several_main"
+msgid "Several main photos. Choose one in the viewer."
+msgstr "Несколько главных фото. Выберите одно при просмотре."
+
+msgctxt "recovery.records.position"
+msgid "Some photos share a position. They are shown in date order."
+msgstr "У нескольких фото одна позиция. Они показаны по дате."
+
+msgctxt "recovery.records.next"
+msgid "Next issues"
+msgstr "Следующие проблемы"
+
+msgctxt "recovery.records.previous"
+msgid "Previous issues"
+msgstr "Предыдущие проблемы"
+
+msgctxt "recovery.report.media_scan"
+msgid "Shuba couldn’t check every photo file. Keep your backups until you can verify the photos."
+msgstr "Не удалось проверить все файлы фото. Сохраните резервные копии, пока не проверите фотографии."
+
+msgctxt "recovery.counts.no_owner"
+msgid "Photos without an item or storage"
+msgstr "Фото без предмета или хранилища"
+
+msgctxt "recovery.counts.ignored"
+msgid "Other files in the photo folder"
+msgstr "Другие файлы в папке фото"
+
+msgctxt "recovery.report.unlinked"
+msgid "Some data has no record you can open. Save a ZIP before trying an earlier catalog. Technical details list the affected entries."
+msgstr "Для части данных нет доступной записи. Сохраните ZIP перед восстановлением прежнего каталога. Список ошибок есть в технических данных."
+
+msgctxt "recovery.report.resolved"
+msgid "Shuba found no remaining issues when it reloaded this catalog."
+msgstr "После повторного открытия каталога ошибок не обнаружено."
+
+msgctxt "guide.recovery.affected.title"
+msgid "Open an affected record"
+msgstr "Откройте запись с ошибкой"
+
+msgctxt "guide.recovery.affected.body"
+msgid "Tap a name to open the item or storage. For a missing file, the album points to that photo. Back returns you to this report."
+msgstr "Нажмите на название предмета или хранилища. Если нет файла, в альбоме откроется нужное фото. Кнопка «Назад» вернёт вас к отчёту."
+
+msgctxt "guide.recovery.location.title"
+msgid "Repair a missing location"
+msgstr "Исправьте место хранения"
+
+msgctxt "guide.recovery.location.body"
+msgid "On the record, tap Edit. Choose a different storage or clear the link and save. To break a loop, set one storage to Top level."
+msgstr "Измените или уберите хранилище и сохраните запись. Чтобы разорвать цикл, для одного хранилища выберите «Верхний уровень»."
+
+msgctxt "guide.recovery.details.title"
+msgid "Read skipped entries"
+msgstr "Проверьте пропущенные строки"
+
+msgctxt "guide.recovery.details.body"
+msgid "Open technical details for IDs and line numbers. An unreadable record has no link to open. Save a separate ZIP before restoring an earlier catalog."
+msgstr "В технических данных есть ID и номера строк. Нечитаемую запись открыть нельзя. Перед восстановлением сохраните отдельный ZIP."
+
+msgctxt "guide.photo.quick_export.title"
+msgid "Save a JPEG from the album"
+msgstr "Сохраните JPEG из альбома"
+
+msgctxt "guide.photo.quick_export.body"
+msgid "Select a photo with the arrows and export it here. Choose a folder in Android. The original stays in Shuba."
+msgstr "Стрелками выберите фото и нажмите кнопку экспорта. Укажите папку в Android. Оригинал останется в приложении."
+
 msgctxt "shell.operation.busy"
 msgid "An operation is already in progress."
 msgstr "Операция уже выполняется."
@@ -1090,10 +3615,6 @@ msgstr "Выполняется операция"
 msgctxt "shell.operation.cancel"
 msgid "Cancel operation"
 msgstr "Отменить операцию"
-
-msgctxt "shell.operation.cancelling"
-msgid "Operation cancellation requested."
-msgstr "Запрошена отмена операции."
 
 msgctxt "shell.operation.failed"
 msgid "Operation failed."
@@ -1300,1449 +3821,40 @@ msgstr[0] "Подготовлено: {count} фотография"
 msgstr[1] "Подготовлено: {count} фотографии"
 msgstr[2] "Подготовлено: {count} фотографий"
 
+msgctxt "workflow.photo.added"
+msgid "Added {count} photo."
+msgid_plural "Added {count} photos."
+msgstr[0] "Добавлена {count} фотография."
+msgstr[1] "Добавлены {count} фотографии."
+msgstr[2] "Добавлено {count} фотографий."
+
+msgctxt "workflow.photo.skipped"
+msgid "Couldn’t add {count} photo."
+msgid_plural "Couldn’t add {count} photos."
+msgstr[0] "Не удалось добавить {count} фотографию."
+msgstr[1] "Не удалось добавить {count} фотографии."
+msgstr[2] "Не удалось добавить {count} фотографий."
+
+msgctxt "workflow.photo.ready"
+msgid "{count} photo ready to save."
+msgid_plural "{count} photos ready to save."
+msgstr[0] "К сохранению готова {count} фотография."
+msgstr[1] "К сохранению готовы {count} фотографии."
+msgstr[2] "К сохранению готово {count} фотографий."
+
+msgctxt "workflow.photo.saved_jpeg"
+msgid "Saved a JPEG ({count} byte)."
+msgid_plural "Saved a JPEG ({count} bytes)."
+msgstr[0] "JPEG сохранён ({count} байт)."
+msgstr[1] "JPEG сохранён ({count} байта)."
+msgstr[2] "JPEG сохранён ({count} байт)."
+
 msgctxt "common.photo_count"
 msgid "photo"
 msgid_plural "photos"
 msgstr[0] "фотография"
 msgstr[1] "фотографии"
 msgstr[2] "фотографий"
-
-msgctxt "workflow.photo.select_import"
-msgid "Select photos to import."
-msgstr "Выберите фотографии для импорта."
-
-msgctxt "workflow.photo.selection_cancelled"
-msgid "Photo selection cancelled."
-msgstr "Выбор фотографий отменён."
-
-msgctxt "workflow.photo.selection_failed"
-msgid "Photo selection failed."
-msgstr "Не удалось выбрать фотографии."
-
-msgctxt "workflow.photo.picker_unavailable"
-msgid "Photo picker could not be opened."
-msgstr "Не удалось открыть средство выбора фотографий."
-
-msgctxt "workflow.photo.select_pending_item"
-msgid "Select photos to stage before saving the item."
-msgstr "Выберите фотографии для подготовки перед сохранением предмета."
-
-msgctxt "workflow.photo.select_pending_storage"
-msgid "Select photos to stage before saving the storage."
-msgstr "Выберите фотографии для подготовки перед сохранением хранилища."
-
-msgctxt "workflow.photo.pending_selection_cancelled"
-msgid "Pending photo selection cancelled."
-msgstr "Выбор ожидающих фотографий отменён."
-
-msgctxt "workflow.photo.pending_selection_failed"
-msgid "Pending photo selection failed."
-msgstr "Не удалось выбрать ожидающие фотографии."
-
-msgctxt "workflow.photo.pending_none_selected"
-msgid "No photos selected for pending staging."
-msgstr "Для подготовки не выбрано ни одной фотографии."
-
-msgctxt "workflow.photo.pending_picker_unavailable"
-msgid "Pending photo picker could not be opened."
-msgstr "Не удалось открыть средство выбора ожидающих фотографий."
-
-msgctxt "workflow.photo.jpeg_destination_cancelled"
-msgid "JPEG export destination cancelled."
-msgstr "Выбор места экспорта JPEG отменён."
-
-msgctxt "workflow.photo.jpeg_destination_failed"
-msgid "JPEG export destination failed."
-msgstr "Не удалось выбрать место экспорта JPEG."
-
-msgctxt "workflow.photo.jpeg_cancelled"
-msgid "JPEG export cancelled."
-msgstr "Экспорт JPEG отменён."
-
-msgctxt "workflow.photo.jpeg_failed"
-msgid "JPEG export failed."
-msgstr "Экспорт JPEG завершился ошибкой."
-
-msgctxt "workflow.photo.jpeg_picker_unavailable"
-msgid "JPEG export destination picker could not be opened."
-msgstr "Не удалось открыть средство выбора места экспорта JPEG."
-
-msgctxt "workflow.photo.delete_instruction"
-msgid "Tap Confirm delete to remove the selected photo metadata first."
-msgstr ""
-"Нажмите «Подтвердить удаление», чтобы сначала удалить метаданные выбранной "
-"фотографии."
-
-msgctxt "workflow.photo.delete_cancelled"
-msgid "Photo deletion cancelled."
-msgstr "Удаление фотографии отменено."
-
-msgctxt "workflow.photo.pending_staging_cancelled"
-msgid "Pending photo staging cancelled."
-msgstr "Подготовка ожидающих фотографий отменена."
-
-msgctxt "workflow.photo.pending_staging_failed"
-msgid "Pending photo staging failed."
-msgstr "Подготовка ожидающих фотографий завершилась ошибкой."
-
-msgctxt "workflow.photo.import_cancelled"
-msgid "Photo import cancelled."
-msgstr "Импорт фотографий отменён."
-
-msgctxt "workflow.photo.import_failed"
-msgid "Photo import failed."
-msgstr "Импорт фотографий завершился ошибкой."
-
-msgctxt "workflow.photo.metadata_update_failed"
-msgid "Photo metadata update failed."
-msgstr "Не удалось обновить метаданные фотографии."
-
-msgctxt "workflow.photo.main_updated"
-msgid "Main photo updated."
-msgstr "Главная фотография обновлена."
-
-msgctxt "workflow.photo.main_unchanged"
-msgid "Main photo unchanged."
-msgstr "Главная фотография не изменена."
-
-msgctxt "workflow.photo.delete_failed"
-msgid "Photo deletion failed."
-msgstr "Не удалось удалить фотографию."
-
-msgctxt "workflow.photo.pending_cleanup_partial"
-msgid "Some pending staged photos could not be cleaned."
-msgstr "Не удалось очистить некоторые подготовленные ожидающие фотографии."
-
-msgctxt "workflow.photo.pending_cleared"
-msgid "Pending photos cleared."
-msgstr "Ожидающие фотографии очищены."
-
-msgctxt "workflow.photo.pending_cleanup_retry"
-msgid "Pending photo cleanup needs attention; source kept for retry."
-msgstr ""
-"Очистка ожидающих фотографий требует внимания; исходный файл сохранён для "
-"повторной попытки."
-
-msgctxt "workflow.photo.pending_removed"
-msgid "Pending photo removed."
-msgstr "Ожидающая фотография удалена."
-
-msgctxt "workflow.photo.import_completed.imported_one.failed_one"
-msgid ""
-"Photo import completed: {imported} photo imported; {failed} photo failed."
-msgstr ""
-"Импорт фотографий завершён: импортирована {imported} фотография; не удалось "
-"импортировать {failed} фотографию."
-
-msgctxt "workflow.photo.pending_staging_completed.staged_one.failed_one"
-msgid ""
-"Pending photo staging completed: {staged} photo staged; {failed} photo "
-"failed."
-msgstr ""
-"Подготовка ожидающих фотографий завершена: подготовлена {staged} фотография; "
-"не удалось подготовить {failed} фотографию."
-
-msgctxt "workflow.photo.import_completed.imported_one.failed_few"
-msgid ""
-"Photo import completed: {imported} photo imported; {failed} photos failed."
-msgstr ""
-"Импорт фотографий завершён: импортирована {imported} фотография; не удалось "
-"импортировать {failed} фотографии."
-
-msgctxt "workflow.photo.pending_staging_completed.staged_one.failed_few"
-msgid ""
-"Pending photo staging completed: {staged} photo staged; {failed} photos "
-"failed."
-msgstr ""
-"Подготовка ожидающих фотографий завершена: подготовлена {staged} фотография; "
-"не удалось подготовить {failed} фотографии."
-
-msgctxt "workflow.photo.import_completed.imported_one.failed_many"
-msgid ""
-"Photo import completed: {imported} photo imported; {failed} photos failed."
-msgstr ""
-"Импорт фотографий завершён: импортирована {imported} фотография; не удалось "
-"импортировать {failed} фотографий."
-
-msgctxt "workflow.photo.pending_staging_completed.staged_one.failed_many"
-msgid ""
-"Pending photo staging completed: {staged} photo staged; {failed} photos "
-"failed."
-msgstr ""
-"Подготовка ожидающих фотографий завершена: подготовлена {staged} фотография; "
-"не удалось подготовить {failed} фотографий."
-
-msgctxt "workflow.photo.import_completed.imported_few.failed_one"
-msgid ""
-"Photo import completed: {imported} photos imported; {failed} photo failed."
-msgstr ""
-"Импорт фотографий завершён: импортированы {imported} фотографии; не удалось "
-"импортировать {failed} фотографию."
-
-msgctxt "workflow.photo.pending_staging_completed.staged_few.failed_one"
-msgid ""
-"Pending photo staging completed: {staged} photos staged; {failed} photo "
-"failed."
-msgstr ""
-"Подготовка ожидающих фотографий завершена: подготовлены {staged} фотографии; "
-"не удалось подготовить {failed} фотографию."
-
-msgctxt "workflow.photo.import_completed.imported_few.failed_few"
-msgid ""
-"Photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-"Импорт фотографий завершён: импортированы {imported} фотографии; не удалось "
-"импортировать {failed} фотографии."
-
-msgctxt "workflow.photo.pending_staging_completed.staged_few.failed_few"
-msgid ""
-"Pending photo staging completed: {staged} photos staged; {failed} photos "
-"failed."
-msgstr ""
-"Подготовка ожидающих фотографий завершена: подготовлены {staged} фотографии; "
-"не удалось подготовить {failed} фотографии."
-
-msgctxt "workflow.photo.import_completed.imported_few.failed_many"
-msgid ""
-"Photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-"Импорт фотографий завершён: импортированы {imported} фотографии; не удалось "
-"импортировать {failed} фотографий."
-
-msgctxt "workflow.photo.pending_staging_completed.staged_few.failed_many"
-msgid ""
-"Pending photo staging completed: {staged} photos staged; {failed} photos "
-"failed."
-msgstr ""
-"Подготовка ожидающих фотографий завершена: подготовлены {staged} фотографии; "
-"не удалось подготовить {failed} фотографий."
-
-msgctxt "workflow.photo.import_completed.imported_many.failed_one"
-msgid ""
-"Photo import completed: {imported} photos imported; {failed} photo failed."
-msgstr ""
-"Импорт фотографий завершён: импортировано {imported} фотографий; не удалось "
-"импортировать {failed} фотографию."
-
-msgctxt "workflow.photo.pending_staging_completed.staged_many.failed_one"
-msgid ""
-"Pending photo staging completed: {staged} photos staged; {failed} photo "
-"failed."
-msgstr ""
-"Подготовка ожидающих фотографий завершена: подготовлено {staged} фотографий; "
-"не удалось подготовить {failed} фотографию."
-
-msgctxt "workflow.photo.import_completed.imported_many.failed_few"
-msgid ""
-"Photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-"Импорт фотографий завершён: импортировано {imported} фотографий; не удалось "
-"импортировать {failed} фотографии."
-
-msgctxt "workflow.photo.pending_staging_completed.staged_many.failed_few"
-msgid ""
-"Pending photo staging completed: {staged} photos staged; {failed} photos "
-"failed."
-msgstr ""
-"Подготовка ожидающих фотографий завершена: подготовлено {staged} фотографий; "
-"не удалось подготовить {failed} фотографии."
-
-msgctxt "workflow.photo.import_completed.imported_many.failed_many"
-msgid ""
-"Photo import completed: {imported} photos imported; {failed} photos failed."
-msgstr ""
-"Импорт фотографий завершён: импортировано {imported} фотографий; не удалось "
-"импортировать {failed} фотографий."
-
-msgctxt "workflow.photo.pending_staging_completed.staged_many.failed_many"
-msgid ""
-"Pending photo staging completed: {staged} photos staged; {failed} photos "
-"failed."
-msgstr ""
-"Подготовка ожидающих фотографий завершена: подготовлено {staged} фотографий; "
-"не удалось подготовить {failed} фотографий."
-
-msgctxt "workflow.photo.jpeg_completed.bytes_one"
-msgid "JPEG export completed: {bytes} byte."
-msgstr "Экспорт JPEG завершён: {bytes} байт."
-
-msgctxt "workflow.photo.jpeg_completed.bytes_few"
-msgid "JPEG export completed: {bytes} bytes."
-msgstr "Экспорт JPEG завершён: {bytes} байта."
-
-msgctxt "workflow.photo.jpeg_completed.bytes_many"
-msgid "JPEG export completed: {bytes} bytes."
-msgstr "Экспорт JPEG завершён: {bytes} байт."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_clear.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photo failed."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографию."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_clear.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photo failed. Selected staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографию. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_clear.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографию. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_attention.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_attention.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photo failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_one.cleanup_attention.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photo failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_clear.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографии."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_clear.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Selected staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографии. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_clear.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографии. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_attention.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_attention.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_few.cleanup_attention.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_clear.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографий."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_clear.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Selected staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографий. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_clear.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографий. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_attention.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_attention.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_one.failed_many.cleanup_attention.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_clear.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографию."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_clear.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Selected staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографию. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_clear.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографию. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_attention.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_attention.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_one.cleanup_attention.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_clear.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографии."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_clear.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографии. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_clear.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографии. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_attention.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_attention.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_few.cleanup_attention.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_clear.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографий."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_clear.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографий. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_clear.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографий. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_attention.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_attention.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_few.failed_many.cleanup_attention.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_clear.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографию."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_clear.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Selected staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографию. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_clear.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографию. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_attention.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_attention.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_one.cleanup_attention.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_clear.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографии."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_clear.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографии. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_clear.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографии. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_attention.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_attention.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_few.cleanup_attention.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_clear.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографий."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_clear.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографий. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_clear.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографий. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_attention.main_not_selected"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_attention.main_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_item.completed.imported_many.failed_many.cleanup_attention.main_not_applied"
-msgid ""
-"Item saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Предмет сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.cancelled.cleanup_clear.main_not_selected"
-msgid "Item saved, but pending photo import was cancelled."
-msgstr "Предмет сохранён, но импорт ожидающих фотографий отменён."
-
-msgctxt "workflow.edit.pending_item.cancelled.cleanup_clear.main_not_applied"
-msgid ""
-"Item saved, but pending photo import was cancelled. Selected staged photo "
-"did not become main."
-msgstr ""
-"Предмет сохранён, но импорт ожидающих фотографий отменён. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.cancelled.cleanup_attention.main_not_selected"
-msgid ""
-"Item saved, but pending photo import was cancelled. Pending source cleanup "
-"needs attention."
-msgstr ""
-"Предмет сохранён, но импорт ожидающих фотографий отменён. Очистка исходных "
-"файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_item.cancelled.cleanup_attention.main_not_applied"
-msgid ""
-"Item saved, but pending photo import was cancelled. Pending source cleanup "
-"needs attention. Selected staged photo did not become main."
-msgstr ""
-"Предмет сохранён, но импорт ожидающих фотографий отменён. Очистка исходных "
-"файлов ожидающих фотографий требует внимания. Выбранная подготовленная "
-"фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.failed.cleanup_clear.main_not_selected"
-msgid "Item saved, but pending photo import failed."
-msgstr "Предмет сохранён, но импорт ожидающих фотографий завершился ошибкой."
-
-msgctxt "workflow.edit.pending_item.failed.cleanup_clear.main_not_applied"
-msgid ""
-"Item saved, but pending photo import failed. Selected staged photo did not "
-"become main."
-msgstr ""
-"Предмет сохранён, но импорт ожидающих фотографий завершился ошибкой. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.failed.cleanup_attention.main_not_selected"
-msgid ""
-"Item saved, but pending photo import failed. Pending source cleanup needs "
-"attention."
-msgstr ""
-"Предмет сохранён, но импорт ожидающих фотографий завершился ошибкой. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_item.failed.cleanup_attention.main_not_applied"
-msgid ""
-"Item saved, but pending photo import failed. Pending source cleanup needs "
-"attention. Selected staged photo did not become main."
-msgstr ""
-"Предмет сохранён, но импорт ожидающих фотографий завершился ошибкой. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_item.no_ready"
-msgid "Item saved, but no staged pending photos were ready."
-msgstr "Предмет сохранён, но готовых ожидающих фотографий нет."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_clear.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photo failed."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографию."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_clear.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photo failed. Selected staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографию. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_clear.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографию. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_attention.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_attention.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photo failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_one.cleanup_attention.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photo failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_clear.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографии."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_clear.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Selected staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографии. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_clear.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографии. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_attention.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_attention.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_few.cleanup_attention.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_clear.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографий."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_clear.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Selected staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографий. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_clear.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографий. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_attention.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_attention.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_one.failed_many.cleanup_attention.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photo imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортирована "
-"{imported} фотография; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_clear.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографию."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_clear.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Selected staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографию. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_clear.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографию. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_attention.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_attention.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_one.cleanup_attention.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_clear.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографии."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_clear.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографии. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_clear.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографии. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_attention.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_attention.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_few.cleanup_attention.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_clear.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографий."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_clear.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографий. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_clear.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографий. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_attention.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_attention.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_few.failed_many.cleanup_attention.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортированы "
-"{imported} фотографии; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_clear.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографию."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_clear.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Selected staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографию. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_clear.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Selected staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографию. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_attention.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Pending source cleanup needs attention."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_attention.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_one.cleanup_attention.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photo failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографию. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_clear.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографии."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_clear.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографии. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_clear.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографии. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_attention.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_attention.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_few.cleanup_attention.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографии. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_clear.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографий."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_clear.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографий. "
-"Выбранная подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_clear.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Selected staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографий. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_attention.main_not_selected"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_attention.main_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo is now main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография стала главной."
-
-msgctxt "workflow.edit.pending_storage.completed.imported_many.failed_many.cleanup_attention.main_not_applied"
-msgid ""
-"Storage saved. Pending photo import completed: {imported} photos imported; "
-"{failed} photos failed. Pending source cleanup needs attention. Selected "
-"staged photo did not become main."
-msgstr ""
-"Хранилище сохранён. Импорт ожидающих фотографий завершён: импортировано "
-"{imported} фотографий; не удалось импортировать {failed} фотографий. Очистка "
-"исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.cancelled.cleanup_clear.main_not_selected"
-msgid "Storage saved, but pending photo import was cancelled."
-msgstr "Хранилище сохранён, но импорт ожидающих фотографий отменён."
-
-msgctxt "workflow.edit.pending_storage.cancelled.cleanup_clear.main_not_applied"
-msgid ""
-"Storage saved, but pending photo import was cancelled. Selected staged photo "
-"did not become main."
-msgstr ""
-"Хранилище сохранён, но импорт ожидающих фотографий отменён. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.cancelled.cleanup_attention.main_not_selected"
-msgid ""
-"Storage saved, but pending photo import was cancelled. Pending source "
-"cleanup needs attention."
-msgstr ""
-"Хранилище сохранён, но импорт ожидающих фотографий отменён. Очистка исходных "
-"файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_storage.cancelled.cleanup_attention.main_not_applied"
-msgid ""
-"Storage saved, but pending photo import was cancelled. Pending source "
-"cleanup needs attention. Selected staged photo did not become main."
-msgstr ""
-"Хранилище сохранён, но импорт ожидающих фотографий отменён. Очистка исходных "
-"файлов ожидающих фотографий требует внимания. Выбранная подготовленная "
-"фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.failed.cleanup_clear.main_not_selected"
-msgid "Storage saved, but pending photo import failed."
-msgstr "Хранилище сохранён, но импорт ожидающих фотографий завершился ошибкой."
-
-msgctxt "workflow.edit.pending_storage.failed.cleanup_clear.main_not_applied"
-msgid ""
-"Storage saved, but pending photo import failed. Selected staged photo did "
-"not become main."
-msgstr ""
-"Хранилище сохранён, но импорт ожидающих фотографий завершился ошибкой. "
-"Выбранная подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.failed.cleanup_attention.main_not_selected"
-msgid ""
-"Storage saved, but pending photo import failed. Pending source cleanup needs "
-"attention."
-msgstr ""
-"Хранилище сохранён, но импорт ожидающих фотографий завершился ошибкой. "
-"Очистка исходных файлов ожидающих фотографий требует внимания."
-
-msgctxt "workflow.edit.pending_storage.failed.cleanup_attention.main_not_applied"
-msgid ""
-"Storage saved, but pending photo import failed. Pending source cleanup needs "
-"attention. Selected staged photo did not become main."
-msgstr ""
-"Хранилище сохранён, но импорт ожидающих фотографий завершился ошибкой. "
-"Очистка исходных файлов ожидающих фотографий требует внимания. Выбранная "
-"подготовленная фотография не стала главной."
-
-msgctxt "workflow.edit.pending_storage.no_ready"
-msgid "Storage saved, but no staged pending photos were ready."
-msgstr "Хранилище сохранён, но готовых ожидающих фотографий нет."
-
-msgctxt "workflow.photo.delete.deleted.cleanup_clear"
-msgid "Photo deleted."
-msgstr "Фотография удалена."
-
-msgctxt "workflow.photo.delete.deleted.cleanup_attention"
-msgid "Photo deleted. Pending source cleanup needs attention."
-msgstr ""
-"Фотография удалена. Очистка исходных файлов ожидающих фотографий требует "
-"внимания."
-
-msgctxt "workflow.photo.delete.no_changes.cleanup_clear"
-msgid "Photo deletion made no changes."
-msgstr "Удаление фотографии не внесло изменений."
-
-msgctxt "workflow.photo.delete.no_changes.cleanup_attention"
-msgid "Photo deletion made no changes. Pending source cleanup needs attention."
-msgstr ""
-"Удаление фотографии не внесло изменений. Очистка исходных файлов ожидающих "
-"фотографий требует внимания."
 
 msgctxt "recovery.technical_information"
 msgid "Technical information"
@@ -3322,3 +4434,19 @@ msgstr "Замена каталога"
 msgctxt "progress.catalog-replacement-done.message"
 msgid "Catalog replacement completed."
 msgstr "Замена каталога завершена."
+
+msgctxt "progress.find-local-copies.phase"
+msgid "Catalog recovery"
+msgstr "Восстановление каталога"
+
+msgctxt "progress.find-local-copies.message"
+msgid "Looking for earlier catalogs on this device."
+msgstr "Поиск прежних каталогов на устройстве."
+
+msgctxt "progress.review-local-copy.phase"
+msgid "Catalog recovery"
+msgstr "Восстановление каталога"
+
+msgctxt "progress.review-local-copy.message"
+msgid "Preparing a local catalog for review."
+msgstr "Подготовка локальной копии к проверке."

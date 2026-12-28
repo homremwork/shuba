@@ -1,6 +1,23 @@
-find_package(Catch2 3 CONFIG REQUIRED)
+option(SHUBA_USE_SYSTEM_CATCH2 "Use an installed Catch2 3 instead of the pinned host test library." OFF)
+if(SHUBA_USE_SYSTEM_CATCH2)
+	find_package(Catch2 3 CONFIG REQUIRED)
+else()
+	find_package(Catch2 3.16.1 EXACT CONFIG QUIET)
+	if(NOT Catch2_FOUND)
+		include(FetchContent)
+		if(POLICY CMP0135)
+			cmake_policy(SET CMP0135 NEW)
+		endif()
+		FetchContent_Declare(Catch2
+			URL https://codeload.github.com/catchorg/Catch2/tar.gz/5010924c4d8e912e64fd64a11819eecacf572c06
+			URL_HASH SHA256=66e15ad3f8896fb1a4ef9a868b1de573be766f45c9495eb3c4ba4cc944ea4e22
+			TLS_VERIFY ON)
+		FetchContent_MakeAvailable(Catch2)
+	endif()
+endif()
 
 add_executable(shuba_headless_tests
+	../Source/Platform/JuceAndroidServices.cpp
 	B02HarnessSmokeTests.cpp
 	B03CorePrimitivesTests.cpp
 	B04DomainModelTests.cpp
@@ -15,14 +32,26 @@ add_executable(shuba_headless_tests
 	B13PhotoImportTests.cpp
 	B14PhotoExportTests.cpp
 	B15BackupArchiveTests.cpp
+	ZipIntegrityTests.cpp
 	B16CatalogReplacementTests.cpp
+	LocalCatalogCopyTests.cpp
 	B17CatalogSessionTests.cpp
+	CatalogSettingsTests.cpp
 	B18EntityEditTests.cpp
+	ItemFinanceFieldsTests.cpp
 	B19PhotoWorkflowTests.cpp
 	B20BackupRecoverySessionTests.cpp
 	B21PendingPhotoStagingTests.cpp
 	B22ImagePreviewCacheTests.cpp
 	B23UiSafeAreaTests.cpp
+	CatalogViewTests.cpp
+	EntryViewTests.cpp
+	BackupViewTests.cpp
+	DetailViewTests.cpp
+	PhotoViewerTests.cpp
+	PhotoDeckTests.cpp
+	GuideTests.cpp
+	FormViewTests.cpp
 	B24FatalStartupRecoveryTests.cpp
 	B25AndroidPreviousExitTests.cpp
 	B27LocalizationLanguageTests.cpp
@@ -72,9 +101,15 @@ if(SHUBA_ENABLE_ASAN)
 endif()
 
 if(SHUBA_ENABLE_REAL_JPEG_XL_CODEC_TESTS)
+	# Exercise the complete shell with isolated local paths. The production
+	# worker factory references the real codec even when a test uses a fake.
+	target_sources(shuba_headless_tests PRIVATE ShellIntegrationTests.cpp)
+	target_link_libraries(shuba_headless_tests PRIVATE shuba_jpeg_xl_codec)
+
 	add_executable(shuba_jpeg_xl_codec_tests
 		R05JpegXlCodecTests.cpp)
 	target_compile_features(shuba_jpeg_xl_codec_tests PRIVATE cxx_std_23)
+	target_include_directories(shuba_jpeg_xl_codec_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/support")
 	target_link_libraries(shuba_jpeg_xl_codec_tests PRIVATE
 		shuba_jpeg_xl_codec Catch2::Catch2WithMain)
 	shuba_apply_common_target_options(shuba_jpeg_xl_codec_tests)

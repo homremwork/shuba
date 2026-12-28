@@ -17,7 +17,7 @@ namespace {
 void copy_entity_diagnostics_to_photo_feedback(
 	FeedbackState& feedback,
 	const std::vector<EntityEditDiagnostic>& diagnostics) {
-	feedback.photo_diagnostics.clear();
+	feedback.clear_photo();
 	for (const EntityEditDiagnostic& diagnostic : diagnostics) {
 		feedback.photo_diagnostics.push_back(core::Diagnostic{
 			.severity		   = diagnostic.severity,
@@ -100,79 +100,137 @@ PhotoCoordinator::~PhotoCoordinator() {
 		token->invalidate_and_wait();
 }
 
-void PhotoCoordinator::request_add_photos(
-	const domain::PhotoOwner& owner) {
-	if (shell_operation_state.active()) {
+PhotoCoordinator::PickerVisit PhotoCoordinator::picker_visit() const {
+	auto owner = route.selected_photo_owner;
+	switch (route.destination) {
+		case RootDestination::ItemForm:
+			owner = owner_for_pending_target(PendingPhotoDraftTarget::Item);
+			break;
+		case RootDestination::StorageForm:
+			owner = owner_for_pending_target(PendingPhotoDraftTarget::Storage);
+			break;
+		case RootDestination::ItemDetail:
+			if (route.selected_item_id)
+				owner = domain::PhotoOwner{.type = domain::PhotoOwnerType::Item,
+										   .id	 = *route.selected_item_id};
+			break;
+		case RootDestination::StorageDetail:
+			if (route.selected_storage_id)
+				owner =
+					domain::PhotoOwner{.type = domain::PhotoOwnerType::Storage,
+									   .id	 = *route.selected_storage_id};
+			break;
+		default:
+			break;
+	}
+	return {.generation	 = feedback.photo_generation,
+			.destination = route.destination,
+			.catalog_id	 = session.catalog_id,
+			.owner		 = std::move(owner),
+			.photo_id	 = route.selected_photo_id};
+}
+
+bool PhotoCoordinator::finish_picker(const PickerVisit& visit) {
+	if (feedback.photo_generation != visit.generation)
+		return false;
+	const bool current = picker_visit() == visit;
+	++feedback.photo_generation;
+	return current && !route.reviewing_discard
+		   && !shell_operation_state.active() && !operation_gate.is_busy();
+}
+
+void PhotoCoordinator::select_photos(
+	localization::MessageId prompt,
+	std::function<void(SelectedSources)> selected) {
+	if (shell_operation_state.active() || operation_gate.is_busy()) {
 		apply_busy_result();
 		return;
 	}
-	feedback.photo_diagnostics.clear();
-	feedback.photo_message = localization.photo_workflow_text(
-		localization::PhotoWorkflowMessageId::SelectImport);
+	feedback.clear_photo();
+	feedback.photo_message = localization.text(prompt);
+	const auto visit	   = picker_visit();
 	const std::weak_ptr<CallbackLifetimeToken> lifetime = lifetime_token;
-	core::OperationResult picker_started =
-		photo_selection_service.request_photo_selection(
-			platform::PhotoSelectionRequest{
-				.allow_multiple = true,
-				.accepted_mime_types =
-					platform::supported_source_image_picker_mime_types()},
-			[this, lifetime,
-			 owner](platform::PlatformValueResult<
-					std::vector<platform::ContentSourceDescriptor>>
-						result) mutable {
-		const std::optional<CallbackLifetimeLease> callback_lease =
+	const auto picker_started = photo_selection_service.request_photo_selection(
+		platform::PhotoSelectionRequest{
+			.allow_multiple = true,
+			.accepted_mime_types =
+				platform::supported_source_image_picker_mime_types()},
+		[this, lifetime, visit, selected = std::move(selected)](
+			platform::PlatformValueResult<SelectedSources> result) {
+		const auto callback_lease =
 			CallbackLifetimeLease::try_acquire(lifetime);
-		if (!callback_lease.has_value())
+		if (!callback_lease || !finish_picker(visit))
 			return;
 		if (result.was_user_cancelled()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::SelectionCancelled);
-			refresh_all();
-			return;
-		}
-		if (result.failed()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::SelectionFailed);
+			feedback.photo_message = localization.text(
+				localization::MessageId::PhotosSelectionCancelled);
+		} else if (!result.succeeded()) {
+			feedback.photo_message = localization.text(
+				localization::MessageId::PhotosSelectionFailed);
 			feedback.photo_diagnostics = std::move(result.diagnostics);
-			refresh_all();
+		} else if (result.value->empty()) {
+			feedback.photo_message = localization.text(
+				localization::MessageId::PhotosPendingNoneSelected);
+		} else {
+			feedback.photo_message.clear();
+			selected(std::move(*result.value));
 			return;
 		}
-		const OperationRunner::Submission submission =
-			shell_operation_runner.submit_direct_import(
-				PhotoImportSessionRequest{
-					.current_session	 = session,
-					.identifiers		 = identifiers,
-					.clock				 = clock,
-					.operation_gate		 = operation_gate,
-					.staging_service	 = content_staging_service,
-					.fingerprint_service = source_fingerprint_service,
-					.decode_service		 = source_decode_service,
-					.photo_codec		 = internal_photo_codec,
-					.owner				 = owner,
-					.sources			 = std::move(*result.value)},
-				[this](OperationRunner::CompletionResult completion) {
-			if (shell_operation_state.generation != completion.generation
-				|| shell_operation_state.job_type != completion.job_type) {
-				return;
-			}
-			shell_operation_state.state = ShellOperationState::Applying;
-			apply_photo_import_result(std::get<PhotoImportSessionResult>(
-				std::move(completion.value)));
-			complete_shell_operation();
-		});
-		if (!submission.accepted) {
-			apply_busy_result();
-			return;
-		}
-		begin_shell_operation(ShellOperationJobType::DirectImport,
-							  submission.generation);
+		refresh_all();
 	});
-	if (picker_started.failed()) {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::PickerUnavailable);
+	if (picker_started.failed() && finish_picker(visit)) {
+		feedback.photo_message =
+			localization.text(localization::MessageId::PhotosPickerUnavailable);
 		feedback.photo_diagnostics = picker_started.diagnostics();
 		refresh_all();
 	}
+}
+
+void PhotoCoordinator::request_add_photos(const domain::PhotoOwner& owner) {
+	select_photos(localization::MessageId::PhotosSelectImport,
+				  [this, owner](SelectedSources sources) {
+		submit_direct_import(owner, std::move(sources));
+	});
+}
+
+void PhotoCoordinator::submit_direct_import(const domain::PhotoOwner& owner,
+											SelectedSources sources) {
+	const std::weak_ptr<CallbackLifetimeToken> lifetime = lifetime_token;
+	const OperationRunner::Submission submission =
+		shell_operation_runner.submit_direct_import(
+			PhotoImportSessionRequest{
+				.current_session	 = session,
+				.identifiers		 = identifiers,
+				.clock				 = clock,
+				.operation_gate		 = operation_gate,
+				.staging_service	 = content_staging_service,
+				.fingerprint_service = source_fingerprint_service,
+				.decode_service		 = source_decode_service,
+				.photo_codec		 = internal_photo_codec,
+				.owner				 = owner,
+				.sources			 = std::move(sources)},
+			[this, lifetime,
+			 owner](OperationRunner::CompletionResult completion) {
+		const auto operation_lease =
+			CallbackLifetimeLease::try_acquire(lifetime);
+		if (!operation_lease)
+			return;
+		if (shell_operation_state.generation != completion.generation
+			|| shell_operation_state.job_type != completion.job_type) {
+			return;
+		}
+		shell_operation_state.state = ShellOperationState::Applying;
+		apply_photo_import_result(
+			std::get<PhotoImportSessionResult>(std::move(completion.value)),
+			owner);
+		complete_shell_operation();
+	});
+	if (!submission.accepted) {
+		apply_busy_result();
+		return;
+	}
+	begin_shell_operation(ShellOperationJobType::DirectImport,
+						  submission.generation);
 }
 
 void PhotoCoordinator::request_add_pending_item_photos() {
@@ -185,94 +243,54 @@ void PhotoCoordinator::request_add_pending_storage_photos() {
 
 void PhotoCoordinator::request_add_pending_photos(
 	PendingPhotoDraftTarget target) {
-	if (shell_operation_state.active()) {
+	select_photos(target == PendingPhotoDraftTarget::Item
+					  ? localization::MessageId::PhotosSelectPendingItem
+					  : localization::MessageId::PhotosSelectPendingStorage,
+				  [this, target](SelectedSources sources) {
+		submit_pending_import(target, std::move(sources));
+	});
+}
+
+void PhotoCoordinator::submit_pending_import(PendingPhotoDraftTarget target,
+											 SelectedSources sources) {
+	const std::weak_ptr<CallbackLifetimeToken> lifetime = lifetime_token;
+	const ShellOperationJobType job_type =
+		target == PendingPhotoDraftTarget::Item
+			? ShellOperationJobType::PendingItemStaging
+			: ShellOperationJobType::PendingStorageStaging;
+	const OperationRunner::Submission submission =
+		shell_operation_runner.submit_pending_staging(
+			job_type,
+			PendingPhotoStagingRequest{
+				.current_session		  = session,
+				.identifiers			  = identifiers,
+				.operation_gate			  = operation_gate,
+				.staging_service		  = content_staging_service,
+				.fingerprint_service	  = source_fingerprint_service,
+				.sources				  = std::move(sources),
+				.existing_pending_sources = pending_sources_for(target),
+				.existing_owner			  = owner_for_pending_target(target)},
+			[this, lifetime,
+			 target](OperationRunner::CompletionResult completion) {
+		const auto operation_lease =
+			CallbackLifetimeLease::try_acquire(lifetime);
+		if (!operation_lease)
+			return;
+		if (shell_operation_state.generation != completion.generation
+			|| shell_operation_state.job_type != completion.job_type) {
+			return;
+		}
+		shell_operation_state.state = ShellOperationState::Applying;
+		apply_pending_photo_staging_result(
+			std::get<PendingPhotoStagingResult>(std::move(completion.value)),
+			target);
+		complete_shell_operation();
+	});
+	if (!submission.accepted) {
 		apply_busy_result();
 		return;
 	}
-	feedback.photo_diagnostics.clear();
-	feedback.photo_message =
-		target == PendingPhotoDraftTarget::Item
-			? localization.photo_workflow_text(
-				  localization::PhotoWorkflowMessageId::SelectPendingItem)
-			: localization.photo_workflow_text(
-				  localization::PhotoWorkflowMessageId::SelectPendingStorage);
-	const std::weak_ptr<CallbackLifetimeToken> lifetime = lifetime_token;
-	core::OperationResult picker_started =
-		photo_selection_service.request_photo_selection(
-			platform::PhotoSelectionRequest{
-				.allow_multiple = true,
-				.accepted_mime_types =
-					platform::supported_source_image_picker_mime_types()},
-			[this, lifetime,
-			 target](platform::PlatformValueResult<
-					 std::vector<platform::ContentSourceDescriptor>>
-						 result) mutable {
-		const std::optional<CallbackLifetimeLease> callback_lease =
-			CallbackLifetimeLease::try_acquire(lifetime);
-		if (!callback_lease.has_value())
-			return;
-		if (result.was_user_cancelled()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::
-					PendingSelectionCancelled);
-			refresh_all();
-			return;
-		}
-		if (result.failed()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::PendingSelectionFailed);
-			feedback.photo_diagnostics = std::move(result.diagnostics);
-			refresh_all();
-			return;
-		}
-		if (result.value->empty()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::PendingNoneSelected);
-			refresh_all();
-			return;
-		}
-
-		const ShellOperationJobType job_type =
-			target == PendingPhotoDraftTarget::Item
-				? ShellOperationJobType::PendingItemStaging
-				: ShellOperationJobType::PendingStorageStaging;
-		const OperationRunner::Submission submission =
-			shell_operation_runner.submit_pending_staging(
-				job_type,
-				PendingPhotoStagingRequest{
-					.current_session		  = session,
-					.identifiers			  = identifiers,
-					.operation_gate			  = operation_gate,
-					.staging_service		  = content_staging_service,
-					.fingerprint_service	  = source_fingerprint_service,
-					.sources				  = std::move(*result.value),
-					.existing_pending_sources = pending_sources_for(target),
-					.existing_owner = owner_for_pending_target(target)},
-				[this,
-				 target](OperationRunner::CompletionResult completion) {
-			if (shell_operation_state.generation != completion.generation
-				|| shell_operation_state.job_type != completion.job_type) {
-				return;
-			}
-			shell_operation_state.state = ShellOperationState::Applying;
-			apply_pending_photo_staging_result(
-				std::get<PendingPhotoStagingResult>(
-					std::move(completion.value)),
-				target);
-			complete_shell_operation();
-		});
-		if (!submission.accepted) {
-			apply_busy_result();
-			return;
-		}
-		begin_shell_operation(job_type, submission.generation);
-	});
-	if (picker_started.failed()) {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::PendingPickerUnavailable);
-		feedback.photo_diagnostics = picker_started.diagnostics();
-		refresh_all();
-	}
+	begin_shell_operation(job_type, submission.generation);
 }
 
 std::vector<PendingPhotoSource> PhotoCoordinator::pending_sources_for(
@@ -304,7 +322,12 @@ PhotoCoordinator::owner_for_pending_target(
 
 void PhotoCoordinator::request_export_photo(
 	const core::StableIdentifier& photo_id) {
-	feedback.photo_diagnostics.clear();
+	if (shell_operation_state.active() || operation_gate.is_busy()) {
+		apply_busy_result();
+		return;
+	}
+	feedback.clear_photo();
+	const auto visit = picker_visit();
 	const std::string suggested_name =
 		catalog::suggested_jpeg_export_file_name(session.repository, photo_id);
 	const std::weak_ptr<CallbackLifetimeToken> lifetime = lifetime_token;
@@ -314,29 +337,30 @@ void PhotoCoordinator::request_export_photo(
 				.suggested_file_name = suggested_name,
 				.mime_type			 = "image/jpeg",
 				.purpose			 = "photo JPEG export"},
-			[this, lifetime, photo_id](platform::PlatformValueResult<
-									   platform::DocumentDestinationDescriptor>
-										   result) mutable {
+			[this, lifetime, visit,
+			 photo_id](platform::PlatformValueResult<
+					   platform::DocumentDestinationDescriptor>
+						   result) mutable {
 		const std::optional<CallbackLifetimeLease> callback_lease =
 			CallbackLifetimeLease::try_acquire(lifetime);
-		if (!callback_lease.has_value())
+		if (!callback_lease || !finish_picker(visit))
 			return;
 		if (result.was_user_cancelled()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::JpegDestinationCancelled);
+			feedback.photo_message = localization.text(
+				localization::MessageId::PhotosJpegDestinationCancelled);
 			refresh_all();
 			return;
 		}
-		if (result.failed()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::JpegDestinationFailed);
+		if (!result.succeeded()) {
+			feedback.photo_message = localization.text(
+				localization::MessageId::PhotosJpegDestinationFailed);
 			feedback.photo_diagnostics = std::move(result.diagnostics);
 			refresh_all();
 			return;
 		}
 		if (!session.paths.has_value()) {
-			feedback.photo_message = localization.photo_workflow_text(
-				localization::PhotoWorkflowMessageId::JpegFailed);
+			feedback.photo_message =
+				localization.text(localization::MessageId::PhotosJpegFailed);
 			refresh_all();
 			return;
 		}
@@ -344,12 +368,16 @@ void PhotoCoordinator::request_export_photo(
 		const OperationRunner::Submission submission =
 			shell_operation_runner.submit_jpeg_export(
 				catalog::PhotoExportRequest{
-					.current_state = session.repository,
-					.paths		   = *session.paths,
-					.photo_id	   = photo_id,
-					.destination   = std::move(*result.value),
-					.jpeg_quality  = 90},
-				[this](OperationRunner::CompletionResult completion) {
+					.photo		  = {session.repository, photo_id},
+					.paths		  = *session.paths,
+					.destination  = std::move(*result.value),
+					.jpeg_quality = static_cast<std::uint8_t>(
+						session.settings.jpeg_export.quality)},
+				[this, lifetime](OperationRunner::CompletionResult completion) {
+			const auto operation_lease =
+				CallbackLifetimeLease::try_acquire(lifetime);
+			if (!operation_lease)
+				return;
 			if (!shell_operation_state.active()
 				|| shell_operation_state.generation != completion.generation
 				|| shell_operation_state.job_type != completion.job_type) {
@@ -364,11 +392,11 @@ void PhotoCoordinator::request_export_photo(
 				feedback.photo_message =
 					localization.jpeg_export_completed(exported.bytes_written);
 			else if (exported.was_user_cancelled())
-				feedback.photo_message = localization.photo_workflow_text(
-					localization::PhotoWorkflowMessageId::JpegCancelled);
+				feedback.photo_message = localization.text(
+					localization::MessageId::PhotosJpegCancelled);
 			else
-				feedback.photo_message = localization.photo_workflow_text(
-					localization::PhotoWorkflowMessageId::JpegFailed);
+				feedback.photo_message = localization.text(
+					localization::MessageId::PhotosJpegFailed);
 			complete_shell_operation();
 		});
 		if (!submission.accepted) {
@@ -378,9 +406,9 @@ void PhotoCoordinator::request_export_photo(
 		begin_shell_operation(ShellOperationJobType::JpegExport,
 							  submission.generation);
 	});
-	if (destination_started.failed()) {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::JpegPickerUnavailable);
+	if (destination_started.failed() && finish_picker(visit)) {
+		feedback.photo_message = localization.text(
+			localization::MessageId::PhotosJpegPickerUnavailable);
 		feedback.photo_diagnostics = destination_started.diagnostics();
 		refresh_all();
 	}
@@ -388,16 +416,19 @@ void PhotoCoordinator::request_export_photo(
 
 void PhotoCoordinator::request_delete_photo_confirmation(
 	const core::StableIdentifier& photo_id) {
+	if (shell_operation_state.active())
+		return;
 	photo_display.pending_delete_photo_id = photo_id;
-	feedback.photo_message				  = localization.photo_workflow_text(
-		localization::PhotoWorkflowMessageId::DeleteInstruction);
+	feedback.clear_photo();
 	refresh_all();
 }
 
 void PhotoCoordinator::cancel_delete_photo_confirmation() {
+	if (shell_operation_state.active())
+		return;
 	photo_display.pending_delete_photo_id.reset();
-	feedback.photo_message = localization.photo_workflow_text(
-		localization::PhotoWorkflowMessageId::DeleteCancelled);
+	feedback.photo_message =
+		localization.text(localization::MessageId::PhotosDeleteCancelled);
 	refresh_all();
 }
 
@@ -417,16 +448,53 @@ void PhotoCoordinator::confirm_delete_photo(
 			session.repository, domain::owner_of(selected->record), photo_id);
 	}
 
-	EntityEditResult result =
-		delete_photo_in_session(EntityEditRequest{.current_session = session,
-												  .identifiers = identifiers,
-												  .clock	   = clock},
-								photo_id);
-	apply_photo_delete_result(std::move(result), std::move(next_photo_id));
+	submit_photo_edit(ShellOperationJobType::PhotoDelete, photo_id,
+					  std::move(next_photo_id));
+}
+
+void PhotoCoordinator::request_set_main_photo(
+	const core::StableIdentifier& photo_id) {
+	if (photo_display.pending_delete_photo_id)
+		return;
+	submit_photo_edit(ShellOperationJobType::PhotoSetMain, photo_id);
+}
+
+void PhotoCoordinator::submit_photo_edit(
+	ShellOperationJobType type, const core::StableIdentifier& photo_id,
+	std::optional<core::StableIdentifier> next_photo_id) {
+	if (shell_operation_state.active() || operation_gate.is_busy()) {
+		apply_busy_result();
+		return;
+	}
+	const std::weak_ptr<CallbackLifetimeToken> lifetime = lifetime_token;
+	const auto submission = shell_operation_runner.submit_photo_edit(
+		type, session, photo_id,
+		[this, lifetime, photo_id, next_photo_id = std::move(next_photo_id)](
+			OperationRunner::CompletionResult completion) mutable {
+		const auto lease = CallbackLifetimeLease::try_acquire(lifetime);
+		if (!lease || shell_operation_state.generation != completion.generation
+			|| shell_operation_state.job_type != completion.job_type)
+			return;
+		shell_operation_state.state = ShellOperationState::Applying;
+		auto result = std::get<EntityEditResult>(std::move(completion.value));
+		if (completion.job_type == ShellOperationJobType::PhotoDelete)
+			apply_photo_delete_result(std::move(result), photo_id,
+									  std::move(next_photo_id));
+		else
+			apply_photo_edit_result(std::move(result), photo_id);
+		complete_shell_operation();
+	});
+	if (!submission.accepted) {
+		apply_busy_result();
+		return;
+	}
+	feedback.clear_photo();
+	begin_shell_operation(type, submission.generation);
 }
 
 void PhotoCoordinator::apply_pending_photo_staging_result(
 	PendingPhotoStagingResult result, PendingPhotoDraftTarget target) {
+	feedback.clear_photo();
 	feedback.photo_diagnostics = std::move(result.diagnostics);
 	std::vector<PendingPhotoSource>& pending_photos =
 		target == PendingPhotoDraftTarget::Item ? item_form.pending_photos
@@ -435,10 +503,16 @@ void PhotoCoordinator::apply_pending_photo_staging_result(
 		target == PendingPhotoDraftTarget::Item ? item_form.photo_deck
 												: storage_form.photo_deck;
 	const std::size_t first_new_index = pending_photos.size();
-	const bool should_select_staged	  = !result.sources.empty();
-	for (PendingPhotoSource& source : result.sources)
-		pending_photos.push_back(std::move(source));
-	if (should_select_staged) {
+	for (auto& source : result.sources) {
+		// A cancelled read without a file does not create an empty slide or
+		// make an otherwise untouched form dirty.
+		if (source.status != PendingPhotoStatus::Cancelled
+			|| source.staged_path)
+			pending_photos.push_back(std::move(source));
+	}
+	if (pending_photos.size() > first_new_index) {
+		photo_deck.confirming_clear = false;
+		photo_display.pending_delete_photo_id.reset();
 		photo_deck.staged_selected = true;
 		photo_deck.selected_index  = first_new_index;
 	}
@@ -446,14 +520,15 @@ void PhotoCoordinator::apply_pending_photo_staging_result(
 	if (result.succeeded()) {
 		feedback.photo_message = localization.pending_photo_staging_completed(
 			localization::PendingPhotoStagingCompletion{
-				.staged_count = result.staged_count,
-				.failed_count = result.failure_count});
+				.staged_count  = result.staged_count,
+				.failed_count  = result.failure_count,
+				.stopped_early = result.cancelled_count > 0});
 	} else if (result.was_user_cancelled()) {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::PendingStagingCancelled);
+		feedback.photo_message = localization.text(
+			localization::MessageId::PhotosPendingStagingCancelled);
 	} else {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::PendingStagingFailed);
+		feedback.photo_message = localization.text(
+			localization::MessageId::PhotosPendingStagingFailed);
 	}
 	refresh_all();
 }
@@ -476,34 +551,28 @@ void PhotoCoordinator::complete_shell_operation() {
 }
 
 void PhotoCoordinator::apply_photo_import_result(
-	PhotoImportSessionResult result) {
-	feedback.photo_diagnostics.clear();
-	for (const EntityEditDiagnostic& diagnostic : result.diagnostics) {
-		feedback.photo_diagnostics.push_back(core::Diagnostic{
-			.severity		   = diagnostic.severity,
-			.code			   = diagnostic.code,
-			.message		   = diagnostic.message,
-			.technical_details = diagnostic.technical_details});
-	}
+	PhotoImportSessionResult result, const domain::PhotoOwner& owner) {
+	copy_entity_diagnostics_to_photo_feedback(feedback, result.diagnostics);
 	if (result.succeeded()) {
 		session = std::move(result.session);
-		if (invalidate_all_previews_handler)
-			invalidate_all_previews_handler();
-		else
-			preview_cache.clear();
 		feedback.photo_message = localization.photo_import_completed(
 			localization::PhotoImportCompletion{
 				.imported_count = result.summary.success_count,
-				.failed_count	= result.summary.failure_count});
-		if (!result.imported_photo_ids.empty())
-			route.selected_photo_id = result.imported_photo_ids.front();
-		photo_display.displayed_photo_id.reset();
+				.failed_count	= result.summary.failure_count,
+				.stopped_early	= result.summary.cancelled_count > 0});
+		if (!result.imported_photo_ids.empty()) {
+			// Imports always use new media identities. Existing previews are
+			// still valid, including the previous main photo.
+			route.selected_photo_owner = owner;
+			route.selected_photo_id	   = result.imported_photo_ids.front();
+			photo_display.reset();
+		}
 	} else if (result.was_user_cancelled()) {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::ImportCancelled);
+		feedback.photo_message =
+			localization.text(localization::MessageId::PhotosImportCancelled);
 	} else {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::ImportFailed);
+		feedback.photo_message =
+			localization.text(localization::MessageId::PhotosImportFailed);
 	}
 	refresh_all();
 }
@@ -513,44 +582,39 @@ void PhotoCoordinator::apply_photo_edit_result(
 	const core::StableIdentifier& selected_photo_id_value) {
 	copy_entity_diagnostics_to_photo_feedback(feedback, result.diagnostics);
 	if (result.failed()) {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::MetadataUpdateFailed);
-		refresh_all();
+		feedback.photo_message = localization.text(
+			localization::MessageId::PhotosMetadataUpdateFailed);
 		return;
 	}
 	session = std::move(result.session);
-	if (invalidate_internal_photo_preview_handler)
-		invalidate_internal_photo_preview_handler(selected_photo_id_value);
-	else
-		preview_cache.remove_internal_photo(selected_photo_id_value);
+	// Pixels and identity do not change when choosing a cover. Preserve
+	// the viewer transform and any in-flight preview of this photo.
 	route.selected_photo_id = selected_photo_id_value;
-	photo_display.displayed_photo_id.reset();
-	feedback.photo_message = localization.photo_workflow_text(
-		result.metadata_changed
-			? localization::PhotoWorkflowMessageId::MainUpdated
-			: localization::PhotoWorkflowMessageId::MainUnchanged);
-	refresh_all();
+	if (route.destination == RootDestination::ItemForm)
+		item_form.photo_deck.staged_main_index.reset();
+	if (route.destination == RootDestination::StorageForm)
+		storage_form.photo_deck.staged_main_index.reset();
+	feedback.photo_message = localization.text(
+		result.metadata_changed ? localization::MessageId::PhotosMainUpdated
+								: localization::MessageId::PhotosMainUnchanged);
 }
 
 void PhotoCoordinator::apply_photo_delete_result(
-	EntityEditResult result,
+	EntityEditResult result, core::StableIdentifier deleted_photo_id,
 	std::optional<core::StableIdentifier> next_photo_id) {
 	copy_entity_diagnostics_to_photo_feedback(feedback, result.diagnostics);
 	if (result.failed()) {
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::DeleteFailed);
-		refresh_all();
+		feedback.photo_message =
+			localization.text(localization::MessageId::PhotosDeleteFailed);
 		return;
 	}
 
 	session = std::move(result.session);
-	if (invalidate_all_previews_handler)
-		invalidate_all_previews_handler();
+	if (invalidate_internal_photo_preview_handler)
+		invalidate_internal_photo_preview_handler(deleted_photo_id);
 	else
-		preview_cache.clear();
-	photo_display.pending_delete_photo_id.reset();
-	photo_display.displayed_photo_id.reset();
-	photo_display.result	= catalog::PhotoDisplayResult{};
+		preview_cache.remove_internal_photo(deleted_photo_id);
+	photo_display.reset();
 	route.selected_photo_id = std::move(next_photo_id);
 	feedback.photo_message =
 		localization.photo_deletion_outcome(localization::PhotoDeletionOutcome{
@@ -559,7 +623,6 @@ void PhotoCoordinator::apply_photo_delete_result(
 						 : localization::PhotoDeletionState::NoChanges,
 			.media_cleanup_needs_attention =
 				!feedback.photo_diagnostics.empty()});
-	refresh_all();
 }
 
 void PhotoCoordinator::cleanup_item_pending_photos() {
@@ -574,29 +637,50 @@ void PhotoCoordinator::cleanup_storage_pending_photos() {
 void PhotoCoordinator::cleanup_pending_photos(
 	std::vector<PendingPhotoSource>& pending_photos,
 	ManagedPhotoDeckState& photo_deck) {
+	photo_deck.confirming_clear = false;
 	if (pending_photos.empty())
 		return;
+	std::vector<std::optional<std::filesystem::path>> paths;
+	paths.reserve(pending_photos.size());
+	for (const auto& pending : pending_photos)
+		paths.push_back(pending.staged_path);
 
 	PendingPhotoCleanupResult cleanup =
-		cleanup_pending_photo_sources(pending_photos);
+		cleanup_pending_photo_sources(pending_photos, session);
+	feedback.clear_photo();
 	feedback.photo_diagnostics = cleanup.diagnostics;
-	if (invalidate_all_previews_handler)
-		invalidate_all_previews_handler();
-	else
-		preview_cache.clear();
+	// Cleanup leaves failed paths in place. Invalidate only removed copies.
+	for (std::size_t i = 0; i < paths.size(); ++i) {
+		if (!paths[i] || pending_photos[i].staged_path)
+			continue;
+		if (invalidate_staged_photo_preview_handler)
+			invalidate_staged_photo_preview_handler(*paths[i]);
+		else if (invalidate_all_previews_handler) {
+			invalidate_all_previews_handler();
+			break;
+		} else
+			preview_cache.remove_staged_photo(*paths[i]);
+	}
+	if (const auto main = photo_deck.staged_main_index;
+		main && *main < pending_photos.size()
+		&& pending_photos[*main].staged_path) {
+		photo_deck.staged_main_index = static_cast<std::size_t>(std::count_if(
+			pending_photos.begin(),
+			pending_photos.begin() + static_cast<std::ptrdiff_t>(*main),
+			[](const auto& source) { return source.staged_path.has_value(); }));
+	} else
+		photo_deck.staged_main_index.reset();
 	std::erase_if(pending_photos, [](const PendingPhotoSource& source) {
 		return !source.staged_path.has_value();
 	});
-	photo_deck.staged_main_index.reset();
 	if (photo_deck.staged_selected
 		&& photo_deck.selected_index >= pending_photos.size()) {
 		photo_deck.selected_index =
 			pending_photos.empty() ? 0U : pending_photos.size() - 1U;
 	}
-	feedback.photo_message = localization.photo_workflow_text(
-		cleanup.failed()
-			? localization::PhotoWorkflowMessageId::PendingCleanupPartial
-			: localization::PhotoWorkflowMessageId::PendingCleared);
+	feedback.photo_message = localization.text(
+		cleanup.failed() ? localization::MessageId::PhotosPendingCleanupPartial
+						 : localization::MessageId::PhotosPendingCleared);
 }
 
 void PhotoCoordinator::remove_item_pending_photo(
@@ -618,6 +702,23 @@ void PhotoCoordinator::remove_pending_photo(
 	if (pending_photo_index >= pending_photos.size())
 		return;
 
+	std::vector<PendingPhotoSource> cleanup_sources;
+	cleanup_sources.push_back(pending_photos[pending_photo_index]);
+	PendingPhotoCleanupResult cleanup =
+		cleanup_pending_photo_sources(cleanup_sources, session);
+	feedback.clear_photo();
+	feedback.photo_diagnostics = cleanup.diagnostics;
+	if (cleanup.failed()) {
+		PendingPhotoSource& source = pending_photos[pending_photo_index];
+		source.diagnostics.insert(source.diagnostics.end(),
+								  cleanup.diagnostics.begin(),
+								  cleanup.diagnostics.end());
+		feedback.photo_message = localization.text(
+			localization::MessageId::PhotosPendingCleanupRetry);
+		refresh_all();
+		return;
+	}
+
 	if (pending_photos[pending_photo_index].staged_path.has_value()) {
 		if (invalidate_staged_photo_preview_handler) {
 			invalidate_staged_photo_preview_handler(
@@ -627,22 +728,6 @@ void PhotoCoordinator::remove_pending_photo(
 				*pending_photos[pending_photo_index].staged_path);
 		}
 	}
-	std::vector<PendingPhotoSource> cleanup_sources;
-	cleanup_sources.push_back(pending_photos[pending_photo_index]);
-	PendingPhotoCleanupResult cleanup =
-		cleanup_pending_photo_sources(cleanup_sources);
-	feedback.photo_diagnostics = cleanup.diagnostics;
-	if (cleanup.failed()) {
-		PendingPhotoSource& source = pending_photos[pending_photo_index];
-		source.diagnostics.insert(source.diagnostics.end(),
-								  cleanup.diagnostics.begin(),
-								  cleanup.diagnostics.end());
-		feedback.photo_message = localization.photo_workflow_text(
-			localization::PhotoWorkflowMessageId::PendingCleanupRetry);
-		refresh_all();
-		return;
-	}
-
 	pending_photos.erase(pending_photos.begin()
 						 + static_cast<std::ptrdiff_t>(pending_photo_index));
 	if (photo_deck.staged_main_index.has_value()) {
@@ -656,8 +741,8 @@ void PhotoCoordinator::remove_pending_photo(
 		photo_deck.selected_index =
 			pending_photos.empty() ? 0U : pending_photos.size() - 1U;
 	}
-	feedback.photo_message = localization.photo_workflow_text(
-		localization::PhotoWorkflowMessageId::PendingRemoved);
+	feedback.photo_message =
+		localization.text(localization::MessageId::PhotosPendingRemoved);
 	refresh_all();
 }
 

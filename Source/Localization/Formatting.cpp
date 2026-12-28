@@ -109,6 +109,18 @@ std::string Localization::format_plural(const FormatterMessage& message,
 		"{count}", std::to_string(count));
 }
 
+std::string Localization::settings_summary(std::string_view currency,
+										   int quality) const {
+	auto summary = replace_placeholder(text(MessageId::SettingsSummary),
+									   "{quality}", std::to_string(quality));
+	return replace_placeholder(std::move(summary), "{currency}", currency);
+}
+
+std::string Localization::currency_shortcut(std::string_view currency) const {
+	return replace_placeholder(text(MessageId::SettingsShortcut), "{currency}",
+							   currency);
+}
+
 std::string Localization::recovery_actions(
 	std::span<const ui::RecoveryAction> actions) const {
 	std::string labels;

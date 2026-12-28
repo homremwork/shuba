@@ -5,6 +5,37 @@
 #include <algorithm>
 
 namespace shuba::ui {
+juce::Colour item_status_colour(domain::ItemStatus status) {
+	switch (status) {
+		case domain::ItemStatus::Planned:
+			return warning_colour();
+		case domain::ItemStatus::Listed:
+			return accent_colour();
+		case domain::ItemStatus::Sold:
+			return success_colour();
+		case domain::ItemStatus::Archived:
+		case domain::ItemStatus::Draft:
+			return muted_text_colour();
+	}
+	return muted_text_colour();
+}
+
+ProfitSummary profit_summary(const domain::AcquisitionData& acquisition,
+							 const domain::FinanceData& finance,
+							 const localization::Localization& localization) {
+	using Message = localization::MessageId;
+	if (!acquisition.cost || !finance.real_sale_price
+		|| !finance.expenses_total)
+		return {localization.text(Message::FormsProfitHint)};
+	if (const auto profit = domain::calculate_profit(acquisition, finance))
+		return {money_summary(profit), true};
+	const auto& currency = acquisition.cost->currency;
+	const bool mixed	 = currency != finance.real_sale_price->currency
+					   || currency != finance.expenses_total->currency;
+	return {localization.text(mixed ? Message::FormsProfitCurrency
+									: Message::FormsProfitOverflow)};
+}
+
 std::string status_text(domain::ItemStatus status,
 						const localization::Localization& localization) {
 	return localization.item_status_label(status);
@@ -79,6 +110,24 @@ std::string finance_summary(const domain::AcquisitionData& acquisition,
 		finance.expenses_total ? money_summary(finance.expenses_total)
 							   : std::string{},
 		profit ? money_summary(profit) : std::string{});
+}
+
+juce::String storage_path(const catalog::CatalogRepositoryState& repository,
+						  const core::StableIdentifier& id,
+						  const localization::Localization& localization) {
+	const auto* storage = catalog::find_storage_envelope(repository, id);
+	if (!storage)
+		return juce_text(localization.missing_storage_label(id.value()));
+	const auto projection = repository.storage_projections.find(id.value());
+	auto path = juce_text(projection != repository.storage_projections.end()
+								  && !projection->second.path_label.empty()
+							  ? projection->second.path_label
+							  : storage->record.display_name);
+	if (domain::is_archived(storage->record))
+		path += juce_text(" · ")
+				+ juce_text(localization.text(
+					localization::MessageId::CatalogShortcutArchived));
+	return path;
 }
 
 std::string storage_label(
@@ -170,56 +219,6 @@ std::string progress_summary(std::span<const platform::ProgressEvent> events,
 	if (events.empty())
 		return localization.progress_no_events();
 	return localization.progress_summary(events.back());
-}
-
-std::string pending_photo_summary(
-	std::span<const PendingPhotoSource> pending_sources) {
-	std::uint64_t staged_count{};
-	std::uint64_t failed_count{};
-	std::uint64_t removed_count{};
-	std::uint64_t consumed_count{};
-	for (const PendingPhotoSource& source : pending_sources) {
-		if (source.ready_for_import()) {
-			++staged_count;
-		} else if (source.status == PendingPhotoStatus::Failed
-				   || source.status == PendingPhotoStatus::Cancelled) {
-			++failed_count;
-		} else if (source.status == PendingPhotoStatus::Removed) {
-			++removed_count;
-		} else if (source.status == PendingPhotoStatus::Consumed) {
-			++consumed_count;
-		}
-	}
-
-	std::string text = "Pending photos: " + std::to_string(staged_count)
-					   + " staged for import";
-	if (failed_count > 0U)
-		text += " · " + std::to_string(failed_count) + " failed";
-	if (removed_count > 0U)
-		text += " · " + std::to_string(removed_count) + " removed";
-	if (consumed_count > 0U)
-		text += " · " + std::to_string(consumed_count) + " consumed";
-	return text;
-}
-
-std::string pending_photo_source_summary(const PendingPhotoSource& source,
-										 std::size_t display_index) {
-	std::string text = "Pending photo " + std::to_string(display_index) + ": "
-					   + std::string{to_string(source.status)};
-	if (source.ready_for_import())
-		text += " · staged";
-	if (source.byte_count)
-		text += " · " + std::to_string(*source.byte_count) + " bytes";
-	if (!source.diagnostics.empty())
-		text += " · " + std::to_string(source.diagnostics.size()) + " issue(s)";
-	return text;
-}
-
-std::string tag_row_count_summary(std::span<const domain::TagRow> tags) {
-	if (tags.empty())
-		return "Tags: no rows yet";
-	return "Tags: " + std::to_string(tags.size())
-		   + (tags.size() == 1U ? " row" : " rows");
 }
 
 void append_tag_key_candidate(std::vector<std::string>& keys,
@@ -317,34 +316,23 @@ bool has_diagnostics(std::span<const core::Diagnostic> diagnostics) noexcept {
 	return !diagnostics.empty();
 }
 
-std::string photo_summary(const persistence::PhotoEnvelope& photo,
-						  std::size_t position, std::size_t total) {
-	std::string text =
-		"Photo " + std::to_string(position) + "/" + std::to_string(total);
-	text += photo.record.is_main ? " · main" : " · not main";
-	if (photo.record.width && photo.record.height) {
-		text += " · " + std::to_string(*photo.record.width) + "x"
-				+ std::to_string(*photo.record.height);
-	}
-	if (photo.record.encoded_bytes)
-		text += " · " + std::to_string(*photo.record.encoded_bytes) + " bytes";
-	if (!photo.record.source_mime_type.empty())
-		text += " · " + photo.record.source_mime_type;
-	return text;
-}
-
-std::string owner_caption(const catalog::CatalogRepositoryState& repository,
-						  const domain::PhotoOwner& owner) {
-	if (owner.type == domain::PhotoOwnerType::Item) {
-		const persistence::ItemEnvelope* item =
-			catalog::find_item_envelope(repository, owner.id);
-		return item == nullptr ? "Missing item owner"
-							   : "Item: " + item->record.display_name;
-	}
-	const persistence::StorageEnvelope* storage =
-		catalog::find_storage_envelope(repository, owner.id);
-	return storage == nullptr ? "Missing storage owner"
-							  : "Storage: " + storage->record.display_name;
+juce::String localized_file_size(
+	std::uint64_t bytes, const localization::Localization& localization) {
+	using Message				= localization::MessageId;
+	constexpr std::uint64_t kib = 1024;
+	constexpr std::uint64_t mib = kib * kib;
+	if (bytes < kib)
+		return juce::String(static_cast<int>(bytes)) + " "
+			   + juce_text(localization.text(Message::PhotoUnitByte));
+	if (bytes < mib)
+		return juce::String(static_cast<int>((bytes + kib / 2) / kib)) + " "
+			   + juce_text(localization.text(Message::PhotoUnitKiB));
+	auto value =
+		juce::String(static_cast<double>(bytes) / static_cast<double>(mib), 1);
+	if (localization.initialization().active_language
+		== localization::Language::Russian)
+		value = value.replaceCharacter('.', ',');
+	return value + " " + juce_text(localization.text(Message::PhotoUnitMiB));
 }
 
 const catalog::OwnerPhotoProjection* owner_photo_projection(
@@ -434,23 +422,6 @@ juce::Image juce_image_from_pixels(const platform::ImagePixels& pixels) {
 		}
 	}
 	return image;
-}
-
-bool contains_string(std::span<const std::string> values,
-					 std::string_view value) {
-	return std::ranges::any_of(values, [value](const std::string& candidate) {
-		return candidate == value;
-	});
-}
-
-void toggle_string(std::vector<std::string>& values, std::string value) {
-	std::vector<std::string>::iterator found = std::ranges::find(values, value);
-	if (found == values.end()) {
-		values.push_back(std::move(value));
-		std::ranges::sort(values);
-		return;
-	}
-	values.erase(found);
 }
 
 bool contains_status(std::span<const domain::ItemStatus> values,
@@ -664,32 +635,10 @@ juce::String storage_result_text(
 												: std::string_view{warnings}}));
 }
 
-std::vector<std::string> distinct_categories(
-	const catalog::SearchIndex& index) {
-	std::set<std::string> category_set;
-	for (const catalog::ItemSearchDocument& item : index.items)
-		if (!item.category.empty())
-			category_set.insert(item.category);
-	return {category_set.begin(), category_set.end()};
-}
-
-std::set<std::string> storage_filter_id_set(
-	const catalog::CatalogRepositoryState& repository,
-	const core::StableIdentifier& selected_storage_id, bool include_nested) {
-	std::set<std::string> ids;
-	ids.insert(selected_storage_id.value());
-	if (!include_nested)
-		return ids;
-
-	const std::map<std::string, catalog::StorageProjection>::const_iterator
-		found =
-			repository.storage_projections.find(selected_storage_id.value());
-	if (found == repository.storage_projections.end())
-		return ids;
-	for (const core::StableIdentifier& descendant :
-		 found->second.nested_descendant_storage_ids) {
-		ids.insert(descendant.value());
-	}
-	return ids;
+bool has_storage_filters(
+	const catalog::StorageSearchFilters& filters) noexcept {
+	return !filters.storage_types.empty() || filters.parent_storage_id
+		   || filters.root_only || filters.include_archived
+		   || filters.photo_presence != catalog::SearchPhotoPresenceFilter::Any;
 }
 }	 // namespace shuba::ui

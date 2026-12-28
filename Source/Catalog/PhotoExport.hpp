@@ -72,16 +72,33 @@ struct PhotoExportResult final {
 	[[nodiscard]] bool failed() const noexcept;
 };
 
+// Own the identity and accepted media format, never the entire catalog
+// or a reference to UI state. A missing record stays missing on the worker.
+class PhotoMediaSource final {
+public:
+	PhotoMediaSource(const CatalogRepositoryState& state,
+					 core::StableIdentifier photo_id);
+	[[nodiscard]] const core::StableIdentifier& id() const noexcept {
+		return identifier;
+	}
+	[[nodiscard]] std::optional<domain::PhotoMediaFormat> format()
+		const noexcept {
+		return media_format;
+	}
+
+private:
+	core::StableIdentifier identifier;
+	std::optional<domain::PhotoMediaFormat> media_format;
+};
+
 struct PhotoDisplayRequest final {
-	CatalogRepositoryState current_state;
+	PhotoMediaSource photo;
 	platform::AppPrivatePaths paths;
-	core::StableIdentifier photo_id;
 };
 
 struct PhotoExportRequest final {
-	CatalogRepositoryState current_state;
+	PhotoMediaSource photo;
 	platform::AppPrivatePaths paths;
-	core::StableIdentifier photo_id;
 	platform::DocumentDestinationDescriptor destination;
 	std::uint8_t jpeg_quality{90};
 };

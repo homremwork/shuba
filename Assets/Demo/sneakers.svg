@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="480" height="640" viewBox="0 0 480 640">
+  <title>White leather sneakers with green heel patches and gum soles</title>
+  <defs>
+    <linearGradient id="floor" x2="1" y2="1">
+      <stop stop-color="#b3dbea"/><stop offset="1" stop-color="#7395aa"/>
+    </linearGradient>
+    <linearGradient id="leather" x1=".2" y1=".1" x2=".4" y2="1">
+      <stop stop-color="#fffdf6"/><stop offset=".54" stop-color="#f8f6ec"/><stop offset="1" stop-color="#c1ccd1"/>
+    </linearGradient>
+    <linearGradient id="sole" x2="0" y2="1">
+      <stop stop-color="#edece0"/><stop offset="1" stop-color="#d5d9d4"/>
+    </linearGradient>
+    <linearGradient id="trim">
+      <stop stop-color="#376d5d"/><stop offset="1" stop-color="#1b4e4b"/>
+    </linearGradient>
+    <filter id="shadow" x="-.4" y="-.45" width="1.8" height="1.9"><feGaussianBlur stdDeviation="11"/></filter>
+    <g id="lace">
+      <circle r="6" fill="#9ea5a4"/><circle r="3.6" fill="#364b50"/>
+      <path d="M0 0L-17 -32" stroke="#adad9f" stroke-linecap="round" stroke-width="8"/>
+      <path d="M2 -1L-14 -34" stroke="white" stroke-linecap="round" stroke-width="7"/>
+    </g>
+    <g id="shoe">
+      <ellipse cx="198" cy="164" rx="188" ry="25" fill="#24425e" opacity=".53" filter="url(#shadow)"/>
+      <path d="M20 53L40 25C91 37 74 61 131 55L196 30L241 78L348 100Q401 111 390 146L17 148Z" fill="#76858c"/>
+      <path d="M23 45Q28 9 50 21L100 56Q130 63 161 36L187 18L219 51L173 76L82 81Z" fill="#d7dddc"/>
+      <path d="M16 112L17 73Q25 23 43 26C62 27 68 75 131 61L171 44Q191 -8 216 27Q257 72 305 88L354 99Q405 106 388 146L351 155L90 152L15 137Z" fill="url(#leather)"/>
+      <path d="M37 24Q42 22 47 28Q63 52 83 61L57 83L16 78Q17 47 37 24Z" fill="url(#trim)"/>
+      <path d="M65 64L98 129L111 132L87 58Z" fill="#c6d6d2"/>
+      <path d="M16 74L51 70Q73 70 80 96L95 131L12 123Z" fill="#e1dfce"/>
+      <path d="M16 81L56 76Q67 76 72 96L87 131" fill="none" stroke="#a9a899" stroke-width="1.8" stroke-dasharray="4 3"/>
+      <path d="M149 63L166 32L184 21L256 94L234 115L196 77Z" fill="#e6e4dc"/>
+      <path d="M215 26Q256 69 307 87L275 109L239 88L183 44L192 26Z" fill="#b9c3c4"/>
+      <path d="M175 54Q196 74 235 95L267 101L254 119Q172 82 158 63Z" fill="#f3f4f1"/>
+      <path d="M148 70L171 51L266 106L254 128L228 106L167 77Z" fill="#dfded1"/>
+      <path d="M80 76Q128 106 165 82L207 99L175 135L102 134Z" fill="#fcfcf5"/>
+      <path d="M93 99Q139 122 173 98L184 104L155 133H107Z" fill="#689e85"/>
+      <path d="M98 103L113 134L172 114L152 134L104 136Z" fill="#33675b"/>
+      <path d="M268 124Q276 97 310 89Q389 98 390 125L381 146L267 140Z" fill="#f0ebdd"/>
+      <path d="M258 132Q270 99 311 89M84 80Q129 99 154 73L239 121M19 97L70 93" fill="none" stroke="#a4acac" stroke-width="1.8" stroke-dasharray="4 3"/>
+      <use xlink:href="#lace" x="186" y="58"/><use xlink:href="#lace" x="203" y="69"/>
+      <use xlink:href="#lace" x="222" y="80"/><use xlink:href="#lace" x="242" y="92"/>
+      <use xlink:href="#lace" x="263" y="103"/>
+      <path d="M174 51Q144 29 152 15Q166 5 174 51Q192 8 218 18Q235 41 174 51L127 28M174 51L142 91" stroke="#bdc0b9" stroke-width="8" fill="none" stroke-linecap="round"/>
+      <path d="M174 49Q144 27 152 13Q166 3 174 49Q192 6 218 16Q235 39 174 49L127 26M174 49L142 89" stroke="#fffef9" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <path d="M10 128L21 156Q107 166 251 165Q367 165 394 140L388 126Z" fill="#945f3c"/>
+      <path d="M18 146Q205 170 376 143" stroke="#cf9957" stroke-width="11" stroke-dasharray="4 3" fill="none"/>
+      <path d="M11 111C95 106 194 138 314 127Q368 126 391 114Q405 128 392 143Q347 165 149 155L16 147Q4 135 11 111Z" fill="url(#sole)"/>
+      <path d="M12 119Q69 115 186 131T394 120" stroke="#fffde7" stroke-width="5" fill="none"/>
+      <path d="M14 139Q337 166 390 135" stroke="#bbb499" stroke-width="2" fill="none"/>
+      <path d="M312 108L345 109M304 114L335 115M187 117L211 119" stroke="#939da0" stroke-linecap="round" stroke-width="3" stroke-dasharray=".1 8" fill="none"/>
+    </g>
+  </defs>
+  <rect width="480" height="640" fill="url(#floor)"/>
+  <path d="M-25 16L403 -47L-27 252ZM-15 420L510 23V155L-15 522Z" fill="#d0f0f3" opacity=".55" filter="url(#shadow)"/>
+  <use xlink:href="#shoe" transform="translate(22 156) rotate(-17 200 88)"/>
+  <use xlink:href="#shoe" transform="translate(36 311) rotate(-9 200 88)"/>
+</svg>

@@ -1,6 +1,7 @@
 #include "Persistence/MetadataSchema.hpp"
 #include "Platform/JuceZipArchive.hpp"
 #include "Platform/LinuxFakes.hpp"
+#include "TemporaryDirectory.hpp"
 #include "UI/Session/BackupRecoverySession.hpp"
 #include "UI/Session/CatalogStartupSession.hpp"
 #include "UI/Session/StartupRecoverySession.hpp"
@@ -8,7 +9,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -17,7 +17,6 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 
 namespace {
@@ -31,36 +30,7 @@ public:
 	}
 };
 
-class TemporaryDirectory final {
-public:
-	explicit TemporaryDirectory(std::string leaf_prefix)
-		: path_value(std::filesystem::temp_directory_path()
-					 / (std::move(leaf_prefix) + "-"
-						+ std::to_string(std::chrono::steady_clock::now()
-											 .time_since_epoch()
-											 .count()))) {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-		std::filesystem::create_directories(path_value);
-	}
-
-	TemporaryDirectory(const TemporaryDirectory&)				 = delete;
-	TemporaryDirectory& operator=(const TemporaryDirectory&)	 = delete;
-	TemporaryDirectory(TemporaryDirectory&&) noexcept			 = delete;
-	TemporaryDirectory& operator=(TemporaryDirectory&&) noexcept = delete;
-
-	~TemporaryDirectory() {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-	}
-
-	[[nodiscard]] const std::filesystem::path& path() const noexcept {
-		return path_value;
-	}
-
-private:
-	std::filesystem::path path_value;
-};
+using shuba::test_support::TemporaryDirectory;
 
 [[nodiscard]] shuba::platform::AppPrivatePaths resolve_paths(
 	shuba::platform::LinuxFakePathProvider& path_provider) {

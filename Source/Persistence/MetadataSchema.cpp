@@ -76,12 +76,14 @@ struct ManifestDto final {
 
 struct JpegExportDto final {
 	std::optional<int> quality;
+	std::map<std::string, glz::raw_json> unknown_fields;
 };
 
 struct SettingsDto final {
 	std::optional<int> schema_version;
 	std::optional<std::string> default_currency;
 	std::optional<JpegExportDto> jpeg_export;
+	std::map<std::string, glz::raw_json> unknown_fields;
 };
 
 struct ItemDto final {
@@ -209,6 +211,8 @@ template<>
 struct glz::meta<shuba::persistence::schema_detail::JpegExportDto> {
 	using T = shuba::persistence::schema_detail::JpegExportDto;
 	static constexpr auto value = object("quality", &T::quality);
+	static constexpr auto unknown_write{&T::unknown_fields};
+	static constexpr auto unknown_read{&T::unknown_fields};
 };
 
 template<>
@@ -217,6 +221,8 @@ struct glz::meta<shuba::persistence::schema_detail::SettingsDto> {
 	static constexpr auto value =
 		object("schemaVersion", &T::schema_version, "defaultCurrency",
 			   &T::default_currency, "jpegExport", &T::jpeg_export);
+	static constexpr auto unknown_write{&T::unknown_fields};
+	static constexpr auto unknown_read{&T::unknown_fields};
 };
 
 template<>
@@ -263,6 +269,12 @@ struct glz::meta<shuba::persistence::schema_detail::PhotoDto> {
 namespace shuba::persistence {
 namespace {
 using namespace schema_detail;
+
+constexpr auto settings_known_fields = std::array{
+	std::string_view{"schemaVersion"}, std::string_view{"defaultCurrency"},
+	std::string_view{"jpegExport"}};
+constexpr auto jpeg_export_known_fields =
+	std::array{std::string_view{"quality"}};
 
 constexpr auto item_known_fields = std::array{
 	std::string_view{"id"},			 std::string_view{"schemaVersion"},
@@ -342,8 +354,10 @@ template<class Dto>
 [[nodiscard]] std::optional<SchemaDiagnostic> read_json_dto(
 	Dto& dto, std::string_view json, std::string_view schema_name) {
 	auto input = std::string{json};
-	const auto error =
-		glz::read<glz::opts{.error_on_unknown_keys = false}>(dto, input);
+	// One complete JSON value per file/row. Even unrecognised values need
+	// valid JSON because we may copy their raw bytes into a future write.
+	constexpr glz::opts_validate options{{.error_on_unknown_keys = false}};
+	const auto error = glz::read<options>(dto, input);
 
 	if (!error)
 		return std::nullopt;
@@ -661,8 +675,7 @@ template<class Dto>
 				"Preserved unknown field has an empty key or raw JSON value.");
 		}
 
-		auto generic_value = glz::generic_u64{};
-		const auto error   = glz::read_json(generic_value, raw_json);
+		const auto error = glz::validate_json(raw_json);
 		if (error) {
 			return make_diagnostic(
 				SchemaIssue::MalformedKnownField, key,
@@ -689,7 +702,8 @@ template<class Dto>
 	return result;
 }
 
-[[nodiscard]] std::optional<std::string> optional_non_empty(std::string value) {
+[[nodiscard]] std::optional<std::string> optional_non_empty(
+	const std::string& value) {
 	if (value.empty())
 		return std::nullopt;
 
@@ -981,7 +995,12 @@ template<class Dto>
 	return SettingsDto{
 		.schema_version	  = settings.schema_version,
 		.default_currency = optional_non_empty(settings.default_currency),
-		.jpeg_export = JpegExportDto{.quality = settings.jpeg_export.quality}};
+		.jpeg_export	= JpegExportDto{.quality = settings.jpeg_export.quality,
+										.unknown_fields = glaze_unknown_fields(
+											settings.jpeg_export.unknown_fields,
+											jpeg_export_known_fields)},
+		.unknown_fields = glaze_unknown_fields(settings.unknown_fields,
+											   settings_known_fields)};
 }
 }	 // namespace
 
@@ -1108,10 +1127,20 @@ SchemaReadResult<SettingsRecord> parse_settings_json(std::string_view json) {
 		settings.jpeg_export.quality = *dto.jpeg_export->quality;
 	}
 
+	settings.unknown_fields = public_unknown_fields(dto.unknown_fields);
+	if (dto.jpeg_export)
+		settings.jpeg_export.unknown_fields =
+			public_unknown_fields(dto.jpeg_export->unknown_fields);
 	return read_success(std::move(settings));
 }
 
 SchemaWriteResult serialize_settings_json(const SettingsRecord& settings) {
+	if (auto diagnostic = validate_unknown_fields(settings.unknown_fields,
+												  settings_known_fields))
+		return write_failure(std::move(*diagnostic));
+	if (auto diagnostic = validate_unknown_fields(
+			settings.jpeg_export.unknown_fields, jpeg_export_known_fields))
+		return write_failure(std::move(*diagnostic));
 	return write_json_dto(settings_dto(settings), "settings");
 }
 

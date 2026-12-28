@@ -1,9 +1,10 @@
 #include "Catalog/CatalogRepository.hpp"
 #include "Localization/Facade.hpp"
 #include "Platform/LinuxFakes.hpp"
+#include "ScreenHarness.hpp"
+#include "TemporaryDirectory.hpp"
 #include "UI/AppShell/PreviewScheduler.hpp"
 #include "UI/Session/ImagePreviewSession.hpp"
-#include "UI/View/Primitives/PhotoManagement.hpp"
 #include "UI/View/Primitives/PhotoViewerPinchGesture.hpp"
 #include "UI/View/ScreenText.hpp"
 
@@ -24,41 +25,11 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
 namespace {
-class TemporaryDirectory final {
-public:
-	explicit TemporaryDirectory(std::string leaf_prefix)
-		: path_value(std::filesystem::temp_directory_path()
-					 / (std::move(leaf_prefix) + "-"
-						+ std::to_string(std::chrono::steady_clock::now()
-											 .time_since_epoch()
-											 .count()))) {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-		std::filesystem::create_directories(path_value);
-	}
-
-	TemporaryDirectory(const TemporaryDirectory&)				 = delete;
-	TemporaryDirectory& operator=(const TemporaryDirectory&)	 = delete;
-	TemporaryDirectory(TemporaryDirectory&&) noexcept			 = delete;
-	TemporaryDirectory& operator=(TemporaryDirectory&&) noexcept = delete;
-
-	~TemporaryDirectory() {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-	}
-
-	[[nodiscard]] const std::filesystem::path& path() const noexcept {
-		return path_value;
-	}
-
-private:
-	std::filesystem::path path_value;
-};
+using shuba::test_support::TemporaryDirectory;
 
 [[nodiscard]] shuba::core::StableIdentifier make_id(std::string text) {
 	std::optional<shuba::core::StableIdentifier> identifier =
@@ -489,96 +460,71 @@ TEST_CASE(
 }
 
 TEST_CASE(
-	"B22 managed photo deck constructs and resizes with stored and staged "
-	"photos",
+	"B22 mixed photo editor keeps saved and new groups separate across resize",
 	"[b22][image-preview][ui]") {
-	std::vector<shuba::ui::CurrentPhotoCardEntry> current_entries;
-	current_entries.push_back(shuba::ui::CurrentPhotoCardEntry{
-		.photo_id	 = make_id("current-photo-main"),
-		.image		 = juce::Image{juce::Image::RGB, 8, 6, true},
-		.title		 = "Main photo",
-		.placeholder = "Main preview",
-		.state		 = shuba::ui::PreviewImageVisualState::Loaded,
-		.is_main	 = true,
-		.delete_confirmation_requested = false});
-	current_entries.push_back(shuba::ui::CurrentPhotoCardEntry{
-		.photo_id	 = make_id("current-photo-delete"),
-		.image		 = juce::Image{juce::Image::RGB, 8, 6, true},
-		.title		 = "Delete candidate",
-		.placeholder = "Delete preview",
-		.state		 = shuba::ui::PreviewImageVisualState::Loaded,
-		.is_main	 = false,
-		.delete_confirmation_requested = true});
-	std::vector<shuba::ui::StagedPhotoCardEntry> staged_entries;
-	staged_entries.push_back(shuba::ui::StagedPhotoCardEntry{
-		.source =
-			shuba::ui::PendingPhotoSource{
-				.source_index = 0U,
-				.display_name = "Pending candidate",
-				.status		  = shuba::ui::PendingPhotoStatus::Staged},
-		.image		 = juce::Image{juce::Image::RGB, 6, 8, true},
-		.placeholder = "Staged preview",
-		.state		 = shuba::ui::PreviewImageVisualState::Staged});
-
-	std::uint32_t select_current_calls{};
-	std::uint32_t select_staged_calls{};
-	std::uint32_t add_staged_calls{};
-	std::uint32_t clear_staged_calls{};
-	std::uint32_t remove_staged_calls{};
-	std::vector<shuba::core::StableIdentifier> set_main_calls;
-	std::vector<shuba::core::StableIdentifier> request_delete_calls;
-	std::vector<shuba::core::StableIdentifier> confirm_delete_calls;
-	std::uint32_t cancel_delete_calls{};
-	shuba::localization::Localization localization =
-		shuba::localization::make_localization(
-			shuba::localization::Language::English, {});
-	shuba::ui::ManagedPhotoDeckComponent deck{
-		shuba::ui::ManagedPhotoDeckModel{
-			.current_entries = std::move(current_entries),
-			.staged_entries	 = std::move(staged_entries),
-			.staged_selected = false,
-			.selected_index	 = 0U},
-		shuba::ui::ManagedPhotoDeckHandlers{
-			.select_current = [&select_current_calls](
-								  std::size_t) { ++select_current_calls; },
-			.select_staged =
-				[&select_staged_calls](std::size_t) { ++select_staged_calls; },
-			.add_staged	  = [&add_staged_calls] { ++add_staged_calls; },
-			.clear_staged = [&clear_staged_calls] { ++clear_staged_calls; },
-			.remove_staged =
-				[&remove_staged_calls](std::size_t) { ++remove_staged_calls; },
-			.set_main_current =
-				[&set_main_calls](shuba::core::StableIdentifier photo_id) {
-		set_main_calls.push_back(std::move(photo_id));
-	},
-			.request_delete_current =
-				[&request_delete_calls](
-					shuba::core::StableIdentifier photo_id) {
-		request_delete_calls.push_back(std::move(photo_id));
-	},
-			.confirm_delete_current =
-				[&confirm_delete_calls](
-					shuba::core::StableIdentifier photo_id) {
-		confirm_delete_calls.push_back(std::move(photo_id));
-	},
-			.cancel_delete_current =
-				[&cancel_delete_calls] { ++cancel_delete_calls; }},
-		localization};
-
-	deck.setSize(420, 410);
-	deck.resized();
-
-	REQUIRE(deck.getWidth() == 420);
-	REQUIRE(deck.getHeight() == 410);
-	REQUIRE(select_current_calls == 0U);
-	REQUIRE(select_staged_calls == 0U);
-	REQUIRE(add_staged_calls == 0U);
-	REQUIRE(clear_staged_calls == 0U);
-	REQUIRE(remove_staged_calls == 0U);
-	REQUIRE(set_main_calls.empty());
-	REQUIRE(request_delete_calls.empty());
-	REQUIRE(confirm_delete_calls.empty());
-	REQUIRE(cancel_delete_calls == 0U);
+	using namespace shuba;
+	test_support::ScreenHarness screen(localization::Language::English, 420);
+	const auto owner = make_id("item");
+	screen.load({.items	 = {{.record = {.id = owner, .display_name = "Coat"}}},
+				 .photos = {{.record = {.id = make_id("current-photo-main"),
+										.owner_id = owner,
+										.is_main  = true}},
+							{.record = {.id = make_id("current-photo-delete"),
+										.owner_id	= owner,
+										.sort_order = 1}}},
+				 .media	 = {.readable_photo_media_files = {
+								"media/photos/current-photo-main.jxl",
+								"media/photos/current-photo-delete.jxl"}}});
+	screen.route.destination	  = ui::RootDestination::ItemForm;
+	screen.item.mode			  = ui::FormMode::Edit;
+	screen.item.draft.existing_id = owner;
+	screen.item.pending_photos.push_back(
+		{.display_name	= "Pending candidate",
+		 .status		= ui::PendingPhotoStatus::Staged,
+		 .staged_source = platform::ContentSourceDescriptor{},
+		 .staged_path	= "new.jpg"});
+	int changes									   = 0;
+	screen.actions.request_add_pending_item_photos = [&] { ++changes; };
+	screen.actions.cleanup_item_pending_photos	   = [&] { ++changes; };
+	screen.actions.remove_item_pending_photo	   = [&](auto) { ++changes; };
+	screen.actions.set_item_pending_photo_as_main  = [&](auto) { ++changes; };
+	screen.actions.request_delete_photo			   = [&](auto) { ++changes; };
+	screen.actions.confirm_delete_photo			   = [&](auto) { ++changes; };
+	screen.actions.cancel_delete_photo			   = [&] { ++changes; };
+	const auto draw								   = [&] {
+		   screen.draw(&ui::ScreenRenderer::build_item_form_content);
+	};
+	draw();
+	auto slides = screen.children<ui::PhotoCarouselComponent>();
+	REQUIRE(slides.size() == 1);
+	CHECK(slides.front()->slide_count() == 2);
+	CHECK(slides.front()->selected_index() == 0);
+	for (const int width : {420, 270, 352})
+		screen.content.setSize(width, screen.content.getHeight());
+	CHECK(changes == 0);
+	CHECK_FALSE(screen.item.photo_deck.staged_selected);
+	screen.press(localization::MessageId::Next);
+	draw();
+	REQUIRE(screen.item.photo_deck.selected_index == 1);
+	bool switched = false;
+	for (auto* button : screen.children<juce::Button>()) {
+		if (button->getButtonText() == "Added (1)") {
+			REQUIRE(button->isEnabled());
+			const auto click = button->onClick;
+			REQUIRE(click);
+			click();
+			switched = true;
+			break;
+		}
+	}
+	REQUIRE(switched);
+	draw();
+	CHECK(screen.item.photo_deck.staged_selected);
+	slides = screen.children<ui::PhotoCarouselComponent>();
+	REQUIRE(slides.size() == 1);
+	CHECK(slides.front()->slide_count() == 1);
+	CHECK(slides.front()->selected_index() == 0);
+	CHECK(changes == 0);
 }
 
 TEST_CASE("B22 preview cache hits exact identities and can clear entries",
@@ -624,6 +570,7 @@ TEST_CASE("JI.4 preview completion burst coalesces one delayed content rebuild",
 	write_text(second_staged_path, "ji4-second-source");
 	harness.source_decoder.set_decoded_pixels(make_pixels(4U, 2U));
 	shuba::ui::CatalogSessionState session;
+	session.paths = harness.paths;
 	shuba::ui::PhotoDisplayState photo_display;
 	shuba::ui::ImagePreviewCache cache{shuba::ui::ImagePreviewCacheSettings{
 		.maximum_entries = 4U, .maximum_pixel_bytes = 1024U}};
@@ -674,6 +621,7 @@ TEST_CASE(
 	write_text(staged_path, "ji4-stale-source");
 	BlockingSourceImageDecodeService source_decoder{make_pixels(4U, 2U)};
 	shuba::ui::CatalogSessionState session;
+	session.paths = harness.paths;
 	shuba::ui::PhotoDisplayState photo_display;
 	shuba::ui::ImagePreviewCache cache;
 	shuba::localization::Localization localization =
@@ -729,6 +677,7 @@ TEST_CASE(
 	write_text(staged_path, "ji9-lifecycle-source");
 	BlockingSourceImageDecodeService source_decoder{make_pixels(4U, 2U)};
 	shuba::ui::CatalogSessionState session;
+	session.paths = harness.paths;
 	shuba::ui::PhotoDisplayState photo_display{
 		.result =
 			shuba::catalog::PhotoDisplayResult{
@@ -842,6 +791,7 @@ TEST_CASE(
 	write_text(staged_path, "ji9-fresh-source");
 	BlockingSourceImageDecodeService source_decoder{make_pixels(4U, 2U)};
 	shuba::ui::CatalogSessionState session;
+	session.paths = harness.paths;
 	shuba::ui::PhotoDisplayState photo_display;
 	shuba::ui::ImagePreviewCache cache;
 	shuba::localization::Localization localization =
@@ -1015,11 +965,10 @@ TEST_CASE("B22 internal photo preview load scales and caches display pixels",
 	shuba::ui::InternalPhotoPreviewLoadResult loaded =
 		shuba::ui::load_internal_photo_preview(
 			shuba::ui::InternalPhotoPreviewLoadRequest{
-				.current_state = state,
-				.paths		   = harness.paths,
-				.photo_id	   = photo.record.id,
-				.target_size   = shuba::ui::ImagePreviewSize{.max_width	 = 2U,
-															 .max_height = 2U}},
+				.photo		 = {state, photo.record.id},
+				.paths		 = harness.paths,
+				.target_size = shuba::ui::ImagePreviewSize{.max_width  = 2U,
+														   .max_height = 2U}},
 			cache, use_case, harness.progress, harness.cancellation);
 
 	REQUIRE(loaded.succeeded());
@@ -1044,11 +993,10 @@ TEST_CASE("B22 internal photo preview load scales and caches display pixels",
 	shuba::ui::InternalPhotoPreviewLoadResult cached =
 		shuba::ui::load_internal_photo_preview(
 			shuba::ui::InternalPhotoPreviewLoadRequest{
-				.current_state = state,
-				.paths		   = harness.paths,
-				.photo_id	   = photo.record.id,
-				.target_size   = shuba::ui::ImagePreviewSize{.max_width	 = 2U,
-															 .max_height = 2U}},
+				.photo		 = {state, photo.record.id},
+				.paths		 = harness.paths,
+				.target_size = shuba::ui::ImagePreviewSize{.max_width  = 2U,
+														   .max_height = 2U}},
 			cache, use_case, harness.progress, harness.cancellation);
 	REQUIRE(cached.succeeded());
 	REQUIRE(cached.cache_hit);
@@ -1076,9 +1024,8 @@ TEST_CASE("B22 internal photo preview load returns missing-media placeholder",
 	shuba::ui::InternalPhotoPreviewLoadResult missing =
 		shuba::ui::load_internal_photo_preview(
 			shuba::ui::InternalPhotoPreviewLoadRequest{
-				.current_state = state,
-				.paths		   = harness.paths,
-				.photo_id	   = photo.record.id,
+				.photo		 = {state, photo.record.id},
+				.paths		 = harness.paths,
 				.target_size = shuba::ui::ImagePreviewSize{.max_width  = 64U,
 														   .max_height = 64U}},
 			cache, use_case, harness.progress, harness.cancellation);
@@ -1112,6 +1059,7 @@ TEST_CASE("B22 staged photo preview load scales and caches source pixels",
 	shuba::ui::StagedPhotoPreviewLoadResult loaded =
 		shuba::ui::load_staged_photo_preview(
 			shuba::ui::StagedPhotoPreviewLoadRequest{
+				.paths		 = harness.paths,
 				.source		 = pending,
 				.identifiers = harness.identifiers,
 				.target_size = shuba::ui::ImagePreviewSize{.max_width  = 3U,
@@ -1144,6 +1092,7 @@ TEST_CASE("B22 staged photo preview load scales and caches source pixels",
 	shuba::ui::StagedPhotoPreviewLoadResult cached =
 		shuba::ui::load_staged_photo_preview(
 			shuba::ui::StagedPhotoPreviewLoadRequest{
+				.paths		 = harness.paths,
 				.source		 = pending,
 				.identifiers = harness.identifiers,
 				.target_size = shuba::ui::ImagePreviewSize{.max_width  = 3U,
@@ -1163,9 +1112,9 @@ TEST_CASE(
 	"[ji10][b22][image-preview][load][decode-sizing]") {
 	struct PreviewCase final {
 		shuba::ui::ImagePreviewSize target_size;
-		std::uint32_t expected_longest_edge;
-		std::uint32_t expected_preview_width;
-		std::uint32_t expected_preview_height;
+		std::uint32_t expected_longest_edge{};
+		std::uint32_t expected_preview_width{};
+		std::uint32_t expected_preview_height{};
 	};
 
 	const std::array<PreviewCase, 3U> cases{{
@@ -1196,6 +1145,7 @@ TEST_CASE(
 		const shuba::ui::StagedPhotoPreviewLoadResult loaded =
 			shuba::ui::load_staged_photo_preview(
 				shuba::ui::StagedPhotoPreviewLoadRequest{
+					.paths	= harness.paths,
 					.source = make_pending_source(
 						staged_path, "ji10-preview.jpg", std::uint64_t{18}),
 					.identifiers = harness.identifiers,
@@ -1239,6 +1189,7 @@ TEST_CASE(
 	shuba::ui::StagedPhotoPreviewLoadResult broken =
 		shuba::ui::load_staged_photo_preview(
 			shuba::ui::StagedPhotoPreviewLoadRequest{
+				.paths		 = harness.paths,
 				.source		 = pending,
 				.identifiers = harness.identifiers,
 				.target_size = shuba::ui::ImagePreviewSize{.max_width  = 64U,
@@ -1261,4 +1212,182 @@ TEST_CASE(
 			== "synthetic-decode-not-scripted");
 	REQUIRE_FALSE(broken.pixels.has_value());
 	REQUIRE(cache.empty());
+}
+
+TEST_CASE(
+	"Invalidating one preview keeps both queued and running work for unrelated "
+	"photos",
+	"[b22][image-preview][scheduler][invalidation]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	for (bool invalidate_running : {false, true}) {
+		CAPTURE(invalidate_running);
+		PreviewHarness harness;
+		const auto first  = harness.paths.staged_content_root / "running.jpg";
+		const auto second = harness.paths.staged_content_root / "next.jpg";
+		write_text(first, "image-1");
+		write_text(second, "image-2");
+		BlockingSourceImageDecodeService decoder{make_pixels(4U, 2U)};
+		auto loc = localization::make_localization(
+			localization::Language::English, {});
+		ui::CatalogSessionState session;
+		session.paths = harness.paths;
+		ui::PhotoDisplayState display;
+		ui::ImagePreviewCache cache;
+		int applied{};
+		ui::PreviewScheduler scheduler{
+			{.session				  = session,
+			 .photo_display			  = display,
+			 .preview_cache			  = cache,
+			 .internal_photo_codec	  = harness.codec,
+			 .source_decode_service	  = decoder,
+			 .jpeg_export_service	  = harness.jpeg,
+			 .document_export_service = harness.document_export,
+			 .localization			  = loc,
+			 .refresh_content		  = [&] { ++applied; }}};
+		const ui::ImagePreviewSize size{.max_width = 2U, .max_height = 2U};
+		const auto enqueue = [&](const std::filesystem::path& path) {
+			scheduler.enqueue_staged_preview(
+				make_pending_source(path, path.filename().string(), 7U), size,
+				ui::ImagePreviewRequestPriority::Normal);
+		};
+		enqueue(first);
+		decoder.wait_until_started();
+		enqueue(second);
+		if (invalidate_running) {
+			scheduler.invalidate_staged_photo(first);
+			enqueue(first);
+		} else {
+			scheduler.invalidate_internal_photo(make_id("unrelated"));
+		}
+		decoder.release();
+		decoder.wait_until_completed(invalidate_running ? 3U : 2U);
+		for (int i = 0; i < 60 && applied < 2; ++i)
+			REQUIRE(
+				juce::MessageManager::getInstance()->runDispatchLoopUntil(3));
+		CHECK(applied == 2);
+		CHECK(cache.contains(ui::make_staged_photo_preview_identity(
+			make_pending_source(first, first.filename().string(), 7U), size)));
+		CHECK(cache.contains(ui::make_staged_photo_preview_identity(
+			make_pending_source(second, second.filename().string(), 7U),
+			size)));
+	}
+}
+
+TEST_CASE(
+	"Cancelling a queued viewer load leaves no request that can block a retry",
+	"[b22][image-preview][scheduler][display]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	PreviewHarness harness;
+	const auto source = harness.paths.staged_content_root / "running.jpg";
+	write_text(source, "image-1");
+	BlockingSourceImageDecodeService decoder{make_pixels(4U, 2U)};
+	auto loc =
+		localization::make_localization(localization::Language::English, {});
+	ui::CatalogSessionState session;
+	session.paths = harness.paths;
+	ui::PhotoDisplayState display;
+	ui::ImagePreviewCache cache;
+	ui::PreviewScheduler scheduler{
+		{.session				  = session,
+		 .photo_display			  = display,
+		 .preview_cache			  = cache,
+		 .internal_photo_codec	  = harness.codec,
+		 .source_decode_service	  = decoder,
+		 .jpeg_export_service	  = harness.jpeg,
+		 .document_export_service = harness.document_export,
+		 .localization			  = loc}};
+	scheduler.enqueue_staged_preview(
+		make_pending_source(source, "running.jpg", 7U),
+		{.max_width = 2U, .max_height = 2U},
+		ui::ImagePreviewRequestPriority::Normal);
+	decoder.wait_until_started();
+	const auto id = make_id("photo");
+	scheduler.enqueue_display(id);
+	const auto request_generation = display.display_request_generation;
+	scheduler.cancel_display_requests();
+	decoder.release();
+	CHECK(display.display_request_generation > request_generation);
+	CHECK_FALSE(display.requested_display_photo_id);
+	scheduler.enqueue_display(id);
+	pump_messages_until([&] { return display.displayed_photo_id == id; });
+	CHECK_FALSE(display.result.succeeded());
+}
+
+TEST_CASE(
+	"A preview that exceeds the cache budget has a stable error instead of "
+	"scheduling forever",
+	"[b22][image-preview][scheduler][capacity]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	PreviewHarness harness;
+	const auto source = harness.paths.staged_content_root / "large.jpg";
+	write_text(source, "image-1");
+	harness.source_decoder.set_decoded_pixels(make_pixels(4U, 2U));
+	auto loc =
+		localization::make_localization(localization::Language::English, {});
+	ui::CatalogSessionState session;
+	session.paths = harness.paths;
+	ui::PhotoDisplayState display;
+	ui::ImagePreviewCache cache{
+		{.maximum_entries = 1, .maximum_pixel_bytes = 1}};
+	int applied{};
+	ui::PreviewScheduler scheduler{
+		{.session				  = session,
+		 .photo_display			  = display,
+		 .preview_cache			  = cache,
+		 .internal_photo_codec	  = harness.codec,
+		 .source_decode_service	  = harness.source_decoder,
+		 .jpeg_export_service	  = harness.jpeg,
+		 .document_export_service = harness.document_export,
+		 .localization			  = loc,
+		 .refresh_content		  = [&] { ++applied; }}};
+	const auto input = make_pending_source(source, "large.jpg", 7U);
+	const ui::ImagePreviewSize size{.max_width = 2U, .max_height = 2U};
+	const auto identity = ui::make_staged_photo_preview_identity(input, size);
+	scheduler.enqueue_staged_preview(input, size,
+									 ui::ImagePreviewRequestPriority::Normal);
+	pump_messages_until([&] { return applied == 1; });
+	CHECK(cache.empty());
+	CHECK(scheduler.failure_message(identity).has_value());
+	scheduler.invalidate_staged_photo(source);
+	CHECK_FALSE(scheduler.failure_message(identity));
+}
+
+TEST_CASE("A staged thumbnail cannot be decoded from a redirected private path",
+		  "[b22][image-preview][staging]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	PreviewHarness harness;
+	const auto path = harness.paths.staged_content_root / "shown.jpg";
+	write_text(path, "example");
+	auto pending	   = make_pending_source(path, "shown.jpg", 7U);
+	const auto outside = harness.temporary.path() / "elsewhere";
+	SECTION("an image was replaced by a link after selection") {
+		fs::rename(path, outside);
+		fs::create_symlink(outside, path);
+	}
+	SECTION("the operation directory changed") {
+		fs::rename(harness.paths.operation_tmp_root, outside);
+		fs::create_directory_symlink(outside, harness.paths.operation_tmp_root);
+	}
+	SECTION("a mismatched source descriptor") {
+		pending.staged_source->local_path = outside;
+	}
+	SECTION("a genuine file in a different directory") {
+		fs::rename(path, outside);
+		pending = make_pending_source(outside, "shown.jpg", 7U);
+	}
+	harness.source_decoder.set_decoded_pixels(make_pixels(3U, 2U));
+	ui::ImagePreviewCache cache;
+	const auto preview = ui::load_staged_photo_preview(
+		{.paths		  = harness.paths,
+		 .source	  = pending,
+		 .identifiers = harness.identifiers,
+		 .target_size = {.max_width = 10, .max_height = 10}},
+		cache, harness.source_decoder, harness.progress, harness.cancellation);
+	CHECK_FALSE(preview.succeeded());
+	CHECK_FALSE(harness.source_decoder.last_requested_sizing());
+	CHECK(cache.stats().entry_count == 0);
 }

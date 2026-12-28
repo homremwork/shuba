@@ -26,6 +26,8 @@ function shuba_generated_test_fixture
     mkdir -p $shuba_fixture/Source $shuba_fixture/Localization $shuba_fixture/Builds $shuba_fixture/JuceLibraryCode; or return 1
     cp -a -- $shuba_project_root/Source/. $shuba_fixture/Source/; or return 1
     cp -a -- $shuba_project_root/Localization/. $shuba_fixture/Localization/; or return 1
+    mkdir -p $shuba_fixture/Assets; or return 1
+    cp -a -- $shuba_project_root/Assets/Demo $shuba_fixture/Assets/Demo; or return 1
     mkdir -p $shuba_fixture/Builds/Android
     cp -a -- $shuba_project_root/Builds/Android/app $shuba_fixture/Builds/Android/app; or return 1
     rm -rf -- $shuba_fixture/Builds/Android/app/.cxx $shuba_fixture/Builds/Android/app/build
@@ -94,6 +96,12 @@ function shuba_generated_test_main
     shuba_generated_test_replace $shuba_case_root/Builds/Android/app/build.gradle 'compileSdk(34)' 'compileSdk(35)'; or return 1
     shuba_generated_test_require_verdict $shuba_case_root false wrong-generated-compile-SDK; or return 1
 
+    for shuba_key in minSdk targetSdk sourceCompatibility targetCompatibility
+        set shuba_case_root (shuba_generated_test_fixture); or return 1
+        shuba_generated_test_replace $shuba_case_root/Builds/Android/app/build.gradle "$shuba_key = " "$shuba_key = 1"; or return 1
+        shuba_generated_test_require_verdict $shuba_case_root false wrong-generated-$shuba_key; or return 1
+    end
+
     set shuba_case_root (shuba_generated_test_fixture); or return 1
     shuba_generated_test_replace $shuba_case_root/Builds/Android/app/build.gradle 'cFlags("-O3")' 'cFlags("-Ofast")'; or return 1
     shuba_generated_test_require_verdict $shuba_case_root false aggressive-generated-optimization; or return 1
@@ -107,7 +115,7 @@ function shuba_generated_test_main
     shuba_generated_test_require_verdict $shuba_case_root false changed-native-link-order; or return 1
 
     set shuba_case_root (shuba_generated_test_fixture); or return 1
-    shuba_generated_test_replace $shuba_case_root/Builds/Android/app/CMakeLists.txt 'JUCE_PROJUCER_VERSION=0x90001' 'JUCE_PROJUCER_VERSION=0x8000d'; or return 1
+    shuba_generated_test_replace $shuba_case_root/Builds/Android/app/CMakeLists.txt 'JUCE_PROJUCER_VERSION=0x90007' 'JUCE_PROJUCER_VERSION=0x90001'; or return 1
     shuba_generated_test_require_verdict $shuba_case_root false wrong-JUCE-9-Projucer-version; or return 1
 
     set shuba_case_root (shuba_generated_test_fixture); or return 1
@@ -119,9 +127,21 @@ function shuba_generated_test_main
     shuba_generated_test_require_verdict $shuba_case_root false missing-JUCE-9-native-C-CMake-source; or return 1
 
     set shuba_case_root (shuba_generated_test_fixture); or return 1
+    shuba_generated_test_replace $shuba_case_root/Builds/Android/app/CMakeLists.txt 'include_juce_graphics_libwebp_dec.c' 'include_juce_graphics_libwebp_missing.c'; or return 1
+    shuba_generated_test_require_verdict $shuba_case_root false missing-WebP-decoder-source; or return 1
+
+    set shuba_case_root (shuba_generated_test_fixture); or return 1
     sed -E 's/(ru_poSize = )[0-9]+/\11/' $shuba_case_root/JuceLibraryCode/BinaryData.h >$shuba_case_root/JuceLibraryCode/BinaryData.h.mutated; or return 1
     mv $shuba_case_root/JuceLibraryCode/BinaryData.h.mutated $shuba_case_root/JuceLibraryCode/BinaryData.h; or return 1
     shuba_generated_test_require_verdict $shuba_case_root false stale-BinaryData; or return 1
+
+    set shuba_case_root (shuba_generated_test_fixture); or return 1
+    shuba_generated_test_replace $shuba_case_root/Shuba.jucer 'Assets/Demo/coat.jxl' 'Assets/Demo/dress.jxl'; or return 1
+    shuba_generated_test_require_verdict $shuba_case_root false duplicated-demo-resource; or return 1
+
+    set shuba_case_root (shuba_generated_test_fixture); or return 1
+    printf 'corrupted bytes' | dd of=$shuba_case_root/Assets/Demo/dress.jxl bs=1 seek=512 conv=notrunc status=none; or return 1
+    shuba_generated_test_require_verdict $shuba_case_root false changed-demo-content; or return 1
 
     set shuba_case_root (shuba_generated_test_fixture); or return 1
     printf 'not png\n' >$shuba_case_root/Builds/Android/app/src/main/res/drawable-ldpi/icon.png

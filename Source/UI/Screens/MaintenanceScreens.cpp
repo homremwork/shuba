@@ -1,6 +1,4 @@
 #include "Localization/Facade.hpp"
-#include "UI/AppShell/Component.hpp"
-#include "UI/AppShell/RouteCoordinator.hpp"
 #include "UI/AppShell/ScreenRenderer.hpp"
 #include "UI/AppShell/ContentComponent.hpp"
 #include "UI/View/ScreenText.hpp"
@@ -9,9 +7,12 @@
 #include "UI/Session/CatalogStartupSession.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace shuba::ui {
 namespace {
@@ -19,553 +20,564 @@ namespace {
 								   RecoveryAction expected) {
 	return std::ranges::find(actions, expected) != actions.end();
 }
+
+using BackupText = localization::MessageId;
+
+juce::String count_text(std::uint64_t n) {
+	return juce::String(static_cast<juce::int64>(n));
+}
+
+juce::String local_copy_title(const LocalCatalogHistory& history,
+							  std::size_t index,
+							  const localization::Localization& localization) {
+	const auto& copy  = history.copies[index];
+	const auto number = history.copies.size() > 1 ? count_text(index + 1) + ". "
+												  : juce::String{};
+	if (!copy.saved_at)
+		return number
+			   + juce_text(
+				   localization.text(BackupText::BackupLocalInterrupted));
+	const juce::Time saved{copy.saved_at->count()};
+	return number + saved.formatted("%Y-%m-%d  %H:%M:%S");
+}
+
+CatalogCounts catalog_counts(
+	const CatalogSessionState& current,
+	const localization::Localization& localization,
+	const catalog::StagedCatalogValidationResult* pending = nullptr) {
+	const auto text = [&](BackupText m) {
+		return juce_text(localization.text(m));
+	};
+	const auto& records = current.repository;
+	CatalogCounts result{.labels  = {text(BackupText::CatalogHeadingItems),
+									 text(BackupText::CatalogHeadingStorages),
+									 text(BackupText::DeckHeading)},
+						 .current = {count_text(records.items.size()),
+									 count_text(records.storages.size()),
+									 count_text(records.photos.size())},
+						 .current_title = text(BackupText::BackupCurrent)};
+	if (current.fatal())
+		result.current.fill(juce::String::charToString(0x2014));
+	if (pending) {
+		result.incoming		  = {count_text(pending->items_accepted),
+								 count_text(pending->storages_accepted),
+								 count_text(pending->photos_accepted)};
+		result.incoming_title = text(BackupText::BackupIncoming);
+	}
+	return result;
+}
+
+std::vector<Property> backup_issues(
+	const CatalogSessionState& current,
+	const localization::Localization& localization,
+	const catalog::StagedCatalogValidationResult* pending) {
+	std::vector<Property> issues;
+	if (pending) {
+		const auto missing_list = [&](BackupText title, bool missing) {
+			if (missing)
+				issues.push_back({juce_text(localization.text(title)),
+								  juce_text(localization.text(
+									  BackupText::BackupEmptyList))});
+		};
+		missing_list(BackupText::CatalogHeadingItems,
+					 pending->defaults.items_missing);
+		missing_list(BackupText::CatalogHeadingStorages,
+					 pending->defaults.storages_missing);
+		missing_list(BackupText::DeckHeading, pending->defaults.photos_missing);
+	}
+	const auto add = [&](BackupText key, std::uint64_t count) {
+		if (count)
+			issues.push_back(
+				{juce_text(localization.text(key)), count_text(count)});
+	};
+	const auto& load = current.load_result;
+	add(BackupText::RecoveryItemsSkipped,
+		pending ? pending->items_skipped : load.items.summary.rejected_lines);
+	add(BackupText::RecoveryStoragesSkipped,
+		pending ? pending->storages_skipped
+				: load.storages.summary.rejected_lines);
+	add(BackupText::RecoveryPhotosSkipped,
+		pending ? pending->photos_skipped : load.photos.summary.rejected_lines);
+	const auto& summary = pending ? pending->derived_recovery_summary
+								  : current.repository.recovery_summary;
+	const auto count	= [&](std::string_view code) {
+		   const auto matches = [code](const auto& issue) {
+			   return issue.code == code;
+		   };
+		   return static_cast<std::uint64_t>(
+			   pending ? std::ranges::count_if(pending->diagnostics, matches)
+					   : std::ranges::count_if(current.repository.diagnostics,
+											   matches));
+	};
+	const auto missing_photos = count("missing_photo_media");
+	const auto no_owner		  = count("missing_photo_owner");
+	add(BackupText::RecoveryMediaMissing, missing_photos);
+	add(BackupText::RecoveryNoOwner, no_owner);
+	add(BackupText::RecoveryBroken,
+		summary.broken_reference_count
+			- std::min(summary.broken_reference_count,
+					   missing_photos + no_owner));
+	add(BackupText::RecoveryOrphan, summary.orphan_media_count);
+	add(BackupText::RecoveryUnrecognized, count("unexpected_photo_media_file"));
+	return issues;
+}
 }	 // namespace
 
-void Component::request_export_backup() {
-	if (shell_operation.active())
-		return;
-	feedback.backup_diagnostics.clear();
-	const std::string suggested_name =
-		catalog::suggested_backup_file_name(edit_clock.now());
-	const std::weak_ptr<CallbackLifetimeToken> callback_lifetime =
-		document_picker_callback_lifetime;
-	core::OperationResult destination_started =
-		document_export_service.request_export_destination_selection(
-			platform::DocumentExportRequest{
-				.suggested_file_name = suggested_name,
-				.mime_type = std::string{catalog::backup_zip_mime_type},
-				.purpose   = "catalog backup ZIP export"},
-			[this, callback_lifetime](platform::PlatformValueResult<
-									  platform::DocumentDestinationDescriptor>
-										  result) mutable {
-		const std::optional<CallbackLifetimeLease> callback_lease =
-			CallbackLifetimeLease::try_acquire(callback_lifetime);
-		if (!callback_lease.has_value())
-			return;
-		if (result.was_user_cancelled()) {
-			feedback.backup_message = localization.text(
-				localization::MessageId::BackupExportDestinationCancelled);
-			refresh_all();
-			return;
-		}
-		if (result.failed()) {
-			feedback.backup_message = localization.text(
-				localization::MessageId::BackupExportDestinationFailed);
-			feedback.backup_diagnostics = std::move(result.diagnostics);
-			refresh_all();
-			return;
-		}
-		const OperationRunner::Submission submission =
-			shell_operation_runner->submit_backup_export(
-				BackupExportSessionRequest{
-					.current_session		 = session,
-					.identifiers			 = edit_identifiers,
-					.clock					 = edit_clock,
-					.operation_gate			 = ui_operation_gate,
-					.zip_archive_service	 = zip_archive_service,
-					.document_export_service = document_export_service,
-					.content_staging_service = content_staging_service,
-					.destination			 = std::move(*result.value)},
-				false,
-				[this](OperationRunner::CompletionResult completion) {
-			if (shell_operation.generation != completion.generation
-				|| shell_operation.job_type != completion.job_type) {
-				return;
-			}
-			shell_operation.state = ShellOperationState::Applying;
-			apply_backup_export_result(std::get<BackupExportSessionResult>(
-										   std::move(completion.value)),
-									   false);
-			complete_shell_operation();
-		});
-		if (!submission.accepted) {
-			feedback.backup_message =
-				localization.text(localization::MessageId::ShellOperationBusy);
-			refresh_all();
-			return;
-		}
-		begin_shell_operation(ShellOperationJobType::BackupExport,
-							  submission.generation);
-	});
-	if (destination_started.failed()) {
-		feedback.backup_message = localization.text(
-			localization::MessageId::BackupExportPickerUnavailable);
-		feedback.backup_diagnostics = destination_started.diagnostics();
-		refresh_all();
-	}
-}
-
-void Component::request_export_diagnostic_archive() {
-	if (shell_operation.active())
-		return;
-	feedback.backup_diagnostics.clear();
-	const std::string suggested_name =
-		catalog::suggested_diagnostic_archive_file_name(edit_clock.now());
-	const std::weak_ptr<CallbackLifetimeToken> callback_lifetime =
-		document_picker_callback_lifetime;
-	core::OperationResult destination_started =
-		document_export_service.request_export_destination_selection(
-			platform::DocumentExportRequest{
-				.suggested_file_name = suggested_name,
-				.mime_type = std::string{catalog::backup_zip_mime_type},
-				.purpose   = "diagnostic archive ZIP export"},
-			[this, callback_lifetime](platform::PlatformValueResult<
-									  platform::DocumentDestinationDescriptor>
-										  result) mutable {
-		const std::optional<CallbackLifetimeLease> callback_lease =
-			CallbackLifetimeLease::try_acquire(callback_lifetime);
-		if (!callback_lease.has_value())
-			return;
-		if (result.was_user_cancelled()) {
-			feedback.backup_message = localization.text(
-				localization::MessageId::DiagnosticExportDestinationCancelled);
-			refresh_all();
-			return;
-		}
-		if (result.failed()) {
-			feedback.backup_message = localization.text(
-				localization::MessageId::DiagnosticExportDestinationFailed);
-			feedback.backup_diagnostics = std::move(result.diagnostics);
-			refresh_all();
-			return;
-		}
-		const OperationRunner::Submission submission =
-			shell_operation_runner->submit_backup_export(
-				BackupExportSessionRequest{
-					.current_session		 = session,
-					.identifiers			 = edit_identifiers,
-					.clock					 = edit_clock,
-					.operation_gate			 = ui_operation_gate,
-					.zip_archive_service	 = zip_archive_service,
-					.document_export_service = document_export_service,
-					.content_staging_service = content_staging_service,
-					.destination			 = std::move(*result.value)},
-				true,
-				[this](OperationRunner::CompletionResult completion) {
-			if (shell_operation.generation != completion.generation
-				|| shell_operation.job_type != completion.job_type) {
-				return;
-			}
-			shell_operation.state = ShellOperationState::Applying;
-			apply_backup_export_result(std::get<BackupExportSessionResult>(
-										   std::move(completion.value)),
-									   true);
-			complete_shell_operation();
-		});
-		if (!submission.accepted) {
-			feedback.backup_message =
-				localization.text(localization::MessageId::ShellOperationBusy);
-			refresh_all();
-			return;
-		}
-		begin_shell_operation(ShellOperationJobType::DiagnosticArchiveExport,
-							  submission.generation);
-	});
-	if (destination_started.failed()) {
-		feedback.backup_message = localization.text(
-			localization::MessageId::DiagnosticExportPickerUnavailable);
-		feedback.backup_diagnostics = destination_started.diagnostics();
-		refresh_all();
-	}
-}
-
-void Component::request_import_backup() {
-	if (shell_operation.active())
-		return;
-	feedback.backup_diagnostics.clear();
-	backup.pending_import_staging.reset();
-	backup.pending_import_degraded_acknowledged = false;
-	const std::weak_ptr<CallbackLifetimeToken> callback_lifetime =
-		document_picker_callback_lifetime;
-	core::OperationResult import_started =
-		document_import_service.request_import_document_selection(
-			platform::DocumentImportRequest{.accepted_mime_types = {std::string{
-												catalog::backup_zip_mime_type}},
-											.purpose = "backup ZIP import"},
-			[this, callback_lifetime](
-				platform::PlatformValueResult<platform::ContentSourceDescriptor>
-					result) mutable {
-		const std::optional<CallbackLifetimeLease> callback_lease =
-			CallbackLifetimeLease::try_acquire(callback_lifetime);
-		if (!callback_lease.has_value())
-			return;
-		if (result.was_user_cancelled()) {
-			feedback.backup_message = localization.text(
-				localization::MessageId::BackupImportSourceCancelled);
-			refresh_all();
-			return;
-		}
-		if (result.failed()) {
-			feedback.backup_message = localization.text(
-				localization::MessageId::BackupImportSourceFailed);
-			feedback.backup_diagnostics = std::move(result.diagnostics);
-			refresh_all();
-			return;
-		}
-		const OperationRunner::Submission submission =
-			shell_operation_runner->submit_backup_import_staging(
-				BackupImportStagingSessionRequest{
-					.current_session		 = session,
-					.identifiers			 = edit_identifiers,
-					.clock					 = edit_clock,
-					.operation_gate			 = ui_operation_gate,
-					.zip_archive_service	 = zip_archive_service,
-					.document_export_service = document_export_service,
-					.content_staging_service = content_staging_service,
-					.source					 = std::move(*result.value)},
-				[this](OperationRunner::CompletionResult completion) {
-			if (shell_operation.generation != completion.generation
-				|| shell_operation.job_type != completion.job_type) {
-				return;
-			}
-			shell_operation.state = ShellOperationState::Applying;
-			apply_backup_import_staging_result(
-				std::get<BackupImportStagingSessionResult>(
-					std::move(completion.value)));
-			complete_shell_operation();
-		});
-		if (!submission.accepted) {
-			feedback.backup_message =
-				localization.text(localization::MessageId::ShellOperationBusy);
-			refresh_all();
-			return;
-		}
-		begin_shell_operation(ShellOperationJobType::BackupImportStaging,
-							  submission.generation);
-	});
-	if (import_started.failed()) {
-		feedback.backup_message = localization.text(
-			localization::MessageId::BackupImportPickerUnavailable);
-		feedback.backup_diagnostics = import_started.diagnostics();
-		refresh_all();
-	}
-}
-
-void Component::retry_normal_startup() {
-	if (shell_operation.active())
-		return;
-	if (session.source != CatalogSessionStartupSource::StartupCrashSafeMode) {
-		feedback.backup_message = localization.text(
-			localization::MessageId::RetryNormalStartupUnavailable);
-		refresh_all();
-		return;
-	}
-
-	feedback.backup_diagnostics.clear();
-	backup.pending_import_staging.reset();
-	backup.pending_import_degraded_acknowledged = false;
-
-	CatalogSessionState retry_session =
-		load_guarded_catalog_session(GuardedCatalogSessionLoadRequest{
-			.path_provider				   = path_provider,
-			.identifiers				   = edit_identifiers,
-			.clock						   = edit_clock,
-			.app_version				   = app_version,
-			.platform					   = platform_name,
-			.debug_demo_seed_enabled	   = debug_demo_seed_enabled,
-			.retry_requested_by_user	   = true,
-			.android_previous_exit_service = &android_previous_exit_service});
-
-	session = std::move(retry_session);
-	invalidate_all_previews();
-	route				 = RouteState{};
-	catalog_filter_state = CatalogFilterState{};
-	storage_detail		 = StorageDetailState{};
-	item_form			 = ItemFormState{};
-	storage_form		 = StorageFormState{};
-	photo_display		 = PhotoDisplayState{};
-	feedback.photo_message.clear();
-	feedback.photo_diagnostics.clear();
-	feedback.edit_message.clear();
-	feedback.edit_diagnostics.clear();
-	feedback.backup_message = localization.text(
-		session.fatal()
-			? localization::MessageId::RetryNormalStartupReachedRecovery
-			: localization::MessageId::RetryNormalStartupCompleted);
-	select_root(session.fatal() ? RootDestination::BackupRecovery
-								: RootDestination::Catalog);
-	clear_controlled_startup_attempt_marker();
-}
-
-void Component::apply_backup_export_result(
-	BackupExportSessionResult result, bool diagnostic_archive) {
-	feedback.backup_diagnostics = std::move(result.diagnostics);
-	if (result.succeeded()) {
-		feedback.backup_message = localization.text(
-			diagnostic_archive
-				? localization::MessageId::DiagnosticArchiveExportCompleted
-				: localization::MessageId::BackupZipExportCompleted);
-		if (result.degraded_backup_warning_required)
-			feedback.backup_message +=
-				" "
-				+ localization.text(
-					localization::MessageId::DegradedBackupPreserved);
-	} else if (result.was_user_cancelled()) {
-		feedback.backup_message = localization.text(
-			diagnostic_archive
-				? localization::MessageId::DiagnosticExportCancelled
-				: localization::MessageId::BackupExportCancelled);
-	} else {
-		feedback.backup_message = localization.text(
-			diagnostic_archive ? localization::MessageId::DiagnosticExportFailed
-							   : localization::MessageId::BackupExportFailed);
-	}
-	refresh_all();
-}
-
-void Component::apply_backup_import_staging_result(
-	BackupImportStagingSessionResult result) {
-	feedback.backup_diagnostics = std::move(result.diagnostics);
-	if (result.succeeded()) {
-		backup.pending_import_staging = std::move(result.staging_result);
-		feedback.backup_diagnostics =
-			backup.pending_import_staging->diagnostics;
-		backup.pending_import_degraded_acknowledged = false;
-		feedback.backup_message						= localization.text(
-			backup.pending_import_staging->validation
-					.explicit_warning_required()
-				? localization::MessageId::BackupImportValidatedDegraded
-				: localization::MessageId::BackupImportValidated);
-	} else if (result.was_user_cancelled()) {
-		feedback.backup_message = localization.text(
-			localization::MessageId::BackupImportStagingCancelled);
-	} else {
-		feedback.backup_diagnostics = result.staging_result.diagnostics;
-		backup.pending_import_staging.reset();
-		feedback.backup_message =
-			localization.text(localization::MessageId::BackupImportRejected);
-	}
-	if (route_coordinator != nullptr)
-		route_coordinator->select_root(RootDestination::BackupRecovery);
-}
-
-void Component::confirm_staged_backup_import() {
-	if (shell_operation.active())
-		return;
-	if (!backup.pending_import_staging
-		|| !backup.pending_import_staging->staging_catalog_root.has_value()) {
-		feedback.backup_message = localization.text(
-			localization::MessageId::RecoveryImportNoStagedBackup);
-		refresh_all();
-		return;
-	}
-	const bool degraded =
-		backup.pending_import_staging->validation.explicit_warning_required();
-	if (degraded && !backup.pending_import_degraded_acknowledged) {
-		backup.pending_import_degraded_acknowledged = true;
-		feedback.backup_message						= localization.text(
-			localization::MessageId::DegradedImportWarningAcknowledged);
-		refresh_all();
-		return;
-	}
-	const OperationRunner::Submission submission =
-		shell_operation_runner->submit_backup_import_replacement(
-			BackupImportReplacementSessionRequest{
-				.current_session = session,
-				.identifiers	 = edit_identifiers,
-				.clock			 = edit_clock,
-				.operation_gate	 = ui_operation_gate,
-				.staged_catalog_root =
-					*backup.pending_import_staging->staging_catalog_root,
-				.replacement_confirmed	   = true,
-				.degraded_import_confirmed = degraded},
-			[this](OperationRunner::CompletionResult completion) {
-		if (shell_operation.generation != completion.generation
-			|| shell_operation.job_type != completion.job_type) {
-			return;
-		}
-		shell_operation.state = ShellOperationState::Applying;
-		apply_backup_import_replacement_result(
-			std::get<BackupImportReplacementSessionResult>(
-				std::move(completion.value)));
-		complete_shell_operation();
-	});
-	if (!submission.accepted) {
-		feedback.backup_message =
-			localization.text(localization::MessageId::ShellOperationBusy);
-		refresh_all();
-		return;
-	}
-	begin_shell_operation(ShellOperationJobType::BackupImportReplacement,
-						  submission.generation);
-}
-
-void Component::apply_backup_import_replacement_result(
-	BackupImportReplacementSessionResult result) {
-	feedback.backup_diagnostics = std::move(result.diagnostics);
-	if (result.succeeded()) {
-		session = std::move(result.session);
-		preview_cache.clear();
-		backup.pending_import_staging.reset();
-		backup.pending_import_degraded_acknowledged = false;
-		feedback.backup_message =
-			localization.text(localization::MessageId::BackupImportCompleted);
-	} else if (result.was_user_cancelled()) {
-		feedback.backup_message = localization.text(
-			localization::MessageId::BackupImportReplacementCancelled);
-	} else if (result.fatal_recovery_required) {
-		session = std::move(result.session);
-		preview_cache.clear();
-		backup.pending_import_staging.reset();
-		feedback.backup_message = localization.text(
-			localization::MessageId::FatalReplacementRecoveryRequired);
-	} else {
-		feedback.backup_message =
-			localization.text(localization::MessageId::BackupReplacementFailed);
-	}
-	if (route_coordinator != nullptr)
-		route_coordinator->select_root(RootDestination::BackupRecovery);
-}
-
 void ScreenRenderer::build_add_content() {
-	const bool mutation_allowed = !shell_operation_state.active();
-	content->add_label(
-		juce_text(localization.text(localization::MessageId::AddDescription)),
-		70, panel_colour(), true);
-	juce::Button& item = content->add_button(
-		localization.text(localization::MessageId::TitleAddItem), 52);
-	item.onClick = [this] { open_new_item_form(std::nullopt); };
-	item.setEnabled(mutation_allowed);
-	juce::Button& storage = content->add_button(
-		localization.text(localization::MessageId::TitleAddStorage), 52);
-	storage.onClick = [this] { open_new_storage_form(std::nullopt); };
-	storage.setEnabled(mutation_allowed);
+	using Message	= localization::MessageId;
+	const auto text = [this](Message id) {
+		return juce_text(localization.text(id));
+	};
+	const bool enabled =
+		session.ready_for_browsing() && !shell_operation_state.active();
+	const auto& repository = session.repository;
+	auto& place			   = route.add_location;
+	const auto available   = [&](const auto& id) {
+		  const auto projection = repository.storage_projections.find(id.value());
+		  return projection != repository.storage_projections.end()
+				 && projection->second.visible_by_default
+				 && !projection->second.has_parent_cycle;
+	};
+	if (place.selected && !available(*place.selected))
+		place = {};
+
+	const auto add = [&](Message title, Icon icon, Message hint,
+						 GuideTarget target, std::function<void()> handler) {
+		auto& control = content->add_button(text(title), 84, icon, text(hint));
+		control.setEnabled(enabled);
+		mark_guide_target(control, target);
+		control.onClick = std::move(handler);
+	};
+	content->add_heading({.title = text(Message::AddDescription)});
+	add(Message::TitleAddItem, Icon::Item, Message::AddItemHint,
+		GuideTarget::NewItem,
+		[this] { open_new_item_form(route.add_location.selected); });
+	add(Message::AddWithPhotos, Icon::Camera, Message::AddWithPhotosHint,
+		GuideTarget::StartWithPhotos,
+		[this] { open_new_item_form(route.add_location.selected, true); });
+	add(Message::TitleAddStorage, Icon::Storage, Message::AddStorageHint,
+		GuideTarget::NewStorage,
+		[this] { open_new_storage_form(route.add_location.selected); });
+	if (std::ranges::none_of(repository.storages, [&](const auto& storage) {
+		return available(storage.record.id);
+	}))
+		return;
+	content->add_heading({.title = text(Message::AddDestination)});
+	auto& selector = content->add_button(
+		place.selected ? storage_path(repository, *place.selected, localization)
+					   : text(Message::AddUnassigned),
+		52, place.expanded ? Icon::Up : Icon::Location);
+	selector.setEnabled(enabled);
+	mark_guide_target(selector, GuideTarget::AddLocation);
+	selector.onClick = [this, &place] {
+		place.expanded = !place.expanded;
+		place.choices  = {};
+		refresh_content();
+	};
+	if (!place.expanded) {
+		content->add_label(text(Message::AddLocationHint), 48, panel_colour());
+		return;
+	}
+	const auto choose = [this,
+						 &place](std::optional<core::StableIdentifier> id) {
+		place.selected = std::move(id);
+		place.expanded = false;
+		place.choices  = {};
+		refresh_content();
+	};
+	std::vector<ChipGridComponent::Action> choices;
+	for (const auto& storage : repository.storages) {
+		const auto& id = storage.record.id;
+		if (!available(id))
+			continue;
+		choices.push_back({.label = storage_path(repository, id, localization),
+						   .selected = place.selected == id,
+						   .enabled	 = enabled,
+						   .handler	 = [choose, id] { choose(id); }});
+	}
+	std::ranges::sort(choices, [](const auto& left, const auto& right) {
+		return left.label.compareNatural(right.label) < 0;
+	});
+	if (place.selected) {
+		auto& clear = content->add_button(text(Message::AddLocationClear), 48,
+										  Icon::Close);
+		clear.setEnabled(enabled);
+		clear.onClick = [choose] { choose(std::nullopt); };
+	}
+	content->add_choices(place.choices, localization, {}, std::move(choices),
+						 1);
+}
+
+void ScreenRenderer::add_backup_details() {
+	using Message	= localization::MessageId;
+	const auto text = [this](Message m) {
+		return juce_text(localization.text(m));
+	};
+	const bool pending = backup.pending_import_staging.has_value();
+	const bool list	   = backup.history && !pending;
+	const auto total =
+		feedback.backup_diagnostics.size()
+		+ (list ? 0
+		   : pending
+			   ? backup.pending_import_staging->validation.diagnostics.size()
+			   : session.repository.diagnostics.size()
+					 + session.load_result.diagnostics.size()
+					 + session.startup_diagnostics.size());
+	if (!total)
+		return;
+	auto& report = backup.report;
+	auto& toggle = content->add_button(
+		text(report.technical ? Message::RecoveryDetailsHide
+							  : Message::RecoveryReportDetails),
+		48, report.technical ? Icon::Up : Icon::Down);
+	if (!pending && !list)
+		mark_guide_target(toggle, GuideTarget::IssueDetails);
+	toggle.onClick = [this] {
+		backup.report.technical = !backup.report.technical;
+		backup.report.page		= 0;
+		refresh_all();
+	};
+	if (!report.technical)
+		return;
+
+	constexpr std::size_t per_page = 4;
+	const auto last_page		   = (total - 1) / per_page;
+	report.page					   = std::min(report.page, last_page);
+	if (report.page > 0)
+		content->add_button(text(Message::Previous), 48, Icon::Back).onClick =
+			[this] {
+			--backup.report.page;
+			refresh_all();
+		};
+	// Materialize just this page, even if a large import rejected many lines.
+	auto skip		  = report.page * per_page;
+	auto remaining	  = per_page;
+	const auto append = [&](const auto& issues) {
+		const auto first = std::min(skip, issues.size());
+		skip -= first;
+		const auto end = std::min(issues.size(), first + remaining);
+		for (auto index = first; index < end; ++index) {
+			content->add_label(
+				juce_text(recovery_technical_line(issues[index])), 42,
+				panel_colour());
+			--remaining;
+		}
+	};
+	append(feedback.backup_diagnostics);
+	if (pending)
+		append(backup.pending_import_staging->validation.diagnostics);
+	else if (!list) {
+		append(session.repository.diagnostics);
+		append(session.load_result.diagnostics);
+		append(session.startup_diagnostics);
+	}
+	if (report.page < last_page)
+		content
+			->add_button(text(Message::RecoveryReportAdditional) + "  "
+							 + count_text(report.page + 1) + " / "
+							 + count_text(last_page + 1),
+						 48, Icon::Forward)
+			.onClick = [this] {
+			++backup.report.page;
+			refresh_all();
+		};
+}
+
+void ScreenRenderer::build_local_catalogs() {
+	using Message	= localization::MessageId;
+	const auto text = [this](Message m) {
+		return juce_text(localization.text(m));
+	};
+	const auto enabled =
+		!shell_operation_state.active() && session.paths.has_value();
+	auto& history	= *backup.history;
+	const auto size = history.copies.size();
+	add_backup_details();
+	if (!size) {
+		content->add_empty_state(Icon::History, text(Message::BackupLocalEmpty),
+								 text(Message::BackupLocalEmptyHint));
+		auto& restore =
+			content->add_button(text(Message::ImportBackupButton), 68,
+								Icon::Import, text(Message::BackupImportHint));
+		mark_guide_target(restore, GuideTarget::EmptyLocal);
+		restore.setEnabled(enabled);
+		restore.onClick = request_import_backup_handler;
+	} else {
+		content->add_label(text(Message::BackupLocalIntro), 54, panel_colour());
+		constexpr std::size_t per_page = 5;
+		const auto last				   = (size - 1) / per_page;
+		history.page				   = std::min(history.page, last);
+		const auto start			   = history.page * per_page;
+		const auto end				   = std::min(size, start + per_page);
+		content->add_heading({.title = text(Message::BackupLocalOnDevice),
+							  .count = count_text(size)});
+		const auto page_button = [&](Message m, Icon icon, std::size_t page) {
+			auto& button = content->add_button(text(m), 48, icon);
+			button.setEnabled(enabled);
+			button.onClick = [this, page] {
+				if (!backup.history || shell_operation_state.active())
+					return;
+				backup.history->page = page;
+				backup.reveal_start	 = true;
+				refresh_all();
+			};
+		};
+		if (history.page)
+			page_button(Message::Previous, Icon::Back, history.page - 1);
+		for (auto index = start; index < end; ++index) {
+			const bool parked = history.copies[index].kind
+								== catalog::LocalCatalogKind::Interrupted;
+			auto& entry = content->add_button(
+				local_copy_title(history, index, localization), 76,
+				parked ? Icon::Warning : Icon::History,
+				text(parked ? Message::BackupLocalInterruptedHint
+							: Message::BackupLocalSavedHint));
+			if (index == start)
+				mark_guide_target(entry, GuideTarget::LocalCopy);
+			entry.setEnabled(enabled);
+			entry.onClick = [this, index] {
+				if (request_local_catalog_handler)
+					request_local_catalog_handler(index);
+			};
+		}
+		if (history.page < last)
+			page_button(Message::Next, Icon::Forward, history.page + 1);
+		content->add_label(text(Message::BackupLocalRetention), 54,
+						   panel_colour());
+	}
+	auto& rescan =
+		content->add_button(text(Message::BackupLocalRefresh), 54, Icon::Retry);
+	rescan.setEnabled(enabled);
+	rescan.onClick = [this] {
+		if (request_local_catalog_handler)
+			request_local_catalog_handler(std::nullopt);
+	};
+}
+
+void ScreenRenderer::build_backup_review() {
+	using Message	= localization::MessageId;
+	const auto text = [this](Message m) {
+		return juce_text(localization.text(m));
+	};
+	const auto& stage  = *backup.pending_import_staging;
+	const auto& review = stage.validation;
+	if (backup.history && backup.history->selection
+		&& *backup.history->selection < backup.history->copies.size()) {
+		content->add_label(
+			local_copy_title(*backup.history, *backup.history->selection,
+							 localization),
+			40, panel_colour());
+	} else if (!stage.source_name.empty()) {
+		auto caption = juce_text(stage.source_name);
+		if (stage.archive_byte_count)
+			caption +=
+				juce_text("  ·  ")
+				+ localized_file_size(stage.archive_byte_count, localization);
+		content->add_label(caption, 40, panel_colour());
+	}
+	const bool enabled	   = !shell_operation_state.active();
+	const bool acknowledge = backup.awaiting_acknowledgement(session);
+	auto counts			   = catalog_counts(session, localization, &review);
+	if (backup.history)
+		counts.incoming_title = text(Message::BackupLocalIncoming);
+	content->add_catalog_counts(std::move(counts));
+	content->mark_last_row(GuideTarget::Review);
+	if (backup.empty_replacement_warning(session))
+		content->add_label(text(Message::BackupEmptyReplacement), 54,
+						   warning_panel_colour(), true);
+	if (review.runtime_files_excluded)
+		content->add_label(text(Message::BackupRuntimeFilesExcluded), 48,
+						   warning_panel_colour(), true);
+	if (review.defaults.settings != catalog::SettingsRecovery::None)
+		content->add_label(
+			text(review.defaults.settings == catalog::SettingsRecovery::Invalid
+					 ? Message::BackupKeepInvalidSettings
+					 : Message::BackupUseDefaultSettings),
+			48, warning_panel_colour());
+	if (review.load_status == persistence::CatalogLoadStatus::Degraded) {
+		content->add_label(text(Message::RecoveryDegradedImportConfirmation),
+						   48, warning_panel_colour(), true);
+		content->add_properties(backup_issues(session, localization, &review));
+	}
+	add_backup_details();
+	// A second tap in the warning's old position must never replace a
+	// catalog. Leave an explanation in that slot and keep the safe way out
+	// between it and the final decision.
+	if (acknowledge) {
+		auto& accept = content->add_button(
+			text(Message::AcknowledgeDegradedImport), 56, Icon::Warning);
+		mark_guide_target(accept, GuideTarget::AcknowledgeImport);
+		accept.setEnabled(enabled && review.import_allowed());
+		accept.onClick = [this] { confirm_staged_backup_import(); };
+	} else if (backup.warning_required(session)) {
+		content->add_label(text(Message::RecoveryDegradedImportAcknowledged),
+						   60, selected_colour(), true);
+	}
+	content->add_label(text(session.fatal() ? Message::BackupReviewUnavailable
+											: Message::BackupReviewReplace),
+					   54, panel_colour());
+	auto& keep =
+		content->add_button(text(session.fatal() ? Message::BackupCancelRecovery
+												 : Message::CancelStagedImport),
+							54, Icon::Back);
+	mark_guide_target(keep, GuideTarget::CancelImport);
+	keep.setEnabled(enabled);
+	keep.onClick = discard_staged_backup_import_handler;
+	if (acknowledge)
+		return;
+	auto& replace = content->add_button(
+		text(Message::ConfirmValidatedBackupReplacement), 56, Icon::Warning);
+	mark_guide_target(replace, GuideTarget::Replace);
+	replace.setEnabled(enabled && review.import_allowed());
+	replace.onClick = [this] { confirm_staged_backup_import(); };
 }
 
 void ScreenRenderer::build_backup_recovery_content() {
-	const bool mutation_allowed			   = !shell_operation_state.active();
-	const CatalogRecoveryUiSummary summary = make_recovery_ui_summary(session);
-	content->add_label(juce_text(recovery_summary(summary, localization)), 86,
-					   summary.fatal() || summary.degraded()
-						   ? warning_panel_colour()
-						   : panel_colour(),
-					   true);
-	content->add_label(
-		juce_text(recovery_counts_summary(summary, localization)), 72,
-		surface_colour(), true);
-	content->add_label(
-		juce_text(recovery_action_summary(summary.safe_actions, localization)),
-		62, panel_colour());
-	content->add_label(juce_text(localization.text(
-						   localization::MessageId::RecoveryZipWarning)),
-					   70, warning_panel_colour(), true);
-	if (session.degraded()) {
-		content->add_label(
-			juce_text(localization.text(
-				localization::MessageId::RecoveryDegradedBackupGuidance)),
-			82, warning_panel_colour(), true);
+	using Message	= localization::MessageId;
+	const auto text = [this](Message m) {
+		return juce_text(localization.text(m));
+	};
+	if (!feedback.backup_message.empty()) {
+		content->add_label(juce_text(feedback.backup_message), 46,
+						   feedback.backup_warning ? warning_panel_colour()
+												   : selected_colour(),
+						   true);
 	}
-	if (session.fatal()) {
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::RecoveryFatalGuidance)),
-						   82, warning_panel_colour(), true);
+	if (backup.pending_import_staging) {
+		build_backup_review();
+		return;
+	}
+	if (backup.history) {
+		build_local_catalogs();
+		return;
 	}
 
-	if (!feedback.backup_message.empty()) {
-		content->add_label(juce_text(feedback.backup_message), 66,
-						   accent_colour().withAlpha(0.34f), true);
+	const auto summary = make_recovery_ui_summary(session, false);
+	const bool safe	   = summary.startup_crash_safe_mode();
+	const bool paths   = session.paths.has_value();
+	const bool enabled =
+		!shell_operation_state.active() && !backup.picker_generation;
+	if (session.fatal()) {
+		const auto message = !paths ? Message::RecoveryNoFolder
+							 : session.interrupted_replacement_blocked()
+								 ? Message::RecoveryAmbiguous
+							 : safe ? Message::RecoverySafeMode
+									: Message::RecoveryOpenFailed;
+		content->add_label(text(message), 62, warning_panel_colour(), true);
+	} else {
+		content->add_catalog_counts(catalog_counts(session, localization));
+		if (session.previous_catalog_restored())
+			content->add_label(text(Message::RecoveryInterrupted), 56,
+							   warning_panel_colour(), true);
 	}
-	if (has_diagnostics(feedback.backup_diagnostics)) {
-		content->add_label(
-			juce_text(core_diagnostic_summary(feedback.backup_diagnostics)), 86,
-			warning_panel_colour(), true);
-	}
-	juce::Button& backup_button = content->add_button(
-		localization.text(localization::MessageId::BackupExportButton), 46);
-	backup_button.setEnabled(!session.fatal() && mutation_allowed);
-	backup_button.onClick	 = [this] { request_export_backup(); };
-	juce::Button& diagnostic = content->add_button(
-		localization.text(localization::MessageId::DiagnosticExportButton), 46);
-	diagnostic.setEnabled(session.paths.has_value() && mutation_allowed);
-	diagnostic.onClick	 = [this] { request_export_diagnostic_archive(); };
-	juce::Button& import = content->add_button(
-		localization.text(localization::MessageId::ImportBackupButton), 46);
-	import.setEnabled(session.paths.has_value() && mutation_allowed);
-	import.onClick = [this] { request_import_backup(); };
 	if (contains_action(summary.safe_actions,
 						RecoveryAction::RetryNormalLaunch)) {
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::RecoveryRetryGuidance)),
-						   78, warning_panel_colour(), true);
-		juce::Button& retry = content->add_button(
-			localization.text(localization::MessageId::RetryNormalLaunchButton),
-			46);
+		auto& retry = content->add_button(
+			text(Message::RetryNormalLaunchButton), 70, Icon::Retry,
+			text(Message::RecoveryRetryGuidance));
+		mark_guide_target(retry, GuideTarget::Retry);
 		retry.onClick = [this] { retry_normal_startup(); };
-		retry.setEnabled(mutation_allowed);
+		retry.setEnabled(enabled && paths);
 	}
-
-	if (backup.pending_import_staging) {
-		content->add_label(
-			juce_text(import_validation_summary(
-				backup.pending_import_staging->validation, localization)),
-			76, surface_colour(), true);
-		if (backup.pending_import_staging->validation
-				.explicit_warning_required()) {
-			content->add_label(
-				backup.pending_import_degraded_acknowledged
-					? localization.text(localization::MessageId::
-											RecoveryDegradedImportAcknowledged)
-					: localization.text(localization::MessageId::
-											RecoveryDegradedImportConfirmation),
-				78, warning_panel_colour(), true);
-		}
-		juce::Button& confirm = content->add_button(
-			backup.pending_import_staging->validation
-						.explicit_warning_required()
-					&& !backup.pending_import_degraded_acknowledged
-				? localization.text(
-					  localization::MessageId::AcknowledgeDegradedImport)
-				: localization.text(localization::MessageId::
-										ConfirmValidatedBackupReplacement),
-			48);
-		confirm.onClick = [this] { confirm_staged_backup_import(); };
-		confirm.setEnabled(mutation_allowed);
-		juce::Button& clear = content->add_button(
-			localization.text(localization::MessageId::CancelStagedImport), 42);
-		clear.onClick = [this] {
-			backup.pending_import_staging.reset();
-			backup.pending_import_degraded_acknowledged = false;
-			feedback.backup_message						= localization.text(
-				localization::MessageId::ValidatedStagedImportCleared);
+	const bool issues = session.degraded()
+						|| !feedback.backup_diagnostics.empty()
+						|| !session.repository.diagnostics.empty()
+						|| !session.load_result.diagnostics.empty()
+						|| !session.startup_diagnostics.empty();
+	if (!issues && backup.report.expanded && session.ready_for_browsing())
+		content->add_label(text(Message::RecoveryIssuesResolved), 52,
+						   selected_colour(), true);
+	if (issues) {
+		auto& report = content->add_button(
+			text(backup.report.expanded ? Message::RecoveryReportHide
+										: Message::RecoveryReportShow),
+			48, backup.report.expanded ? Icon::Up : Icon::Warning,
+			session.degraded() && !backup.report.expanded
+				? text(Message::RecoveryDegradedBackupGuidance)
+				: juce::String{});
+		mark_guide_target(report, GuideTarget::Report);
+		report.onClick = [this] {
+			backup.report = {.expanded = !backup.report.expanded};
 			refresh_all();
 		};
-		clear.setEnabled(mutation_allowed);
-	}
-
-	if (!summary.technical_details.empty()) {
-		content->add_label(
-			juce_text(localization.technical_information_heading()), 38,
-			panel_colour(), true);
-		std::string details;
-		const std::size_t max_entries =
-			std::min<std::size_t>(summary.technical_details.size(), 6U);
-		for (std::size_t index = 0; index < max_entries; ++index) {
-			if (!details.empty())
-				details += "\n";
-			details += summary.technical_details[index];
+		if (backup.report.expanded) {
+			if (session.degraded())
+				content->add_label(
+					text(Message::RecoveryDegradedBackupGuidance), 46,
+					warning_panel_colour());
+			content->add_properties(
+				backup_issues(session, localization, nullptr));
+			add_recovery_records();
+			add_backup_details();
 		}
-		content->add_label(juce_text(details), 124, panel_colour());
 	}
+	if (!paths)
+		return;
+	content->add_label(text(Message::RecoveryZipWarning), 42, panel_colour());
+	if (contains_action(summary.safe_actions,
+						RecoveryAction::ExportNormalBackup)) {
+		auto& save =
+			content->add_button(text(Message::BackupExportButton), 72,
+								Icon::Export, text(Message::BackupExportHint));
+		mark_guide_target(save, GuideTarget::Export);
+		save.onClick = [this] { request_export_backup(); };
+		save.setEnabled(enabled);
+	}
+	auto& restore =
+		content->add_button(text(Message::ImportBackupButton), 72, Icon::Import,
+							text(Message::BackupImportHint));
+	mark_guide_target(restore, GuideTarget::Import);
+	restore.onClick = [this] { request_import_backup(); };
+	restore.setEnabled(enabled);
+	auto& earlier =
+		content->add_button(text(Message::BackupLocalFind), 72, Icon::History,
+							text(Message::BackupLocalFindHint));
+	mark_guide_target(earlier, GuideTarget::FindLocal);
+	earlier.onClick = [this] {
+		if (request_local_catalog_handler)
+			request_local_catalog_handler(std::nullopt);
+	};
+	earlier.setEnabled(enabled);
+	auto& diagnostic =
+		content->add_button(text(Message::DiagnosticExportButton), 72,
+							Icon::Backup, text(Message::DiagnosticExportHint));
+	mark_guide_target(diagnostic, GuideTarget::Diagnostics);
+	diagnostic.onClick = [this] { request_export_diagnostic_archive(); };
+	diagnostic.setEnabled(enabled);
 }
 
 void ScreenRenderer::build_more_content() {
-	const bool mutation_allowed = !shell_operation_state.active();
-	content->add_label(
-		juce_text(localization.text(localization::MessageId::MoreDescription)),
-		82, panel_colour(), true);
-	juce::Button& maintenance = content->add_button(
-		localization.text(localization::MessageId::MoreOpenRecovery), 52);
+	using Message	= localization::MessageId;
+	const auto text = [this](Message id) {
+		return juce_text(localization.text(id));
+	};
+	const bool enabled = !shell_operation_state.active();
+	content->add_heading({.title = text(Message::MoreDescription)});
+	content->add_catalog_counts(catalog_counts(session, localization));
+	const bool attention = session.degraded();
+	auto& maintenance =
+		content->add_button(text(Message::MoreOpenRecovery), 84,
+							attention ? Icon::Warning : Icon::Backup,
+							text(attention ? Message::MoreDegradedGuidance
+										   : Message::MoreBackupHint));
+	mark_guide_target(maintenance, GuideTarget::Recovery);
 	maintenance.onClick = [this] {
 		select_root(RootDestination::BackupRecovery);
 	};
-	maintenance.setEnabled(mutation_allowed);
-	if (session.degraded()) {
-		content->add_label(juce_text(localization.text(
-							   localization::MessageId::MoreDegradedGuidance)),
-						   78, warning_panel_colour(), true);
-	}
-	content->add_label(
-		juce_text(localization.text(localization::MessageId::MoreScopeNote)),
-		82);
+	maintenance.setEnabled(enabled);
+	auto& guides =
+		content->add_button(text(Message::GuideIndex), 84, Icon::Help,
+							text(Message::MoreGuideHint));
+	guides.setEnabled(enabled);
+	guides.onClick = show_guides_handler;
+	auto& settings =
+		content->add_button(text(Message::SettingsTitle), 84, Icon::Settings,
+							juce_text(localization.settings_summary(
+								session.settings.default_currency,
+								session.settings.jpeg_export.quality)));
+	mark_guide_target(settings, GuideTarget::Settings);
+	settings.setEnabled(enabled && session.ready_for_browsing());
+	settings.onClick = [this] { select_root(RootDestination::Settings); };
+	content->add_label(text(Message::MoreScopeNote), 54, panel_colour());
 }
 }	 // namespace shuba::ui

@@ -18,7 +18,7 @@ namespace shuba::ui {
 	platform::CancellationToken& cancellation_token);
 [[nodiscard]] BackupImportReplacementSessionResult
 replace_session_with_staged_import(
-	const BackupImportReplacementSessionRequest& request,
+	BackupImportReplacementSessionRequest request,
 	platform::ProgressSink& progress_sink,
 	platform::CancellationToken& cancellation_token);
 [[nodiscard]] bool hard_delete_enabled_for_owner(

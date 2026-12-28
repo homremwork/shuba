@@ -453,6 +453,65 @@ TEST_CASE("B09 photo presence filters cover all internal edge states",
 	REQUIRE_FALSE(contains_id(broken_photo_ids, "item-jacket"));
 }
 
+TEST_CASE("Draft counts always match the rows returned by both searches",
+		  "[b09][search][filters]") {
+	using namespace shuba::catalog;
+	using shuba::domain::ItemStatus;
+	const auto fixture = make_search_fixture();
+	const auto& index  = fixture.index;
+	const std::vector<CatalogSearchFilters> catalog_filters{
+		{},
+		{.include_archived = true},
+		{.storage_unassigned_only = true},
+		{.storage_id = fixture.root_storage_id},
+		{.storage_id			 = fixture.root_storage_id,
+		 .include_nested_storage = false},
+		{.categories = {"footwear", "clothing"}},
+		{.statuses = {ItemStatus::Archived, ItemStatus::Draft}},
+		{.listed_only = true},
+		{.sold_only = true},
+		{.photo_presence = SearchPhotoPresenceFilter::HasPhotos},
+		{.photo_presence = SearchPhotoPresenceFilter::BrokenPhotos},
+		{.photo_presence = SearchPhotoPresenceFilter::NoPhotos}};
+	const std::vector<StorageSearchFilters> storage_filters{
+		{},
+		{.include_archived = true},
+		{.storage_types = {"BOX", "shelf"}},
+		{.parent_storage_id = fixture.root_storage_id},
+		{.parent_storage_id = fixture.root_storage_id,
+		 .include_archived	= true},
+		{.root_only = true},
+		{.photo_presence = SearchPhotoPresenceFilter::HasPhotos},
+		{.photo_presence = SearchPhotoPresenceFilter::BrokenPhotos},
+		{.photo_presence = SearchPhotoPresenceFilter::NoPhotos}};
+
+	for (const auto query : {"", "  ", "NEVER_MATCH", "nike", "ГЛАВНЫЙ",
+							 "зимняя", "прихожая", "winter", "42 BRand"}) {
+		CAPTURE(query);
+		for (const auto& filters : catalog_filters) {
+			for (bool browse_storages : {false, true}) {
+				const CatalogSearchOptions options{
+					.include_storage_results_for_empty_query = browse_storages,
+					.order = SearchOrder::RecentlyUpdated};
+				const auto rows =
+					search_catalog(index, query, filters, options);
+				const auto count =
+					count_catalog_matches(index, query, filters, options);
+				CHECK(count
+					  == rows.item_results.size()
+							 + rows.storage_results.size());
+				CHECK(count == rows.total_count);
+			}
+		}
+		for (const auto& filters : storage_filters) {
+			const auto rows	 = search_storages(index, query, filters);
+			const auto count = count_storage_matches(index, query, filters);
+			CHECK(count == rows.storage_results.size());
+			CHECK(count == rows.total_count);
+		}
+	}
+}
+
 TEST_CASE("B09 storage search applies storage-specific filters",
 		  "[b09][search][storages]") {
 	using namespace shuba::catalog;
@@ -477,4 +536,105 @@ TEST_CASE("B09 storage search applies storage-specific filters",
 		search_storages(fixture.index, "", parent_filter);
 	REQUIRE(storage_ids(child_results)
 			== std::vector<std::string>{"storage-shelf"});
+}
+
+TEST_CASE(
+	"B09 requested sort orders work independently of search ranking and "
+	"archive filters",
+	"[b09][search][order]") {
+	using namespace shuba::catalog;
+	auto fixture	  = make_search_fixture();
+	const auto browse = [&](SearchOrder order) {
+		return search_catalog(
+			fixture.index, "", {.include_archived = true},
+			{.include_storage_results_for_empty_query = true, .order = order});
+	};
+	const auto recent = browse(SearchOrder::RecentlyUpdated);
+	CHECK(item_ids(recent)
+		  == std::vector<std::string>{"item-archived", "item-boots",
+									  "item-jacket", "item-broken-photo",
+									  "item-mixed-photo", "item-nested-scarf",
+									  "item-active-archived-storage"});
+	CHECK(storage_ids(recent)
+		  == std::vector<std::string>{"storage-root", "storage-box",
+									  "storage-shelf", "storage-archived"});
+	auto reverse_items = item_ids(recent);
+	std::ranges::reverse(reverse_items);
+	CHECK(item_ids(browse(SearchOrder::OldestUpdated)) == reverse_items);
+	const auto names = browse(SearchOrder::Name);
+	CHECK(item_ids(names)
+		  == std::vector<std::string>{"item-active-archived-storage",
+									  "item-archived", "item-broken-photo",
+									  "item-mixed-photo", "item-boots",
+									  "item-jacket", "item-nested-scarf"});
+	CHECK(storage_ids(names)
+		  == std::vector<std::string>{"storage-archived", "storage-root",
+									  "storage-shelf", "storage-box"});
+	CHECK(storage_ids(
+			  search_storages(fixture.index, "", {.order = SearchOrder::Name}))
+		  == std::vector<std::string>{"storage-root", "storage-shelf",
+									  "storage-box"});
+	CHECK(storage_ids(search_storages(
+			  fixture.index, "",
+			  {.root_only = true, .order = SearchOrder::OldestUpdated}))
+		  == std::vector<std::string>{"storage-root"});
+	CHECK(item_ids(search_catalog(fixture.index, "photo", {},
+								  {.order = SearchOrder::OldestUpdated}))
+		  == std::vector<std::string>{"item-mixed-photo", "item-broken-photo"});
+	CHECK(search_catalog(fixture.index, "photo", {})
+		  == search_catalog(fixture.index, "photo", {},
+							{.order = SearchOrder::BestMatch}));
+}
+
+TEST_CASE(
+	"B09 every ordering breaks equivalent title and time ties by stable ID",
+	"[b09][search][order]") {
+	using namespace shuba::catalog;
+	using shuba::domain::ItemStatus;
+	const auto index =
+		build_search_index(build_catalog_repository(CatalogRepositoryInput{
+			.items = {make_item("z", "Ёлка", "Winter", std::nullopt,
+								ItemStatus::Draft, 20),
+					  make_item("a", "Елка", "Winter", std::nullopt,
+								ItemStatus::Draft, 20)}}));
+	for (const auto order :
+		 {SearchOrder::BestMatch, SearchOrder::RecentlyUpdated,
+		  SearchOrder::OldestUpdated, SearchOrder::Name}) {
+		CHECK(item_ids(search_catalog(index, "елка", {}, {.order = order}))
+			  == std::vector<std::string>{"a", "z"});
+	}
+}
+
+TEST_CASE(
+	"Nested storage lookup covers both ends of a wide sorted scope and "
+	"excludes another root",
+	"[b09][catalog][search]") {
+	using namespace shuba;
+	catalog::CatalogRepositoryInput input;
+	input.storages.push_back(make_storage("root", "Home", "flat"));
+	input.storages.push_back(make_storage("outside", "Office", "building"));
+	for (int i = 240; i >= 0; --i) {
+		const auto key = std::to_string(i);
+		input.storages.push_back(
+			make_storage("s-" + key, "Shelf", "storage", make_id("root")));
+		input.items.push_back(
+			make_item("i-" + key, "Coat", "Clothing", make_id("s-" + key)));
+	}
+	input.items.push_back(
+		make_item("other", "Coat", "Clothing", make_id("outside")));
+	input.items.push_back(
+		make_item("direct", "Coat", "Clothing", make_id("root")));
+	const auto index = catalog::build_search_index(
+		catalog::build_catalog_repository(std::move(input)));
+	const auto all =
+		catalog::search_catalog(index, "coat", {.storage_id = make_id("root")});
+	CHECK(all.item_results.size() == 242);
+	CHECK(std::ranges::none_of(all.item_results, [](const auto& item) {
+		return item.record_id.value() == "other";
+	}));
+	const auto direct = catalog::search_catalog(
+		index, "coat",
+		{.storage_id = make_id("root"), .include_nested_storage = false});
+	REQUIRE(direct.item_results.size() == 1);
+	CHECK(direct.item_results.front().record_id.value() == "direct");
 }

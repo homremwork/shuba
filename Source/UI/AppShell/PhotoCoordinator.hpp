@@ -4,6 +4,7 @@
 #include "Core/Clock.hpp"
 #include "Core/Identifier.hpp"
 #include "Core/OperationGate.hpp"
+#include "Localization/MessageId.hpp"
 #include "Platform/PlatformServices.hpp"
 #include "UI/AppShell/OperationRunner.hpp"
 #include "UI/AppShell/State.hpp"
@@ -44,6 +45,8 @@ public:
 		platform::SourceImageDecodeService& source_decode_service;
 		platform::JpegExportService& jpeg_export_service;
 		platform::InternalPhotoCodec& internal_photo_codec;
+		// Aggregate initialization requires this reference.
+		// cppcheck-suppress uninitMemberVarNoCtor
 		platform::ProgressCollector& progress_events;
 		platform::CancellationToken& cancellation_token;
 		OperationRunner& shell_operation_runner;
@@ -78,9 +81,7 @@ public:
 		const core::StableIdentifier& photo_id);
 	void confirm_delete_photo(const core::StableIdentifier& photo_id);
 	void cancel_delete_photo_confirmation();
-	void apply_photo_edit_result(
-		EntityEditResult result,
-		const core::StableIdentifier& selected_photo_id);
+	void request_set_main_photo(const core::StableIdentifier& photo_id);
 	void cleanup_item_pending_photos();
 	void cleanup_storage_pending_photos();
 	void remove_item_pending_photo(std::size_t pending_photo_index);
@@ -92,6 +93,32 @@ private:
 		Storage,
 	};
 
+	struct PickerVisit final {
+		std::uint64_t generation{};
+		RootDestination destination{};
+		std::optional<core::StableIdentifier> catalog_id;
+		std::optional<domain::PhotoOwner> owner;
+		std::optional<core::StableIdentifier> photo_id;
+
+		friend bool operator==(const PickerVisit&,
+							   const PickerVisit&) = default;
+	};
+	using SelectedSources = std::vector<platform::ContentSourceDescriptor>;
+	[[nodiscard]] PickerVisit picker_visit() const;
+	[[nodiscard]] bool finish_picker(const PickerVisit& visit);
+	void select_photos(localization::MessageId prompt,
+					   std::function<void(SelectedSources)> selected);
+	void submit_direct_import(const domain::PhotoOwner& owner,
+							  SelectedSources sources);
+	void submit_pending_import(PendingPhotoDraftTarget target,
+							   SelectedSources sources);
+
+	void submit_photo_edit(
+		ShellOperationJobType type, const core::StableIdentifier& photo_id,
+		std::optional<core::StableIdentifier> next_photo_id = {});
+	void apply_photo_edit_result(
+		EntityEditResult result,
+		const core::StableIdentifier& selected_photo_id);
 	void request_add_pending_photos(PendingPhotoDraftTarget target);
 	void apply_pending_photo_staging_result(PendingPhotoStagingResult result,
 											PendingPhotoDraftTarget target);
@@ -108,9 +135,10 @@ private:
 	void remove_pending_photo(std::vector<PendingPhotoSource>& pending_photos,
 							  ManagedPhotoDeckState& photo_deck,
 							  std::size_t pending_photo_index);
-	void apply_photo_import_result(PhotoImportSessionResult result);
+	void apply_photo_import_result(PhotoImportSessionResult result,
+								   const domain::PhotoOwner& owner);
 	void apply_photo_delete_result(
-		EntityEditResult result,
+		EntityEditResult result, core::StableIdentifier deleted_photo_id,
 		std::optional<core::StableIdentifier> next_photo_id);
 	void refresh_all();
 

@@ -1,8 +1,10 @@
 #include "UI/Session/PhotoSession.hpp"
 
 #include "Catalog/CatalogRepository.hpp"
+#include "Catalog/PhotoMediaFiles.hpp"
 #include "Persistence/CatalogStorage.hpp"
 #include "Persistence/MetadataSchema.hpp"
+#include "UI/Session/CatalogStartupSession.hpp"
 #include "UI/Session/EntityEditSession.hpp"
 
 #include <algorithm>
@@ -19,7 +21,6 @@
 
 namespace shuba::ui {
 namespace {
-using shuba::catalog::CatalogMediaSnapshot;
 using shuba::core::Diagnostic;
 using shuba::core::DiagnosticSeverity;
 using shuba::core::OperationResultCategory;
@@ -79,54 +80,6 @@ void append_edit_diagnostics(EntityEditResult& result,
 		append_edit_diagnostic(result, entity_diagnostic_from_core(diagnostic));
 }
 
-[[nodiscard]] CatalogMediaSnapshot scan_photo_media(
-	const std::filesystem::path& active_catalog_root,
-	std::vector<Diagnostic>& diagnostics) {
-	CatalogMediaSnapshot snapshot;
-	const std::filesystem::path media_directory =
-		active_catalog_root
-		/ std::filesystem::path{
-			std::string{persistence::photo_media_directory_path}};
-
-	std::error_code error;
-	const bool exists = std::filesystem::exists(media_directory, error);
-	if (error) {
-		snapshot.complete_scan_available = false;
-		diagnostics.push_back(make_diagnostic(
-			DiagnosticSeverity::DegradedLoad, "media_scan_unavailable",
-			"Photo media directory status could not be checked.",
-			error.message()));
-		return snapshot;
-	}
-	if (!exists)
-		return snapshot;
-
-	std::filesystem::directory_iterator iterator{media_directory, error};
-	if (error) {
-		snapshot.complete_scan_available = false;
-		diagnostics.push_back(make_diagnostic(
-			DiagnosticSeverity::DegradedLoad, "media_scan_unavailable",
-			"Photo media directory could not be scanned.", error.message()));
-		return snapshot;
-	}
-
-	for (const std::filesystem::directory_entry& entry : iterator) {
-		error.clear();
-		if (!entry.is_regular_file(error) || error)
-			continue;
-
-		std::filesystem::path relative_path =
-			std::filesystem::path{
-				std::string{persistence::photo_media_directory_path}}
-			/ entry.path().filename();
-		snapshot.readable_photo_media_files.push_back(
-			relative_path.generic_string());
-	}
-
-	std::ranges::sort(snapshot.readable_photo_media_files);
-	return snapshot;
-}
-
 [[nodiscard]] std::filesystem::path active_catalog_root_for_edit(
 	const EntityEditRequest& request) {
 	if (request.active_catalog_root_override)
@@ -148,27 +101,10 @@ void append_edit_diagnostics(EntityEditResult& result,
 [[nodiscard]] CatalogSessionState rebuild_photo_session(
 	CatalogSessionState session, std::vector<persistence::PhotoEnvelope> photos,
 	const std::filesystem::path& active_catalog_root) {
-	session.load_result.photos = persistence::PhotoTableLoadResult{
-		.records = photos,
-		.summary = persistence::JsonlFileSummary{
-			.path			  = std::string{persistence::photos_data_file_path},
-			.accepted_records = static_cast<std::uint64_t>(photos.size())}};
-	session.load_result.diagnostics.clear();
-	CatalogMediaSnapshot media =
-		scan_photo_media(active_catalog_root, session.startup_diagnostics);
-	const bool media_scan_degraded = !media.complete_scan_available;
-	session.repository =
-		catalog::build_catalog_repository(catalog::CatalogRepositoryInput{
-			.items	  = session.load_result.items.records,
-			.storages = session.load_result.storages.records,
-			.photos	  = std::move(photos),
-			.media	  = std::move(media)});
-	session.search_index = catalog::build_search_index(session.repository);
-	session.load_status =
-		session.repository.diagnostics.empty() && !media_scan_degraded
-			? persistence::CatalogLoadStatus::Normal
-			: persistence::CatalogLoadStatus::Degraded;
-	session.load_result.load_status = session.load_status;
+	session.load_result.photos.records = std::move(photos);
+	session.load_result.photos.summary.accepted_records =
+		session.load_result.photos.records.size();
+	refresh_catalog_after_commit(session, active_catalog_root);
 	return session;
 }
 
@@ -187,41 +123,6 @@ void append_edit_diagnostics(EntityEditResult& result,
 		"photo_delete_orphan_media_left",
 		"Photo metadata was deleted, but app-private media cleanup failed.",
 		media_path.string() + ": " + std::move(details));
-}
-
-[[nodiscard]] std::optional<EntityEditDiagnostic> cleanup_deleted_photo_media(
-	const std::filesystem::path& media_path) {
-	std::error_code status_error;
-	const bool path_exists = std::filesystem::exists(media_path, status_error);
-	if (status_error) {
-		return photo_media_cleanup_warning(
-			media_path, "status check failed: " + status_error.message());
-	}
-	if (!path_exists)
-		return std::nullopt;
-
-	status_error.clear();
-	const bool regular_file =
-		std::filesystem::is_regular_file(media_path, status_error);
-	if (status_error) {
-		return photo_media_cleanup_warning(
-			media_path, "file type check failed: " + status_error.message());
-	}
-	if (!regular_file) {
-		return photo_media_cleanup_warning(
-			media_path,
-			"expected a regular internal photo media file at cleanup time");
-	}
-
-	std::error_code media_error;
-	const bool removed = std::filesystem::remove(media_path, media_error);
-	if (media_error) {
-		return photo_media_cleanup_warning(
-			media_path, "remove failed: " + media_error.message());
-	}
-	if (!removed)
-		return photo_media_cleanup_warning(media_path, "file was not removed");
-	return std::nullopt;
 }
 
 [[nodiscard]] std::optional<EntityEditDiagnostic>
@@ -298,10 +199,14 @@ void append_cleanup_diagnostic(PendingPhotoCleanupResult& result,
 }
 
 [[nodiscard]] std::optional<Diagnostic> validate_photos_jsonl_text(
-	std::string_view text, std::string code, std::string message) {
+	std::string_view text,
+	std::span<const persistence::QuarantineEntry> retained, std::size_t count,
+	std::string code, std::string message) {
 	persistence::PhotoTableLoadResult loaded =
 		persistence::load_photo_jsonl(text);
-	if (loaded.summary.rejected_lines == 0U)
+	if (loaded.records.size() == count
+		&& persistence::matches_retained_quarantine(loaded.quarantine_entries,
+													retained, count))
 		return std::nullopt;
 	return make_diagnostic(
 		DiagnosticSeverity::WriteBlockingError, std::move(code),
@@ -488,13 +393,28 @@ void apply_pending_main_photo_selection(
 }
 
 [[nodiscard]] ReadyPendingPhotoImportSources ready_pending_photo_import_sources(
-	std::span<const PendingPhotoSource> pending_sources) {
+	std::span<PendingPhotoSource> pending_sources,
+	const CatalogSessionState& session) {
 	ReadyPendingPhotoImportSources result;
 	for (std::size_t index = 0; index < pending_sources.size(); ++index) {
-		const PendingPhotoSource& pending_source = pending_sources[index];
+		auto& pending_source = pending_sources[index];
 		if (!pending_source.ready_for_import())
 			continue;
 
+		if (!session.paths || !pending_source.staged_path
+			|| pending_source.staged_source->kind
+				   != platform::PlatformContentHandleKind::LocalFile
+			|| pending_source.staged_source->local_path
+				   != *pending_source.staged_path
+			|| !catalog::is_staged_photo(*session.paths,
+										 *pending_source.staged_path)) {
+			pending_source.status = PendingPhotoStatus::Failed;
+			pending_source.diagnostics.push_back(make_diagnostic(
+				DiagnosticSeverity::RecoverableWarning,
+				"pending_photo_source_changed",
+				"The private copy of this photo is missing or unsafe."));
+			continue;
+		}
 		result.sources.push_back(*pending_source.staged_source);
 		result.pending_source_indexes.push_back(index);
 	}
@@ -569,8 +489,10 @@ void mark_pending_photo_sources_consumed(
 	EntityEditResult& result, const EntityEditRequest& request,
 	std::span<const persistence::PhotoEnvelope> candidate_photos,
 	const std::filesystem::path& active_catalog_root) {
+	const auto& retained =
+		request.current_session.load_result.photos.quarantine_entries;
 	persistence::JsonTextWriteResult photo_text =
-		persistence::write_photo_jsonl(candidate_photos);
+		persistence::write_photo_jsonl(candidate_photos, retained);
 	if (!photo_text.succeeded()) {
 		append_edit_diagnostics(result, photo_text.diagnostics);
 		return make_entity_diagnostic(
@@ -588,9 +510,10 @@ void mark_pending_photo_sources_consumed(
 				.committed_at		  = request.clock.now(),
 				.operation_id = request.identifiers.next_operation_identifier(),
 				.validator =
-					[](std::string_view text) {
+					[&retained,
+					 count = candidate_photos.size()](std::string_view text) {
 		return validate_photos_jsonl_text(
-			text, "photos_jsonl_validation_failed",
+			text, retained, count, "photos_jsonl_validation_failed",
 			"Photo metadata JSONL did not validate before replacement.");
 	},
 				.create_previous_copy = request.create_previous_copy});
@@ -734,7 +657,6 @@ EntityEditResult set_main_photo_in_session(
 	std::vector<persistence::PhotoEnvelope> candidate_photos =
 		request.current_session.repository.photos;
 	std::vector<domain::PhotoRecord> photo_records;
-	photo_records.reserve(candidate_photos.size());
 	for (const persistence::PhotoEnvelope& photo : candidate_photos) {
 		if (photo.record.owner_type == selected_owner.type
 			&& photo.record.owner_id == selected_owner.id) {
@@ -753,22 +675,19 @@ EntityEditResult set_main_photo_in_session(
 		return result;
 	}
 
+	// Selection only changes the flags. Both passes visit this owner's
+	// photos in the same order, including when other albums are interleaved.
+	auto updated = photo_records.cbegin();
 	bool changed = false;
 	for (persistence::PhotoEnvelope& candidate : candidate_photos) {
 		if (candidate.record.owner_type != selected_owner.type
 			|| candidate.record.owner_id != selected_owner.id) {
 			continue;
 		}
-		const std::vector<domain::PhotoRecord>::const_iterator updated =
-			std::ranges::find_if(photo_records,
-								 [&](const domain::PhotoRecord& photo) {
-			return photo.id == candidate.record.id;
-		});
-		if (updated == photo_records.end())
-			continue;
 		if (candidate.record.is_main != updated->is_main)
 			changed = true;
 		candidate.record.is_main = updated->is_main;
+		++updated;
 	}
 	if (!changed) {
 		result.saved_record_id = photo_id;
@@ -843,10 +762,10 @@ EntityEditResult delete_photo_in_session(
 
 	const std::filesystem::path media_path =
 		internal_photo_media_path(active_catalog_root, photo_id);
-	if (std::optional<EntityEditDiagnostic> diagnostic =
-			cleanup_deleted_photo_media(media_path)) {
-		append_edit_diagnostic(result, std::move(*diagnostic));
-	}
+	if (const auto error =
+			catalog::remove_photo_file(active_catalog_root, media_path))
+		append_edit_diagnostic(
+			result, photo_media_cleanup_warning(media_path, error.message()));
 
 	result.session =
 		rebuild_photo_session(request.current_session,
@@ -910,12 +829,8 @@ PhotoImportSessionResult import_photos_into_session(
 			.paths		   = std::move(paths),
 			.owner		   = request.owner,
 			.sources	   = request.sources,
-			.photo_table_validator =
-				[](std::string_view text) {
-		return validate_photos_jsonl_text(
-			text, "photos_jsonl_validation_failed",
-			"Photo metadata JSONL did not validate before replacement.");
-	},
+			.retained_quarantine =
+				request.current_session.load_result.photos.quarantine_entries,
 			.create_previous_copy = request.create_previous_copy},
 		progress_sink, cancellation_token);
 	result.category			  = result.summary.category;
@@ -930,14 +845,80 @@ PhotoImportSessionResult import_photos_into_session(
 	return result;
 }
 
+namespace {
+// Item and storage saves have the same photo lifecycle. Retain every draft
+// source on validation warnings and failed commits. Once the owner is saved,
+// consume only ready sources and release temporary copies on the worker.
+template<typename SaveResult, typename SaveRequest>
+void finish_photo_save(SaveResult& result, const SaveRequest& request,
+					   domain::PhotoOwnerType owner_type,
+					   platform::ProgressSink& progress_sink,
+					   platform::CancellationToken& cancellation_token) {
+	if (!result.save_result.succeeded()
+		|| !result.save_result.saved_record_id) {
+		result.session				 = result.save_result.session;
+		result.import_result.session = result.session;
+		return;
+	}
+	auto pending_import_sources = ready_pending_photo_import_sources(
+		result.pending_sources, request.current_session);
+	if (pending_import_sources.sources.empty()) {
+		result.session				 = result.save_result.session;
+		result.import_result.session = result.session;
+		if (std::ranges::any_of(result.pending_sources, [](const auto& source) {
+			return source.staged_path.has_value();
+		})) {
+			result.cleanup_attempted = true;
+			result.cleanup_result	 = cleanup_pending_photo_sources(
+				   result.pending_sources, request.current_session);
+		}
+		return;
+	}
+	result.import_attempted = true;
+	result.import_result	= import_photos_into_session(
+		   PhotoImportSessionRequest{
+			   .current_session		= result.save_result.session,
+			   .identifiers			= request.identifiers,
+			   .clock				= request.clock,
+			   .operation_gate		= request.operation_gate,
+			   .staging_service		= request.staging_service,
+			   .fingerprint_service = request.fingerprint_service,
+			   .decode_service		= request.decode_service,
+			   .photo_codec			= request.photo_codec,
+			   .owner =
+				   domain::PhotoOwner{.type = owner_type,
+									  .id	= *result.save_result.saved_record_id},
+			   .sources = std::move(pending_import_sources.sources),
+			   .active_catalog_root_override =
+				   request.active_catalog_root_override,
+			   .create_previous_copy = request.create_previous_copy},
+		   progress_sink, cancellation_token);
+	result.session = result.import_result.session;
+	apply_pending_main_photo_selection(
+		result,
+		EntityEditRequest{.current_session = result.session,
+						  .identifiers	   = request.identifiers,
+						  .clock		   = request.clock,
+						  .active_catalog_root_override =
+							  request.active_catalog_root_override,
+						  .create_previous_copy = request.create_previous_copy},
+		pending_import_sources.pending_source_indexes,
+		request.main_pending_source_index);
+
+	mark_pending_photo_sources_consumed(
+		result.pending_sources, pending_import_sources.pending_source_indexes);
+	result.cleanup_attempted = true;
+	result.cleanup_result	 = cleanup_pending_photo_sources(
+		   result.pending_sources, request.current_session);
+}
+}	 // namespace
+
 ItemSaveWithPendingPhotosResult save_item_draft_and_import_pending_photos(
 	const ItemSaveWithPendingPhotosRequest& request,
 	platform::ProgressSink& progress_sink,
 	platform::CancellationToken& cancellation_token) {
-	ItemSaveWithPendingPhotosResult result{
-		.session		 = request.current_session,
-		.pending_sources = request.pending_sources};
-	result.import_result.session = request.current_session;
+	ItemSaveWithPendingPhotosResult result{.pending_sources =
+											   request.pending_sources};
 
 	ItemDraft draft = request.draft;
 	draft.pending_photo_import_planned =
@@ -950,55 +931,8 @@ ItemSaveWithPendingPhotosResult save_item_draft_and_import_pending_photos(
 							  request.active_catalog_root_override,
 						  .create_previous_copy = request.create_previous_copy},
 		draft);
-	result.session				 = result.save_result.session;
-	result.import_result.session = result.session;
-	if (result.save_result.warning_acknowledgement_required
-		|| result.save_result.failed()
-		|| !result.save_result.saved_record_id.has_value()) {
-		return result;
-	}
-
-	ReadyPendingPhotoImportSources pending_import_sources =
-		ready_pending_photo_import_sources(result.pending_sources);
-	if (pending_import_sources.sources.empty())
-		return result;
-
-	result.import_attempted = true;
-	result.import_result	= import_photos_into_session(
-		PhotoImportSessionRequest{
-			.current_session	 = result.save_result.session,
-			.identifiers		 = request.identifiers,
-			.clock				 = request.clock,
-			.operation_gate		 = request.operation_gate,
-			.staging_service	 = request.staging_service,
-			.fingerprint_service = request.fingerprint_service,
-			.decode_service		 = request.decode_service,
-			.photo_codec		 = request.photo_codec,
-			.owner =
-				domain::PhotoOwner{.type = domain::PhotoOwnerType::Item,
-								   .id	 = *result.save_result.saved_record_id},
-			.sources = std::move(pending_import_sources.sources),
-			.active_catalog_root_override =
-				request.active_catalog_root_override,
-			.create_previous_copy = request.create_previous_copy},
-		progress_sink, cancellation_token);
-	result.session = result.import_result.session;
-	apply_pending_main_photo_selection(
-		result,
-		EntityEditRequest{.current_session = result.session,
-						  .identifiers	   = request.identifiers,
-						  .clock		   = request.clock,
-						  .active_catalog_root_override =
-							  request.active_catalog_root_override,
-						  .create_previous_copy = request.create_previous_copy},
-		pending_import_sources.pending_source_indexes,
-		request.main_pending_source_index);
-
-	mark_pending_photo_sources_consumed(
-		result.pending_sources, pending_import_sources.pending_source_indexes);
-	result.cleanup_attempted = true;
-	result.cleanup_result =
-		cleanup_pending_photo_sources(result.pending_sources);
+	finish_photo_save(result, request, domain::PhotoOwnerType::Item,
+					  progress_sink, cancellation_token);
 	return result;
 }
 
@@ -1006,10 +940,8 @@ StorageSaveWithPendingPhotosResult save_storage_draft_and_import_pending_photos(
 	const StorageSaveWithPendingPhotosRequest& request,
 	platform::ProgressSink& progress_sink,
 	platform::CancellationToken& cancellation_token) {
-	StorageSaveWithPendingPhotosResult result{
-		.session		 = request.current_session,
-		.pending_sources = request.pending_sources};
-	result.import_result.session = request.current_session;
+	StorageSaveWithPendingPhotosResult result{.pending_sources =
+												  request.pending_sources};
 
 	result.save_result = save_storage_draft(
 		EntityEditRequest{.current_session = request.current_session,
@@ -1019,55 +951,8 @@ StorageSaveWithPendingPhotosResult save_storage_draft_and_import_pending_photos(
 							  request.active_catalog_root_override,
 						  .create_previous_copy = request.create_previous_copy},
 		request.draft);
-	result.session				 = result.save_result.session;
-	result.import_result.session = result.session;
-	if (result.save_result.warning_acknowledgement_required
-		|| result.save_result.failed()
-		|| !result.save_result.saved_record_id.has_value()) {
-		return result;
-	}
-
-	ReadyPendingPhotoImportSources pending_import_sources =
-		ready_pending_photo_import_sources(result.pending_sources);
-	if (pending_import_sources.sources.empty())
-		return result;
-
-	result.import_attempted = true;
-	result.import_result	= import_photos_into_session(
-		PhotoImportSessionRequest{
-			.current_session	 = result.save_result.session,
-			.identifiers		 = request.identifiers,
-			.clock				 = request.clock,
-			.operation_gate		 = request.operation_gate,
-			.staging_service	 = request.staging_service,
-			.fingerprint_service = request.fingerprint_service,
-			.decode_service		 = request.decode_service,
-			.photo_codec		 = request.photo_codec,
-			.owner =
-				domain::PhotoOwner{.type = domain::PhotoOwnerType::Storage,
-								   .id	 = *result.save_result.saved_record_id},
-			.sources = std::move(pending_import_sources.sources),
-			.active_catalog_root_override =
-				request.active_catalog_root_override,
-			.create_previous_copy = request.create_previous_copy},
-		progress_sink, cancellation_token);
-	result.session = result.import_result.session;
-	apply_pending_main_photo_selection(
-		result,
-		EntityEditRequest{.current_session = result.session,
-						  .identifiers	   = request.identifiers,
-						  .clock		   = request.clock,
-						  .active_catalog_root_override =
-							  request.active_catalog_root_override,
-						  .create_previous_copy = request.create_previous_copy},
-		pending_import_sources.pending_source_indexes,
-		request.main_pending_source_index);
-
-	mark_pending_photo_sources_consumed(
-		result.pending_sources, pending_import_sources.pending_source_indexes);
-	result.cleanup_attempted = true;
-	result.cleanup_result =
-		cleanup_pending_photo_sources(result.pending_sources);
+	finish_photo_save(result, request, domain::PhotoOwnerType::Storage,
+					  progress_sink, cancellation_token);
 	return result;
 }
 
@@ -1140,15 +1025,10 @@ PendingPhotoStagingResult stage_pending_photos_for_session(
 		const std::string staged_name = platform::make_staged_content_file_name(
 			"pending-photo-source", operation.context().operation_id,
 			index + 1U, pending_source.display_name);
-		platform::PlatformValueResult<platform::StagedContent> staged =
-			request.staging_service.stage_content(
-				platform::ContentStagingRequest{
-					.source = source,
-					.target_directory =
-						request.current_session.paths->staged_content_root,
-					.target_file_name			= staged_name,
-					.allow_no_copy_optimization = false},
-				operation.context(), progress_sink, cancellation_token);
+		auto staged = catalog::stage_photo_copy(
+			*request.current_session.paths, request.staging_service, source,
+			staged_name, operation.context(), progress_sink,
+			cancellation_token);
 		if (!staged.succeeded()) {
 			if (staged.was_user_cancelled()) {
 				pending_source.status = PendingPhotoStatus::Cancelled;
@@ -1175,6 +1055,11 @@ PendingPhotoStagingResult stage_pending_photos_for_session(
 					.source_path = staged.value->staged_path},
 				operation.context(), progress_sink, cancellation_token);
 		if (fingerprint.was_user_cancelled()) {
+			auto cleanup = cleanup_pending_photo_sources(
+				{&pending_source, 1}, request.current_session);
+			result.diagnostics.insert(result.diagnostics.end(),
+									  cleanup.diagnostics.begin(),
+									  cleanup.diagnostics.end());
 			pending_source.status = PendingPhotoStatus::Cancelled;
 			result.sources.push_back(std::move(pending_source));
 			break;
@@ -1218,15 +1103,23 @@ PendingPhotoStagingResult stage_pending_photos_for_session(
 }
 
 PendingPhotoCleanupResult cleanup_pending_photo_sources(
-	std::vector<PendingPhotoSource>& pending_sources) {
+	std::span<PendingPhotoSource> pending_sources,
+	const CatalogSessionState& session) {
 	PendingPhotoCleanupResult result;
 	for (PendingPhotoSource& pending_source : pending_sources) {
 		if (!pending_source.staged_path.has_value())
 			continue;
 
 		++result.cleanup_attempt_count;
-		std::error_code error;
-		std::filesystem::remove(*pending_source.staged_path, error);
+		const auto error =
+			session.paths && pending_source.staged_source
+					&& pending_source.staged_source->kind
+						   == platform::PlatformContentHandleKind::LocalFile
+					&& pending_source.staged_source->local_path
+						   == *pending_source.staged_path
+				? catalog::remove_staged_photo(*session.paths,
+											   *pending_source.staged_path)
+				: std::make_error_code(std::errc::invalid_argument);
 		if (error) {
 			++result.failure_count;
 			append_cleanup_diagnostic(

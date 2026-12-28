@@ -1,51 +1,21 @@
 #include "Platform/JuceZipArchive.hpp"
 #include "Platform/LinuxFakes.hpp"
+#include "TemporaryDirectory.hpp"
 #include "UI/Session/BackupRecoverySession.hpp"
 #include "UI/Session/CatalogStartupSession.hpp"
 #include "UI/Session/EntityEditSession.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <optional>
 #include <sstream>
 #include <string>
 #include <string_view>
-#include <system_error>
 
 namespace {
-class TemporaryDirectory final {
-public:
-	explicit TemporaryDirectory(std::string leaf_prefix)
-		: path_value(std::filesystem::temp_directory_path()
-					 / (std::move(leaf_prefix) + "-"
-						+ std::to_string(std::chrono::steady_clock::now()
-											 .time_since_epoch()
-											 .count()))) {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-		std::filesystem::create_directories(path_value);
-	}
-
-	TemporaryDirectory(const TemporaryDirectory&)				 = delete;
-	TemporaryDirectory& operator=(const TemporaryDirectory&)	 = delete;
-	TemporaryDirectory(TemporaryDirectory&&) noexcept			 = delete;
-	TemporaryDirectory& operator=(TemporaryDirectory&&) noexcept = delete;
-
-	~TemporaryDirectory() {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-	}
-
-	[[nodiscard]] const std::filesystem::path& path() const noexcept {
-		return path_value;
-	}
-
-private:
-	std::filesystem::path path_value;
-};
+using shuba::test_support::TemporaryDirectory;
 
 [[nodiscard]] shuba::core::StableIdentifier make_id(std::string text) {
 	std::optional<shuba::core::StableIdentifier> identifier =
@@ -312,4 +282,140 @@ TEST_CASE(
 	REQUIRE(read_text(session.paths->active_catalog_root / "data/items.jsonl")
 				.find("Fatal replacement item")
 			!= std::string::npos);
+}
+
+TEST_CASE("A confirmed partial import opens immediately and on the next launch",
+		  "[b20][backup][partial]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	B20Harness harness;
+	auto original	  = harness.initialize_empty();
+	const auto active = original.paths->active_catalog_root;
+	const auto staged =
+		original.paths->operation_tmp_root / "import-staging" / "partial";
+	const auto incoming = make_id("catalog-partial");
+	write_catalog_files(staged, incoming, "keep-me", "Present");
+	bool keep_item = true;
+	bool invalid   = false;
+	SECTION("missing settings") {
+		fs::remove(staged / "settings.json");
+	}
+	SECTION("invalid settings are kept as diagnostic evidence") {
+		invalid = true;
+		write_text(staged / "settings.json", "{truncated");
+	}
+	SECTION("missing storage and photo lists") {
+		fs::remove(staged / "data/storages.jsonl");
+		fs::remove(staged / "data/photos.jsonl");
+	}
+	SECTION("only the manifest is readable") {
+		keep_item = false;
+		fs::remove(staged / "settings.json");
+		fs::remove_all(staged / "data");
+	}
+	const auto review =
+		catalog::validate_staged_catalog(staged, harness.clock.now());
+	REQUIRE(review.import_allowed());
+	REQUIRE(review.explicit_warning_required());
+	const auto replace = [&](bool acknowledge) {
+		return ui::replace_session_with_staged_import(
+			{.current_session			= original,
+			 .identifiers				= harness.identifiers,
+			 .clock						= harness.clock,
+			 .operation_gate			= harness.gate,
+			 .staged_catalog_root		= staged,
+			 .replacement_confirmed		= true,
+			 .degraded_import_confirmed = acknowledge,
+			 .reviewed_catalog			= review.review_summary()},
+			harness.progress, harness.cancellation);
+	};
+	REQUIRE_FALSE(replace(false).succeeded());
+	CHECK(read_text(active / "manifest.json")
+			  .contains(original.catalog_id->value()));
+	const auto result = replace(true);
+	INFO(
+		"Confirmation should load the selected data without reviving the "
+		"previous session.");
+	REQUIRE(result.succeeded());
+	CHECK(result.session.ready_for_browsing());
+	CHECK(result.session.catalog_id == incoming);
+	CHECK(result.session.repository.items.size() == (keep_item ? 1U : 0U));
+	auto reopened = load_empty_session(harness.path_provider,
+									   harness.identifiers, harness.clock);
+	CHECK(reopened.ready_for_browsing());
+	CHECK(reopened.catalog_id == incoming);
+	CHECK(reopened.repository.items.size() == (keep_item ? 1U : 0U));
+	for (const auto* name : {"settings.json", "data/items.jsonl",
+							 "data/storages.jsonl", "data/photos.jsonl"})
+		CHECK(fs::is_regular_file(active / name));
+	if (invalid)
+		CHECK(read_text(active / "recovery/quarantine/settings.invalid.json")
+			  == "{truncated");
+}
+
+TEST_CASE(
+	"A rejected or cancelled safe mode replacement preserves recovery evidence",
+	"[b20][backup][safe]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	B20Harness harness;
+	auto session	  = harness.initialize_empty();
+	const auto active = session.paths->active_catalog_root;
+	const auto work	  = session.paths->operation_tmp_root;
+	const auto staged = work / "import-staging" / "incoming";
+	write_catalog_files(staged, make_id("incoming"), "coat", "Coat");
+	write_text(work / "previous-run.tmp", "previous run");
+	write_text(active / "tmp" / "evidence", "temp evidence");
+	session.source		= ui::CatalogSessionStartupSource::StartupCrashSafeMode;
+	session.load_status = persistence::CatalogLoadStatus::Fatal;
+	bool confirm		= false;
+	SECTION("no confirmation") {}
+	SECTION("invalid incoming catalog") {
+		confirm = true;
+		write_text(staged / "manifest.json", "{broken");
+	}
+	SECTION("operation cancelled") {
+		confirm = true;
+		harness.cancellation.request_cancellation();
+	}
+	auto result = ui::replace_session_with_staged_import(
+		{.current_session		= session,
+		 .identifiers			= harness.identifiers,
+		 .clock					= harness.clock,
+		 .operation_gate		= harness.gate,
+		 .staged_catalog_root	= staged,
+		 .replacement_confirmed = confirm},
+		harness.progress, harness.cancellation);
+	REQUIRE_FALSE(result.succeeded());
+	CHECK(fs::is_regular_file(work / "previous-run.tmp"));
+	CHECK(fs::is_regular_file(active / "tmp" / "evidence"));
+	CHECK(fs::is_regular_file(staged / "manifest.json"));
+	CHECK(result.session.fatal());
+}
+
+TEST_CASE(
+	"Incoming catalogs refresh demo and startup state instead of inheriting it",
+	"[b20][backup]") {
+	using namespace shuba;
+	B20Harness harness;
+	auto current				= harness.initialize_empty();
+	current.demo_catalog_active = true;
+	current.startup_diagnostics.push_back(
+		{.code = "catalog-replacement-interrupted-restored"});
+	const auto staged =
+		current.paths->operation_tmp_root / "import-staging" / "selected";
+	write_catalog_files(staged, make_id("selected"), "parka", "Parka");
+	auto result = ui::replace_session_with_staged_import(
+		{.current_session		= current,
+		 .identifiers			= harness.identifiers,
+		 .clock					= harness.clock,
+		 .operation_gate		= harness.gate,
+		 .staged_catalog_root	= staged,
+		 .replacement_confirmed = true},
+		harness.progress, harness.cancellation);
+	REQUIRE(result.succeeded());
+	CHECK_FALSE(result.session.demo_catalog_active);
+	CHECK_FALSE(result.session.previous_catalog_restored());
+	CHECK_FALSE(result.session.initialized_empty_catalog);
+	CHECK(result.session.catalog_id == make_id("selected"));
 }

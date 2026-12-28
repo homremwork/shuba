@@ -1,6 +1,7 @@
 #include "Catalog/PhotoExport.hpp"
 #include "Platform/JuceZipArchive.hpp"
 #include "Platform/LinuxFakes.hpp"
+#include "TemporaryDirectory.hpp"
 #include "UI/AppShell/OperationRunner.hpp"
 #include "UI/Session/BackupRecoverySession.hpp"
 #include "UI/Session/CatalogStartupSession.hpp"
@@ -20,7 +21,6 @@
 #include <mutex>
 #include <optional>
 #include <string>
-#include <system_error>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -28,28 +28,7 @@
 namespace {
 using namespace std::chrono_literals;
 
-class TemporaryDirectory final {
-public:
-	explicit TemporaryDirectory(std::string leaf_name)
-		: path_value(std::filesystem::temp_directory_path()
-					 / std::move(leaf_name)) {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-		std::filesystem::create_directories(path_value);
-	}
-
-	~TemporaryDirectory() {
-		std::error_code ignored;
-		std::filesystem::remove_all(path_value, ignored);
-	}
-
-	[[nodiscard]] const std::filesystem::path& path() const noexcept {
-		return path_value;
-	}
-
-private:
-	std::filesystem::path path_value;
-};
+using shuba::test_support::TemporaryDirectory;
 
 class BlockingPoint final {
 public:
@@ -172,6 +151,8 @@ public:
 
 	[[nodiscard]] std::unique_ptr<shuba::platform::ContentStagingService>
 	make_content_staging_service() const override {
+		if (!point)
+			return nullptr;
 		return std::make_unique<BlockingContentStagingService>(
 			point, progress_event_count);
 	}
@@ -184,30 +165,37 @@ public:
 
 	[[nodiscard]] std::unique_ptr<shuba::platform::SourceImageDecodeService>
 	make_source_decode_service() const override {
+		++heavy_services;
 		return std::make_unique<
 			shuba::platform::SyntheticSourceImageDecodeService>();
 	}
 
 	[[nodiscard]] std::unique_ptr<shuba::platform::InternalPhotoCodec>
 	make_internal_photo_codec() const override {
+		++heavy_services;
 		return std::make_unique<shuba::platform::MarkerInternalPhotoCodec>();
 	}
 
 	[[nodiscard]] std::unique_ptr<shuba::platform::JpegExportService>
 	make_jpeg_export_service() const override {
+		++heavy_services;
 		return std::make_unique<shuba::platform::MarkerJpegExportService>();
 	}
 
 	[[nodiscard]] std::unique_ptr<shuba::platform::ZipArchiveService>
 	make_zip_archive_service() const override {
+		++heavy_services;
 		return std::make_unique<shuba::platform::JuceZipArchiveService>();
 	}
 
 	[[nodiscard]] std::unique_ptr<shuba::platform::DocumentExportService>
 	make_document_export_service() const override {
+		++heavy_services;
 		return std::make_unique<
 			shuba::platform::LinuxFakeDocumentExportService>();
 	}
+
+	mutable std::atomic_uint heavy_services{};
 
 private:
 	std::shared_ptr<BlockingPoint> point;
@@ -385,6 +373,7 @@ TEST_CASE(
 	REQUIRE(result.has_value());
 	REQUIRE(result->succeeded());
 	REQUIRE(result->sources.front().display_name == "original.jpg");
+	CHECK(factory.heavy_services.load() == 0);
 	REQUIRE_FALSE(gate.is_busy());
 }
 
@@ -402,26 +391,29 @@ TEST_CASE("R13 runner coalesces a progress flood to the latest event",
 	TestFingerprintService fingerprinting;
 	std::atomic_uint32_t delivery_count{};
 	std::atomic_uint64_t latest_units{};
+	std::optional<shuba::ui::PhotoBatchPosition> position;
 	std::atomic_bool sentinel{};
 	std::atomic_bool completed{};
-	shuba::ui::OperationRunner runner{
-		shuba::ui::OperationRunner::Dependencies{
-			.operation_gate			= gate,
-			.worker_service_factory = factory,
-			.progress =
-				[&](std::uint64_t,
-					const shuba::platform::ProgressEvent& event) {
+	shuba::ui::OperationRunner runner{shuba::ui::OperationRunner::Dependencies{
+		.operation_gate			= gate,
+		.worker_service_factory = factory,
+		.progress =
+			[&](std::uint64_t, const shuba::ui::OperationProgress& update) {
 		delivery_count.fetch_add(1U, std::memory_order_acq_rel);
-		latest_units.store(event.current_units.value_or(0U),
+		position = update.photo;
+		latest_units.store(update.event.current_units.value_or(0U),
 						   std::memory_order_release);
 	},
-			.failure = {}}};
+		.failure = {}}};
 
+	auto request = make_request(session, identifiers, gate, staging,
+								fingerprinting, "flood.jpg");
+	request.sources.push_back(shuba::platform::make_opaque_content_source(
+		"content://r13/second", "second.jpg", 10U));
 	const shuba::ui::OperationRunner::Submission submission =
 		runner.submit_pending_staging(
 			shuba::ui::ShellOperationJobType::PendingItemStaging,
-			make_request(session, identifiers, gate, staging, fingerprinting,
-						 "flood.jpg"),
+			std::move(request),
 			[&](shuba::ui::OperationRunner::CompletionResult) {
 		completed.store(true, std::memory_order_release);
 	});
@@ -435,10 +427,12 @@ TEST_CASE("R13 runner coalesces a progress flood to the latest event",
 	REQUIRE(delivery_count.load(std::memory_order_acquire) == 1U);
 	REQUIRE(latest_units.load(std::memory_order_acquire)
 			== progress_event_count);
+	CHECK(position == shuba::ui::PhotoBatchPosition{1, 2});
 
 	point->release();
 	pump_messages_until(
 		[&completed] { return completed.load(std::memory_order_acquire); });
+	CHECK_FALSE(position);
 	REQUIRE_FALSE(gate.is_busy());
 }
 
@@ -633,8 +627,39 @@ TEST_CASE("R13 runner executes every supported photo mutation from snapshots",
 	REQUIRE(direct_result->session.repository.photos.size() == 1U);
 	session = direct_result->session;
 
+	// Metadata jobs validate the operation type and respect the shared write
+	// gate.
+	{
+		using namespace shuba;
+		const auto current = session.repository.photos.front().record.id;
+		CHECK_FALSE(
+			runner
+				.submit_photo_edit(ui::ShellOperationJobType::JpegExport,
+								   session, current, {})
+				.accepted);
+		core::RandomIdentifierSource source;
+		const auto held = gate.try_acquire(core::OperationKind::BackupExport,
+										   source.next_operation_identifier());
+		REQUIRE(held);
+		std::optional<ui::EntityEditResult> blocked;
+		const auto submit = runner.submit_photo_edit(
+			ui::ShellOperationJobType::PhotoDelete, session, current,
+			[&](ui::OperationRunner::CompletionResult completion) {
+			blocked =
+				std::get<ui::EntityEditResult>(std::move(completion.value));
+		});
+		REQUIRE(submit.accepted);
+		pump_messages_until([&] { return blocked.has_value(); });
+		REQUIRE(blocked->failed());
+		REQUIRE_FALSE(blocked->diagnostics.empty());
+		CHECK(blocked->diagnostics.front().code == "operation_busy");
+		CHECK(blocked->session.repository.photos.size() == 1);
+		CHECK(gate.is_busy());
+	}
+
 	const std::filesystem::path item_pending =
-		temporary.path() / "item-pending.jpg";
+		session.paths->staged_content_root / "item-pending.jpg";
+	std::filesystem::create_directories(session.paths->staged_content_root);
 	{
 		std::ofstream output{item_pending, std::ios::binary | std::ios::trunc};
 		output << "item-pending-source";
@@ -678,7 +703,7 @@ TEST_CASE("R13 runner executes every supported photo mutation from snapshots",
 	session = item_result->session;
 
 	const std::filesystem::path storage_pending =
-		temporary.path() / "storage-pending.jpg";
+		session.paths->staged_content_root / "storage-pending.jpg";
 	{
 		std::ofstream output{storage_pending,
 							 std::ios::binary | std::ios::trunc};
@@ -751,11 +776,10 @@ TEST_CASE(
 	const shuba::ui::OperationRunner::Submission first =
 		runner.submit_jpeg_export(
 			shuba::catalog::PhotoExportRequest{
-				.current_state = session.repository,
-				.paths		   = *session.paths,
-				.photo_id =
-					*shuba::core::StableIdentifier::try_create_file_safe(
-						"missing-photo-busy"),
+				.photo		 = {session.repository,
+								*shuba::core::StableIdentifier::try_create_file_safe(
+								"missing-photo-busy")},
+				.paths		 = *session.paths,
 				.destination = shuba::platform::make_local_file_destination(
 					temporary.path() / "busy.jpg"),
 				.jpeg_quality = 90},
@@ -872,10 +896,10 @@ TEST_CASE("Shell runner executes non-photo workflows from immutable snapshots",
 	const std::filesystem::path jpeg_destination =
 		temporary.path() / "photo-original.jpg";
 	shuba::catalog::PhotoExportRequest jpeg_request{
-		.current_state = session.repository,
-		.paths		   = *session.paths,
-		.photo_id	   = *shuba::core::StableIdentifier::try_create_file_safe(
-			"missing-photo-ji2"),
+		.photo = {session.repository,
+				  *shuba::core::StableIdentifier::try_create_file_safe(
+					  "missing-photo-ji2")},
+		.paths = *session.paths,
 		.destination =
 			shuba::platform::make_local_file_destination(jpeg_destination),
 		.jpeg_quality = 90};
@@ -1000,4 +1024,194 @@ TEST_CASE("Shell runner executes non-photo workflows from immutable snapshots",
 	REQUIRE(replacement_result.has_value());
 	REQUIRE(replacement_result->failed());
 	REQUIRE_FALSE(gate.is_busy());
+	std::optional<shuba::core::OperationResult> discarded;
+	const auto review = *staging_result->staging_result.staging_catalog_root;
+	REQUIRE(std::filesystem::is_directory(review));
+	REQUIRE(
+		runner
+			.submit_discard_backup_review(
+				*session.paths, review,
+				[&](shuba::ui::OperationRunner::CompletionResult completion) {
+		REQUIRE(completion.job_type
+				== shuba::ui::ShellOperationJobType::DiscardBackupReview);
+		discarded =
+			std::get<shuba::core::OperationResult>(std::move(completion.value));
+	}).accepted);
+	pump_messages_until([&] { return discarded.has_value(); });
+	REQUIRE(discarded->succeeded());
+	CHECK_FALSE(std::filesystem::exists(review));
+	CHECK(std::filesystem::is_regular_file(backup_destination));
+	CHECK(std::filesystem::is_regular_file(session.paths->active_catalog_root
+										   / "manifest.json"));
+	REQUIRE_FALSE(gate.is_busy());
+}
+
+TEST_CASE(
+	"The operation worker scans local copies and reviews only a selected "
+	"catalog",
+	"[shell-runner][backup][local]") {
+	using namespace shuba;
+	namespace fs = std::filesystem;
+	juce::ScopedJuceInitialiser_GUI gui;
+	TemporaryDirectory temp{"shuba-local-runner"};
+	auto session  = make_session(temp);
+	auto& paths	  = *session.paths;
+	auto previous = paths.app_private_root / "catalog-rollbacks"
+					/ "p00000000000000100000-replace";
+	fs::create_directories(previous.parent_path());
+	fs::copy(paths.active_catalog_root, previous, fs::copy_options::recursive);
+	ImmediateWorkerServiceFactory factory;
+	core::OperationGate gate;
+	ui::OperationRunner runner{
+		{.operation_gate = gate, .worker_service_factory = factory}};
+	using Delivery = ui::OperationRunner::CompletionResult;
+	std::optional<Delivery> delivery;
+	const auto collect = [&](Delivery received) {
+		delivery = std::move(received);
+	};
+	REQUIRE(runner.submit_local_catalog(paths, {}, collect).accepted);
+	pump_messages_until([&] { return delivery.has_value(); });
+	REQUIRE(delivery->job_type == ui::ShellOperationJobType::FindLocalCopies);
+	auto list = std::get<catalog::LocalCatalogList>(std::move(delivery->value));
+	REQUIRE(list.succeeded());
+	REQUIRE(list.value->size() == 1);
+	CHECK(list.value->front().saved_at == core::EpochMilliseconds{100000});
+	delivery.reset();
+	REQUIRE(runner.submit_local_catalog(paths, list.value->front(), collect)
+				.accepted);
+	list.value->front().group = "bad";
+	pump_messages_until([&] { return delivery.has_value(); });
+	REQUIRE(delivery->job_type == ui::ShellOperationJobType::ReviewLocalCopy);
+	auto staged = std::get<catalog::BackupImportStagingResult>(
+		std::move(delivery->value));
+	REQUIRE(staged.succeeded());
+	REQUIRE(staged.staging_catalog_root);
+	CHECK(staged.validation.catalog_id == session.catalog_id);
+	CHECK(*staged.staging_catalog_root != previous);
+	CHECK(fs::is_regular_file(previous / "manifest.json"));
+	CHECK_FALSE(gate.is_busy());
+}
+
+TEST_CASE(
+	"Cancelling on submission reaches the first job and not its successor",
+	"[shell-runner][cancellation]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	TemporaryDirectory temporary{"shuba-immediate-cancel"};
+	auto session = make_session(temporary);
+	auto point	 = std::make_shared<BlockingPoint>();
+	TestWorkerServiceFactory factory{point};
+	core::OperationGate gate;
+	platform::ScriptedIdentifierSource identifiers;
+	platform::LinuxFakeContentStagingService staging;
+	TestFingerprintService fingerprinting;
+	ui::OperationRunner runner{
+		{.operation_gate = gate, .worker_service_factory = factory}};
+	const auto submit =
+		[&](std::optional<ui::PendingPhotoStagingResult>& result) {
+		return runner.submit_pending_staging(
+			ui::ShellOperationJobType::PendingItemStaging,
+			make_request(session, identifiers, gate, staging, fingerprinting,
+						 "immediate.jpg"),
+			[&result](ui::OperationRunner::CompletionResult completion) {
+			result = std::get<ui::PendingPhotoStagingResult>(
+				std::move(completion.value));
+		});
+	};
+	std::optional<ui::PendingPhotoStagingResult> first;
+	REQUIRE(submit(first).accepted);
+	runner.request_cancellation();
+	point->release();
+	pump_messages_until([&] { return first.has_value(); });
+	CHECK(first->was_user_cancelled());
+	CHECK_FALSE(runner.active());
+	CHECK_FALSE(gate.is_busy());
+	std::optional<ui::PendingPhotoStagingResult> second;
+	REQUIRE(submit(second).accepted);
+	pump_messages_until([&] { return second.has_value(); });
+	CHECK(second->succeeded());
+	CHECK_FALSE(runner.active());
+}
+
+TEST_CASE("A completion can close the operation runner during delivery",
+		  "[shell-runner][lifetime]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	TemporaryDirectory temporary{"shuba-close-in-completion"};
+	auto session = make_session(temporary);
+	ImmediateWorkerServiceFactory factory;
+	core::OperationGate gate;
+	auto runner =
+		std::make_unique<ui::OperationRunner>(ui::OperationRunner::Dependencies{
+			.operation_gate = gate, .worker_service_factory = factory});
+	bool busy_in_callback{};
+	bool accepted_during_callback{};
+	const auto started =
+		runner->submit_local_catalog(*session.paths, {}, [&](auto) {
+		busy_in_callback = runner->active();
+		accepted_during_callback =
+			runner->submit_local_catalog(*session.paths, {}, {}).accepted;
+		runner.reset();
+	});
+	REQUIRE(started.accepted);
+	pump_messages_until([&] { return !runner; });
+	CHECK(busy_in_callback);
+	CHECK_FALSE(accepted_during_callback);
+	CHECK_FALSE(gate.is_busy());
+}
+
+TEST_CASE("A progress or failure handler can close the runner safely",
+		  "[shell-runner][lifetime]") {
+	using namespace shuba;
+	juce::ScopedJuceInitialiser_GUI gui;
+	TemporaryDirectory temp{"shuba-close-in-progress"};
+	const auto session = make_session(temp);
+	for (const bool missing_service : {false, true}) {
+		CAPTURE(missing_service);
+		auto point = std::make_shared<BlockingPoint>();
+		TestWorkerServiceFactory factory{missing_service ? nullptr : point, 20};
+		core::OperationGate gate;
+		platform::ScriptedIdentifierSource identifiers;
+		platform::LinuxFakeContentStagingService staging;
+		TestFingerprintService fingerprinting;
+		int deliveries = 0;
+		bool completed{};
+		std::uint64_t delivered{};
+		std::string error;
+		std::unique_ptr<ui::OperationRunner> runner;
+		const auto finish = [&](std::uint64_t generation) {
+			++deliveries;
+			delivered = generation;
+			runner.reset();
+		};
+		runner = std::make_unique<ui::OperationRunner>(
+			ui::OperationRunner::Dependencies{
+				.operation_gate			= gate,
+				.worker_service_factory = factory,
+				.progress				= [&](std::uint64_t generation,
+								  const auto&) { finish(generation); },
+				.failure				= [&](auto, std::uint64_t generation,
+								  std::string message) {
+			   error = std::move(message);
+			   finish(generation);
+		}});
+		const auto started = runner->submit_pending_staging(
+			ui::ShellOperationJobType::PendingItemStaging,
+			make_request(session, identifiers, gate, staging, fingerprinting,
+						 "close.jpg"),
+			[&](auto) { completed = true; });
+		REQUIRE(started.accepted);
+		if (!missing_service)
+			point->wait_until_entered();
+		pump_messages_until([&] { return !runner; });
+		bool drained{};
+		REQUIRE(juce::MessageManager::callAsync([&] { drained = true; }));
+		pump_messages_until([&] { return drained; });
+		CHECK(deliveries == 1);
+		CHECK(delivered == started.generation);
+		CHECK_FALSE(completed);
+		CHECK_FALSE(gate.is_busy());
+		CHECK(point->cancellation_observed() == !missing_service);
+		CHECK(error.empty() == !missing_service);
+	}
 }

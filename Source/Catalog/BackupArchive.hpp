@@ -77,6 +77,38 @@ struct BackupExportResult final {
 	[[nodiscard]] bool failed() const noexcept;
 };
 
+enum class SettingsRecovery : std::uint8_t { None, Missing, Invalid };
+
+struct RestoreDefaults final {
+	SettingsRecovery settings{};
+	bool items_missing{};
+	bool storages_missing{};
+	bool photos_missing{};
+
+	[[nodiscard]] bool needed() const noexcept {
+		return settings != SettingsRecovery::None || items_missing
+			   || storages_missing || photos_missing;
+	}
+	friend bool operator==(const RestoreDefaults&,
+						   const RestoreDefaults&) = default;
+};
+
+// Bind a confirmation to the catalog and counts shown in the review. The
+// worker does not need another copy of every rejected line or diagnostic.
+struct CatalogReviewSummary final {
+	std::optional<core::StableIdentifier> catalog_id;
+	persistence::CatalogLoadStatus load_status{
+		persistence::CatalogLoadStatus::Fatal};
+	DerivedRecoverySummary counts;
+	std::uint64_t items_skipped{};
+	std::uint64_t storages_skipped{};
+	std::uint64_t photos_skipped{};
+	bool runtime_files_excluded{};
+	RestoreDefaults defaults;
+	friend bool operator==(const CatalogReviewSummary&,
+						   const CatalogReviewSummary&) = default;
+};
+
 struct StagedCatalogValidationResult final {
 	persistence::CatalogLoadStatus load_status{
 		persistence::CatalogLoadStatus::Fatal};
@@ -86,8 +118,14 @@ struct StagedCatalogValidationResult final {
 	std::uint64_t storages_accepted{};
 	std::uint64_t photos_accepted{};
 	DerivedRecoverySummary derived_recovery_summary;
+	std::uint64_t items_skipped{};
+	std::uint64_t storages_skipped{};
+	std::uint64_t photos_skipped{};
+	bool runtime_files_excluded{};
+	RestoreDefaults defaults;
 
 	[[nodiscard]] bool import_allowed() const noexcept;
+	[[nodiscard]] CatalogReviewSummary review_summary() const;
 	[[nodiscard]] bool explicit_warning_required() const noexcept;
 };
 
@@ -115,6 +153,7 @@ struct BackupImportStagingResult final {
 	bool staged_zip_cleanup_attempted{};
 	bool extracted_catalog_cleanup_attempted{};
 	bool classic_zip64_risk_observed{};
+	std::string source_name;
 
 	[[nodiscard]] bool succeeded() const noexcept;
 	[[nodiscard]] bool was_user_cancelled() const noexcept;
@@ -129,6 +168,12 @@ struct BackupImportStagingResult final {
 [[nodiscard]] StagedCatalogValidationResult validate_staged_catalog(
 	const std::filesystem::path& staged_catalog_root,
 	core::EpochMilliseconds validated_at);
+
+// Discard just the review tree created for this import. Neither an archive
+// nor another temporary or active catalog root is a valid cleanup target.
+[[nodiscard]] core::OperationResult discard_import_staging(
+	const platform::AppPrivatePaths& paths,
+	const std::filesystem::path& staged_root, core::OperationGate& gate);
 
 class BackupArchiveUseCase final {
 public:

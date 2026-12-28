@@ -13,7 +13,7 @@
 
 namespace shuba::localization::detail {
 struct StaticMessage final {
-	MessageId id;
+	MessageId id{};
 	std::string_view context;
 	std::string_view english;
 };
@@ -111,6 +111,10 @@ enum class PluralMessageIndex : std::uint8_t {
 	DraftResultCount,
 	PhotoDeckCurrent,
 	PhotoDeckStaged,
+	AddedPhotos,
+	FailedPhotos,
+	DraftPhotos,
+	SavedJpeg,
 };
 
 [[nodiscard]] std::span<const StaticMessage> static_messages() noexcept;

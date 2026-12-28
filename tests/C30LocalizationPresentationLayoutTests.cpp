@@ -1,8 +1,12 @@
 #include "Localization/EmbeddedCatalog.hpp"
 #include "Localization/Facade.hpp"
+#include "ScreenHarness.hpp"
+#include "UI/AppShell/OperationRunner.hpp"
+#include "UI/View/GuideTarget.hpp"
+#include "UI/View/OperationPresentation.hpp"
 #include "UI/View/Primitives/Forms.hpp"
+#include "UI/View/Primitives/OperationProgress.hpp"
 #include "UI/View/Primitives/Palette.hpp"
-#include "UI/View/Primitives/PhotoManagement.hpp"
 #include "UI/View/Primitives/Previews.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -10,31 +14,171 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace {
-using shuba::ui::DirectChoiceGridComponent;
-
-TEST_CASE("C5 lays out five direct Russian status choices in readable rows",
+TEST_CASE("C5 lays out all five localized status choices as touch targets",
 		  "[c5][localization][layout][forms]") {
-	const juce::Rectangle<int> selector_bounds{
-		0, 0, 448, DirectChoiceGridComponent::preferred_height()};
-	const std::vector<juce::Rectangle<int>> buttons =
-		DirectChoiceGridComponent::choice_bounds(selector_bounds, true, 5U);
-	REQUIRE(buttons.size() == 5U);
-
-	for (const juce::Rectangle<int>& button : buttons) {
-		REQUIRE(button.getWidth() >= 70);
-		REQUIRE(button.getHeight() == 32);
-		REQUIRE(selector_bounds.contains(button));
+	using namespace shuba;
+	for (auto language :
+		 {localization::Language::English, localization::Language::Russian}) {
+		for (int width : {280, 320, 448, 640}) {
+			test_support::ScreenHarness screen{language, width};
+			screen.route.destination = ui::RootDestination::ItemForm;
+			screen.draw(&ui::ScreenRenderer::build_item_form_content);
+			std::vector<juce::Rectangle<int>> bounds;
+			for (auto status :
+				 {domain::ItemStatus::Draft, domain::ItemStatus::Planned,
+				  domain::ItemStatus::Listed, domain::ItemStatus::Sold,
+				  domain::ItemStatus::Archived}) {
+				const auto label =
+					ui::juce_text(screen.loc.item_status_label(status));
+				const auto buttons = screen.children<juce::TextButton>();
+				const auto found =
+					std::ranges::find_if(buttons, [&](auto* button) {
+					return button->getButtonText() == label;
+				});
+				CAPTURE(width, label.toStdString());
+				REQUIRE(found != buttons.end());
+				auto* button = *found;
+				CHECK(button->getToggleState()
+					  == (status == domain::ItemStatus::Draft));
+				const auto area = screen.content.getLocalArea(
+					button, button->getLocalBounds());
+				CHECK(area.getWidth() >= 100);
+				CHECK(area.getHeight() >= 44);
+				CHECK(area.getX() >= 0);
+				CHECK(area.getRight() <= width);
+				for (const auto& other : bounds)
+					CHECK_FALSE(other.intersects(area));
+				bounds.push_back(area);
+				REQUIRE(button->onClick);
+				button->onClick();
+				CHECK(screen.item.draft.status == status);
+			}
+			CHECK(screen.route.destination == ui::RootDestination::ItemForm);
+			CHECK(screen.session.repository.items.empty());
+		}
 	}
-	REQUIRE(buttons[0].getY() == buttons[1].getY());
-	REQUIRE(buttons[1].getY() == buttons[2].getY());
-	REQUIRE(buttons[3].getY() == buttons[4].getY());
-	REQUIRE(buttons[3].getY() > buttons[0].getY());
-	for (std::size_t left{}; left < buttons.size(); ++left)
-		for (std::size_t right = left + 1U; right < buttons.size(); ++right)
-			REQUIRE_FALSE(buttons[left].intersects(buttons[right]));
+}
+
+TEST_CASE(
+	"Progress separates the current photo, transfer bytes and cancellation",
+	"[ui][progress][localization]") {
+	using namespace shuba;
+	using Job	  = ui::ShellOperationJobType;
+	using State	  = ui::ShellOperationState;
+	using Phase	  = platform::ProgressMessageId;
+	using Message = localization::MessageId;
+	for (const auto language :
+		 {localization::Language::English, localization::Language::Russian}) {
+		test_support::ScreenHarness screen(language);
+		auto& loc		= screen.loc;
+		const auto text = [&](Message id) {
+			return ui::juce_text(loc.text(id));
+		};
+		ui::OperationState state;
+		const auto render = [&] {
+			return ui::operation_progress_model(state, loc);
+		};
+		CHECK_FALSE(render().active);
+		state.state	   = State::Running;
+		state.job_type = Job::PendingItemStaging;
+		CHECK(render().heading == text(Message::ProgressPhotosReady));
+		CHECK_FALSE(render().cancellation_available);
+		CHECK_FALSE(render().fraction);
+		state.latest_progress = ui::OperationProgress{
+			.event = {.operation_id =
+						  core::OperationIdentifier::try_create_file_safe(
+							  "test-progress")
+							  .value(),
+					  .operation_type =
+						  platform::ProgressOperationType::PhotoImport,
+					  .message_id	 = Phase::Copying,
+					  .current_units = 768,
+					  .total_units	 = 1024,
+					  .message		 = "provider/path/private.jpg",
+					  .cancellable	 = true},
+			.photo = ui::PhotoBatchPosition{3, 5}};
+		auto model = render();
+		REQUIRE(model.cancellation_available);
+		CHECK(model.summary.contains(text(Message::ProgressCopy)));
+		CHECK(model.summary.contains("3 / 5"));
+		CHECK_FALSE(model.summary.contains("private.jpg"));
+		CHECK_FALSE(model.summary.contains("768"));
+		REQUIRE(model.fraction);
+		CHECK(*model.fraction == 0.4);
+		ui::ShellOperationProgressComponent banner([] {});
+		banner.setSize(300,
+					   ui::ShellOperationProgressComponent::preferred_height);
+		banner.update_model(model);
+		auto* cancel =
+			ui::find_guide_target(banner, ui::GuideTarget::CancelOperation);
+		REQUIRE(cancel);
+		CHECK(cancel->getHeight() >= 44);
+		CHECK(cancel->getTitle() == text(Message::ShellOperationCancel));
+		CHECK(banner.getTitle() == model.heading);
+		CHECK(banner.getDescription() == model.summary);
+		auto& photo	  = *state.latest_progress->photo;
+		photo.current = 1;
+		CHECK(render().summary.contains("1 / 5"));
+		CHECK_FALSE(render().fraction);
+		photo.current = 5;
+		REQUIRE(render().fraction);
+		CHECK(*render().fraction == 0.8);
+		photo.current = 0;
+		CHECK_FALSE(render().summary.contains("0 / 5"));
+		photo.current = 6;
+		CHECK_FALSE(render().summary.contains("6 / 5"));
+		state.latest_progress->photo.reset();
+		state.job_type = Job::BackupExport;
+		auto& event	   = state.latest_progress->event;
+		model		   = render();
+		CHECK(model.heading == text(Message::ProgressBackup));
+		CHECK(model.summary.contains("75%"));
+		REQUIRE(model.fraction);
+		CHECK(*model.fraction == 0.75);
+		event.current_units = 29;
+		event.total_units	= 100;
+		CHECK(render().summary.contains("29%"));
+		event.total_units	= std::numeric_limits<std::uint64_t>::max();
+		event.current_units = *event.total_units - 1;
+		CHECK(render().summary.contains("99%"));
+		event.current_units = event.total_units;
+		CHECK(render().summary.contains("100%"));
+		event.total_units = 0;
+		CHECK_FALSE(render().fraction);
+		event.total_units = 10;
+		CHECK_FALSE(render().fraction);
+		event.total_units.reset();
+		CHECK_FALSE(render().summary.contains("%"));
+		CHECK_FALSE(render().fraction);
+		event.message_id  = Phase::CatalogReplacementMovingStaged;
+		event.cancellable = false;
+		state.job_type	  = Job::BackupImportReplacement;
+		banner.update_model(render());
+		CHECK_FALSE(state.can_cancel());
+		CHECK_FALSE(cancel->isVisible());
+		CHECK_FALSE(render().fraction);
+		CHECK(render().heading == text(Message::ProgressReplace));
+		state.state		  = State::CancellationRequested;
+		event.cancellable = true;
+		CHECK_FALSE(state.can_cancel());
+		CHECK(render().heading == text(Message::ProgressStopping));
+		CHECK_FALSE(render().cancellation_available);
+		CHECK_FALSE(render().fraction);
+		state.state = State::Applying;
+		CHECK_FALSE(state.can_cancel());
+		CHECK(render().summary == text(Message::ProgressFinish));
+		state.state = State::Running;
+		for (int n = 0; n < static_cast<int>(Phase::Count); ++n) {
+			event.message_id = static_cast<Phase>(n);
+			const auto step	 = render();
+			CHECK(step.summary.isNotEmpty());
+			CHECK_FALSE(step.summary.contains("private.jpg"));
+		}
+	}
 }
 
 TEST_CASE("R13 photo operation progress surface updates without reconstruction",
@@ -56,6 +200,11 @@ TEST_CASE("R13 photo operation progress surface updates without reconstruction",
 	juce::Component* const first_summary = progress.getChildComponent(1);
 	juce::Component* const first_cancel	 = progress.getChildComponent(2);
 	REQUIRE(first_cancel->isVisible());
+	CHECK(first_cancel->getHeight() >= 44);
+	CHECK_FALSE(
+		first_cancel->getBounds().intersects(first_heading->getBounds()));
+	CHECK_FALSE(
+		first_cancel->getBounds().intersects(first_summary->getBounds()));
 
 	for (std::size_t index = 0U; index < 10000U; ++index) {
 		progress.update_model(shuba::ui::ShellOperationProgressModel{

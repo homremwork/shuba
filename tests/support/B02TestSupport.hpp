@@ -1,5 +1,7 @@
 #pragma once
 
+#include "TemporaryDirectory.hpp"
+
 #include <chrono>
 #include <cstdint>
 #include <deque>
@@ -132,17 +134,17 @@ enum class CleanupPolicy : std::uint8_t {
 class FakePathProvider final {
 public:
 	[[nodiscard]] static FakePathProvider create_under_system_temp(
-		std::string LeafName) {
-		return FakePathProvider(
-			std::filesystem::temp_directory_path() / std::move(LeafName),
-			CleanupPolicy::RemoveOnDestruction);
+		const std::string& LeafName) {
+		return FakePathProvider(reserve_test_directory(LeafName),
+								CleanupPolicy::RemoveOnDestruction);
 	}
 
 	explicit FakePathProvider(
 		std::filesystem::path RootPath,
 		CleanupPolicy CleanupPolicyValue = CleanupPolicy::Keep)
 		: root_path(std::move(RootPath)), cleanup_policy(CleanupPolicyValue) {
-		reset();
+		assert_safe_root();
+		create_layout();
 	}
 
 	FakePathProvider(const FakePathProvider&)			 = delete;
@@ -169,10 +171,10 @@ public:
 
 	void reset() {
 		assert_safe_root();
-		std::filesystem::remove_all(root_path);
-		std::filesystem::create_directories(temporary_root());
-		std::filesystem::create_directories(staged_content_root());
-		std::filesystem::create_directories(media_root());
+		// Keep the directory reservation and its permissions across resets.
+		for (const auto& entry : std::filesystem::directory_iterator(root_path))
+			std::filesystem::remove_all(entry.path());
+		create_layout();
 	}
 
 	[[nodiscard]] const std::filesystem::path& root() const noexcept {
@@ -200,6 +202,12 @@ public:
 	}
 
 private:
+	void create_layout() const {
+		std::filesystem::create_directories(temporary_root());
+		std::filesystem::create_directories(staged_content_root());
+		std::filesystem::create_directories(media_root());
+	}
+
 	void cleanup() noexcept {
 		if (cleanup_policy == CleanupPolicy::Keep || root_path.empty())
 			return;
@@ -211,6 +219,8 @@ private:
 	void assert_safe_root() const {
 		const auto leaf_name = root_path.filename().string();
 		if (root_path.empty() || root_path == root_path.root_path()
+			|| std::filesystem::is_symlink(
+				std::filesystem::symlink_status(root_path))
 			|| !leaf_name.starts_with("shuba-")) {
 			throw std::invalid_argument(
 				"FakePathProvider roots must be non-root paths named with the "

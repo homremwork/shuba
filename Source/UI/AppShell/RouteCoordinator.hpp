@@ -6,8 +6,35 @@
 
 #include <functional>
 #include <optional>
+#include <vector>
 
 namespace shuba::ui {
+// Keeps view state local to the live catalog. Temporary screens never share
+// an offset with the list or detail underneath them.
+class ScreenScrollHistory final {
+public:
+	[[nodiscard]] std::optional<int> transition(const RouteState& route,
+												bool filtering, int previous_y);
+	void forget(RootDestination destination);
+
+private:
+	struct Key final {
+		RootDestination destination{RootDestination::Catalog};
+		std::optional<core::StableIdentifier> record;
+		bool filtering{};
+		bool reviewing_discard{};
+		friend bool operator==(const Key&, const Key&) = default;
+	};
+	struct Entry final {
+		Key key{};
+		int offset{};
+	};
+	std::optional<Key> current;
+	int form_offset{};
+	int report_offset{};
+	std::vector<Entry> positions;
+};
+
 class RouteCoordinator final {
 public:
 	struct Dependencies final {
@@ -16,7 +43,6 @@ public:
 		BackupState& backup;
 		FeedbackState& feedback;
 		PhotoDisplayState& photo_display;
-		StorageDetailState& storage_detail;
 		std::function<void()> cleanup_item_pending_photos;
 		std::function<void()> cleanup_storage_pending_photos;
 		std::function<void()> refresh_all;
@@ -27,6 +53,9 @@ public:
 	void select_root(RootDestination destination_value);
 	void open_item_detail(core::StableIdentifier item_id);
 	void open_storage_detail(core::StableIdentifier storage_id);
+	void open_report_record(
+		const domain::PhotoOwner& owner,
+		const std::optional<core::StableIdentifier>& photo_id);
 	void open_photo_viewer(
 		const domain::PhotoOwner& owner,
 		const std::optional<core::StableIdentifier>& requested_photo_id);
@@ -35,7 +64,6 @@ public:
 
 private:
 	[[nodiscard]] std::optional<RouteLocation> current_location() const;
-	void push_contextual_return_location(const RouteLocation& location);
 	void restore_contextual_return_location();
 	void apply_location(const RouteLocation& location);
 	void clear_photo_viewer_state();
@@ -49,7 +77,6 @@ private:
 	BackupState& backup;
 	FeedbackState& feedback;
 	PhotoDisplayState& photo_display;
-	StorageDetailState& storage_detail;
 	std::function<void()> cleanup_item_pending_photos_handler;
 	std::function<void()> cleanup_storage_pending_photos_handler;
 	std::function<void()> refresh_all_handler;

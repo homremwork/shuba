@@ -9,11 +9,16 @@ enum class BackAction : std::uint8_t {
 	Unhandled,
 	CloseCatalogFilterPanel,
 	CancelPhotoDeletion,
+	CancelTagClear,
 	RestoreContextualLocation,
 	SelectCatalog,
+	ReviewFormDiscard,
+	KeepEditing,
 	ReturnToFormDestination,
 	ReturnPhotoViewerToOwner,
-	ReturnBackupRecoveryToMore,
+	CancelBackupReview,
+	CloseBackupHistory,
+	ReturnFromBackupRecovery,
 };
 
 struct BackDecision final {
@@ -28,10 +33,14 @@ struct BackNavigationState final {
 	bool session_fatal{};
 	bool catalog_filter_panel_visible{};
 	bool photo_deletion_confirmation_pending{};
+	bool tag_clear_confirmation_pending{};
 	bool selected_viewer_owner_is_item{};
 	bool selected_viewer_owner_is_storage{};
 	bool staged_import_confirmation_pending{};
+	bool viewing_local_copies{};
 	bool contextual_return_available{};
+	bool form_has_changes{};
+	bool reviewing_discard{};
 	RootDestination form_return_destination{RootDestination::Catalog};
 };
 

@@ -1,6 +1,16 @@
 #include "Platform/JuceAndroidServices.hpp"
 
+#include "Platform/ContentTransfer.hpp"
+
+#if JUCE_ANDROID && !defined(JUCE_CORE_INCLUDE_JNI_HELPERS)
+#define JUCE_CORE_INCLUDE_JNI_HELPERS 1
+#endif
+
 #include <juce_gui_basics/juce_gui_basics.h>
+
+#if JUCE_ANDROID
+#include <jni.h>
+#endif
 
 #if JUCE_ANDROID && __has_include(<android/imagedecoder.h>)
 #include <android/bitmap.h>
@@ -13,7 +23,6 @@
 #endif
 
 #include <algorithm>
-#include <array>
 #include <cerrno>
 #include <chrono>
 #include <cstdint>
@@ -23,14 +32,13 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace shuba::platform {
 namespace {
-constexpr std::size_t copy_buffer_size = 32768U;
-
 [[nodiscard]] core::Diagnostic make_diagnostic(
 	core::DiagnosticSeverity severity, std::string code, std::string message,
 	std::string technical_details = {}) {
@@ -86,26 +94,6 @@ constexpr std::size_t copy_buffer_size = 32768U;
 
 [[nodiscard]] juce::File file_from_path(const std::filesystem::path& path) {
 	return juce::File{juce::String{path.string()}};
-}
-
-[[nodiscard]] PlatformValueResult<AppPrivatePaths> path_failure(
-	std::string code, std::string message, juce::Result result) {
-	return platform_value_failure<AppPrivatePaths>(
-		core::OperationResultCategory::TemporaryStorageFailure,
-		make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
-						std::move(code), std::move(message),
-						result.getErrorMessage().toStdString()));
-}
-
-[[nodiscard]] PlatformValueResult<AppPrivatePaths> ensure_directory(
-	const juce::File& directory, std::string code) {
-	juce::Result result = directory.createDirectory();
-	if (result.wasOk())
-		return PlatformValueResult<AppPrivatePaths>{};
-
-	return path_failure(std::move(code),
-						"Android app-private directory could not be created.",
-						std::move(result));
 }
 
 [[nodiscard]] std::optional<std::uint64_t> document_size(
@@ -185,70 +173,69 @@ document_import_source_descriptor_from_url(const juce::URL& url) {
 									  true);
 }
 
-[[nodiscard]] PlatformValueResult<std::uint64_t> copy_stream(
-	juce::InputStream& input, juce::OutputStream& output,
-	const std::optional<std::uint64_t> total_units,
-	const PlatformOperationContext& context, ProgressSink& progress_sink,
-	CancellationToken& cancellation_token,
-	core::OperationResultCategory destination_failure_category,
-	std::string destination_failure_code) {
-	if (cancellation_token.cancellation_requested())
-		return platform_value_user_cancelled<std::uint64_t>();
+// Android's content URI output stream reports a successful write even
+// when Java raises an I/O exception. Check each call before using JNI again.
+[[nodiscard]] bool provider_exception() {
+#if JUCE_ANDROID
+	if (auto* env = juce::getEnv(); env && env->ExceptionCheck()) {
+		env->ExceptionClear();
+		return true;
+	}
+#endif
+	return false;
+}
 
-	progress_sink.publish_progress(
-		ProgressEvent{.operation_id	  = context.operation_id,
-					  .operation_type = context.operation_type,
-					  .phase		  = "copy-started",
-					  .message_id	  = ProgressMessageId::CopyStarted,
-					  .current_units  = std::uint64_t{0},
-					  .total_units	  = total_units,
-					  .message		  = "Copy started.",
-					  .cancellable	  = true});
-
-	std::array<char, copy_buffer_size> buffer{};
-	std::uint64_t copied{};
-	while (!input.isExhausted()) {
-		if (cancellation_token.cancellation_requested())
-			return platform_value_user_cancelled<std::uint64_t>();
-
-		const int bytes_read =
-			input.read(buffer.data(), static_cast<int>(buffer.size()));
-		if (bytes_read <= 0)
-			break;
-
-		if (!output.write(buffer.data(),
-						  static_cast<std::size_t>(bytes_read))) {
-			return platform_value_failure<std::uint64_t>(
-				destination_failure_category,
-				make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
-								std::move(destination_failure_code),
-								"Destination write failed."));
-		}
-
-		copied += static_cast<std::uint64_t>(bytes_read);
-		progress_sink.publish_progress(
-			ProgressEvent{.operation_id	  = context.operation_id,
-						  .operation_type = context.operation_type,
-						  .phase		  = "copying",
-						  .message_id	  = ProgressMessageId::Copying,
-						  .current_units  = copied,
-						  .total_units	  = total_units,
-						  .message		  = "Copying content.",
-						  .cancellable	  = true});
+class ProviderOutput final {
+public:
+	explicit ProviderOutput(std::unique_ptr<juce::OutputStream> opened)
+		: stream(std::move(opened)) {}
+	ProviderOutput(const ProviderOutput&)			 = delete;
+	ProviderOutput& operator=(const ProviderOutput&) = delete;
+	ProviderOutput(ProviderOutput&&)				 = delete;
+	ProviderOutput& operator=(ProviderOutput&&)		 = delete;
+	~ProviderOutput() { close(); }
+	[[nodiscard]] bool opened() const noexcept { return stream != nullptr; }
+	[[nodiscard]] ContentTransfer::Output output() {
+		return {.write = [this](std::span<const char> bytes) {
+			const auto written = stream->write(bytes.data(), bytes.size());
+			return !provider_exception() && written;
+		}, .finish = [this] {
+			stream->flush();
+			const bool flushed = !provider_exception();
+			return close() && flushed;
+		}};
 	}
 
-	output.flush();
-	progress_sink.publish_progress(
-		ProgressEvent{.operation_id	  = context.operation_id,
-					  .operation_type = context.operation_type,
-					  .phase		  = "copy-completed",
-					  .message_id	  = ProgressMessageId::CopyCompleted,
-					  .current_units  = copied,
-					  .total_units	  = total_units,
-					  .message		  = "Copy completed.",
-					  .cancellable	  = false});
+private:
+	bool close() {
+		if (!stream)
+			return true;
+		stream.reset();
+		return !provider_exception();
+	}
+	std::unique_ptr<juce::OutputStream> stream;
+};
 
-	return platform_value_success(copied);
+[[nodiscard]] ContentTransfer::Input transfer_input(
+	juce::InputStream& stream, std::optional<std::uint64_t> size) {
+	return {.size = size,
+			.read = [&stream](
+						std::span<char> buffer) -> std::optional<std::size_t> {
+		if (stream.isExhausted())
+			return 0;
+		const auto read =
+			stream.read(buffer.data(), static_cast<int>(buffer.size()));
+		if (provider_exception())
+			return std::nullopt;
+		// The JUCE Android content stream returns -1 at the end. Local
+		// streams return 0. No progress before EOF indicates a read failure.
+		if (read <= 0) {
+			if (!stream.isExhausted())
+				return std::nullopt;
+			return 0;
+		}
+		return static_cast<std::size_t>(read);
+	}};
 }
 
 struct OpenInputResult final {
@@ -315,18 +302,6 @@ struct OpenInputResult final {
 
 [[nodiscard]] std::unique_ptr<juce::OutputStream> open_output_stream(
 	const DocumentDestinationDescriptor& destination) {
-	if (destination.kind == PlatformContentHandleKind::LocalFile) {
-		std::unique_ptr<juce::FileOutputStream> output =
-			file_from_path(destination.local_path).createOutputStream();
-		if (output != nullptr && output->openedOk()) {
-			output->setPosition(0);
-			output->truncate();
-			return output;
-		}
-
-		return nullptr;
-	}
-
 	const juce::URL url = url_from_opaque_handle(destination.opaque_handle);
 	const juce::AndroidDocument document =
 		juce::AndroidDocument::fromDocument(url);
@@ -397,38 +372,8 @@ JuceAndroidPathProvider::resolve_app_private_paths() const {
 	const juce::File app_private_root =
 		juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
 			.getChildFile("shuba-catalog");
-	const juce::File active_catalog_root =
-		app_private_root.getChildFile("active-catalog");
-	const juce::File operation_tmp_root =
-		app_private_root.getChildFile("operation-tmp");
-	const juce::File staged_content_root =
-		operation_tmp_root.getChildFile("staged-content");
-	const juce::File export_tmp_root =
-		operation_tmp_root.getChildFile("exports");
-	const juce::File media_root =
-		active_catalog_root.getChildFile("media").getChildFile("photos");
-
-	const std::array<std::pair<juce::File, std::string>, 5> directories{{
-		{active_catalog_root, "active-catalog-root-unavailable"},
-		{operation_tmp_root, "operation-tmp-root-unavailable"},
-		{staged_content_root, "staged-content-root-unavailable"},
-		{export_tmp_root, "export-tmp-root-unavailable"},
-		{media_root, "media-root-unavailable"},
-	}};
-	for (const std::pair<juce::File, std::string>& directory : directories) {
-		PlatformValueResult<AppPrivatePaths> created =
-			ensure_directory(directory.first, directory.second);
-		if (created.failed())
-			return created;
-	}
-
-	return platform_value_success(AppPrivatePaths{
-		.app_private_root	 = filesystem_path_from_file(app_private_root),
-		.active_catalog_root = filesystem_path_from_file(active_catalog_root),
-		.operation_tmp_root	 = filesystem_path_from_file(operation_tmp_root),
-		.staged_content_root = filesystem_path_from_file(staged_content_root),
-		.export_tmp_root	 = filesystem_path_from_file(export_tmp_root),
-		.media_root			 = filesystem_path_from_file(media_root)});
+	return prepare_app_private_paths(
+		filesystem_path_from_file(app_private_root));
 }
 
 struct JuceAndroidPhotoSelectionService::ActiveChooser final {
@@ -486,7 +431,7 @@ core::OperationResult JuceAndroidPhotoSelectionService::request_photo_selection(
 	active_chooser->chooser->launchAsync(
 		flags, [this, completion = std::move(completion)](
 				   const juce::FileChooser& chooser) mutable {
-		const juce::Array<juce::URL> urls = chooser.getURLResults();
+		const auto& urls = chooser.getURLResults();
 		std::unique_ptr<ActiveChooser> finished_chooser =
 			std::move(active_chooser);
 		if (urls.isEmpty()) {
@@ -540,7 +485,7 @@ JuceAndroidDocumentImportService::request_import_document_selection(
 			| juce::FileBrowserComponent::canSelectFiles,
 		[this, completion = std::move(completion)](
 			const juce::FileChooser& chooser) mutable {
-		const juce::Array<juce::URL> urls = chooser.getURLResults();
+		const auto& urls = chooser.getURLResults();
 		std::unique_ptr<ActiveChooser> finished_chooser =
 			std::move(active_chooser);
 		if (urls.isEmpty()) {
@@ -583,17 +528,21 @@ JuceAndroidDocumentExportService::request_export_destination_selection(
 
 	const std::string suggested_file_name = sanitize_platform_file_name(
 		request.suggested_file_name, "shuba-export");
+	// JUCE requires an absolute File even when Android only needs a suggested
+	// title. The destination still comes exclusively from CREATE_DOCUMENT.
+	const auto suggestion =
+		juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+			.getChildFile(juce::String{suggested_file_name});
 	active_chooser			= std::make_unique<ActiveChooser>();
 	active_chooser->chooser = std::make_unique<juce::FileChooser>(
-		juce::String{"Create document for " + request.purpose},
-		juce::File{juce::String{suggested_file_name}},
+		juce::String{"Create document for " + request.purpose}, suggestion,
 		juce::String{file_patterns_for_mime_types({request.mime_type})}, true);
 	active_chooser->chooser->launchAsync(
 		juce::FileBrowserComponent::saveMode
 			| juce::FileBrowserComponent::canSelectFiles,
 		[this, completion = std::move(completion)](
 			const juce::FileChooser& chooser) mutable {
-		const juce::Array<juce::URL> urls = chooser.getURLResults();
+		const auto& urls = chooser.getURLResults();
 		std::unique_ptr<ActiveChooser> finished_chooser =
 			std::move(active_chooser);
 		if (urls.isEmpty()) {
@@ -613,6 +562,11 @@ core::OperationResult
 JuceAndroidDocumentExportService::copy_file_to_destination(
 	const DocumentCopyRequest& request, const PlatformOperationContext& context,
 	ProgressSink& progress_sink, CancellationToken& cancellation_token) {
+	if (cancellation_token.cancellation_requested())
+		return core::OperationResult::user_cancelled();
+	ContentTransfer transfer{context, progress_sink, cancellation_token};
+	if (request.destination.kind == PlatformContentHandleKind::LocalFile)
+		return transfer.export_local(request);
 	ContentSourceDescriptor source = make_local_file_source(
 		request.temp_source_path, request.temp_source_path.filename().string());
 	OpenInputResult input = open_input_stream(source);
@@ -620,27 +574,18 @@ JuceAndroidDocumentExportService::copy_file_to_destination(
 		return core::OperationResult::failure(
 			input.status.category, std::move(input.status.diagnostics.front()));
 
-	std::unique_ptr<juce::OutputStream> output =
-		open_output_stream(request.destination);
-	if (output == nullptr) {
+	if (cancellation_token.cancellation_requested())
+		return core::OperationResult::user_cancelled();
+	ProviderOutput output{open_output_stream(request.destination)};
+	if (provider_exception() || !output.opened()) {
 		return make_write_failure(
 			core::OperationResultCategory::DestinationUnavailable,
 			"destination-unavailable",
 			"Destination document could not be opened for writing.");
 	}
 
-	PlatformValueResult<std::uint64_t> copy_result =
-		copy_stream(*input.stream, *output, input.total_units, context,
-					progress_sink, cancellation_token,
-					core::OperationResultCategory::DestinationUnavailable,
-					"destination-write-failed");
-	if (copy_result.succeeded())
-		return core::OperationResult::success();
-	if (copy_result.was_user_cancelled())
-		return core::OperationResult::user_cancelled();
-
-	return core::OperationResult::failure(
-		copy_result.category, std::move(copy_result.diagnostics.front()));
+	return transfer.export_document(
+		transfer_input(*input.stream, input.total_units), output.output());
 }
 
 PlatformValueResult<StagedContent>
@@ -648,70 +593,20 @@ JuceAndroidContentStagingService::stage_content(
 	const ContentStagingRequest& request,
 	const PlatformOperationContext& context, ProgressSink& progress_sink,
 	CancellationToken& cancellation_token) {
-	if (request.target_directory.empty()) {
-		return platform_value_failure<StagedContent>(
-			core::OperationResultCategory::ValidationFailure,
-			make_diagnostic(core::DiagnosticSeverity::ActionValidationError,
-							"empty-staging-directory",
-							"Staging target directory is required."));
-	}
-
+	if (cancellation_token.cancellation_requested())
+		return platform_value_user_cancelled<StagedContent>();
+	ContentTransfer transfer{context, progress_sink, cancellation_token};
+	if (request.source.kind == PlatformContentHandleKind::LocalFile)
+		return transfer.stage_local(request);
 	OpenInputResult input = open_input_stream(request.source);
 	if (input.stream == nullptr) {
 		return platform_value_failure<StagedContent>(
 			input.status.category, std::move(input.status.diagnostics.front()));
 	}
 
-	const std::string safe_target_file_name =
-		sanitize_platform_file_name(request.target_file_name, "staged-content");
-	const std::filesystem::path target_path =
-		request.target_directory / safe_target_file_name;
-	const juce::File target_file = file_from_path(target_path);
-	juce::Result directory_result =
-		target_file.getParentDirectory().createDirectory();
-	if (directory_result.failed()) {
-		return platform_value_failure<StagedContent>(
-			core::OperationResultCategory::TemporaryStorageFailure,
-			make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
-							"staging-directory-unavailable",
-							"Staging directory could not be created.",
-							directory_result.getErrorMessage().toStdString()));
-	}
-
-	std::unique_ptr<juce::FileOutputStream> output =
-		target_file.createOutputStream();
-	if (output == nullptr || output->failedToOpen()) {
-		return platform_value_failure<StagedContent>(
-			core::OperationResultCategory::TemporaryStorageFailure,
-			make_diagnostic(core::DiagnosticSeverity::WriteBlockingError,
-							"staging-output-unavailable",
-							"Staging output file could not be opened.",
-							target_path.string()));
-	}
-	output->setPosition(0);
-	output->truncate();
-
-	PlatformValueResult<std::uint64_t> copy_result =
-		copy_stream(*input.stream, *output, input.total_units, context,
-					progress_sink, cancellation_token,
-					core::OperationResultCategory::TemporaryStorageFailure,
-					"staging-write-failed");
-	if (copy_result.was_user_cancelled()) {
-		output.reset();
-		target_file.deleteFile();
-		return platform_value_user_cancelled<StagedContent>();
-	}
-	if (copy_result.failed()) {
-		output.reset();
-		target_file.deleteFile();
-		return platform_value_failure<StagedContent>(
-			copy_result.category, std::move(copy_result.diagnostics.front()));
-	}
-
-	return platform_value_success(
-		StagedContent{.staged_path	= target_path,
-					  .display_name = std::move(input.display_name),
-					  .byte_count	= copy_result.value});
+	return transfer.stage(request,
+						  transfer_input(*input.stream, input.total_units),
+						  std::move(input.display_name));
 }
 
 PlatformValueResult<ImagePixels>

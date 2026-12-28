@@ -84,9 +84,15 @@ The app-private container also separates the active catalog, full-catalog rollba
 
 [`ManifestRecord`](../Source/Persistence/MetadataSchema.hpp:124) and [`SettingsRecord`](../Source/Persistence/MetadataSchema.hpp:144) are singleton JSON documents. Item, storage, and photo records use one JSON object per JSONL line. This allows tolerant loading and localized quarantine rather than all-or-nothing parsing.
 
+The [settings session](../Source/UI/Session/CatalogSettingsSession.cpp) carries the validated catalog currency label and JPEG export quality into the app. A successful reload replaces both. The exporter uses this quality for new JPEGs. Editing checks the active catalog ID and original settings under the metadata gate, preserves raw extension fields on the settings object and within `jpegExport`, and compares the parsed temporary document with the requested values before replacement. Unchanged settings skip the write. [Settings tests](../tests/CatalogSettingsTests.cpp) cover stale edits and failed writes.
+
 [`EntityEnvelope`](../Source/Persistence/MetadataSchema.hpp:84) preserves top-level unknown fields for item, storage, and photo records through a map of raw JSON values. This is a forward-compatibility boundary, not permission to partially reinterpret malformed known nested values. Preserve opaque unknown values on read/write; add a schema migration only when the project can define and test the conversion.
 
 ### Writes, loading, and fatal states
+
+Startup and backup review [read each metadata file](../Source/Persistence/CatalogStorage.cpp) from a regular file under a physical catalog directory. The reader checks the length and end of the stream. An empty table is valid. An incomplete read or redirected path blocks normal loading.
+
+[Photo media access](../Source/Catalog/PhotoMediaFiles.cpp) checks the catalog, media directory and file before reading or cleaning up a photo. Scans ignore symbolic links and report a degraded load. An import can create missing directories after restoring a catalog without media. If a location is blocked, the original paths remain untouched.
 
 Metadata changes pass through [`commit_metadata_file()`](../Source/Persistence/CatalogStorage.hpp:105): validate serialized text, write a temporary sibling, retain a bounded previous copy when requested, atomically replace the canonical file, and report cleanup warnings. The default retention for individual metadata-copy groups is defined in [`default_previous_metadata_copy_retention`](../Source/Persistence/CatalogStorage.hpp:27).
 
@@ -96,15 +102,29 @@ Metadata changes pass through [`commit_metadata_file()`](../Source/Persistence/C
 - **Degraded:** a usable catalog exists, but skipped records, broken references, missing media, or other warnings require visible recovery context.
 - **Fatal:** normal editing must not continue. Preserve evidence, present safe recovery actions, and avoid overwriting uncertain state.
 
-Startup first cleans only owned temporary paths, then uses the guarded flow in [`load_guarded_catalog_session()`](../Source/UI/Session/CatalogStartupSession.hpp:63). Startup markers, prior-exit artifacts, caught startup exceptions, and safe-mode state are evidence-preserving safeguards. Do not convert a fatal startup into an empty catalog automatically.
+[Guarded startup](../Source/UI/Session/CatalogStartupSession.cpp) checks for an earlier crash before loading data. An unresolved marker opens safe mode. A retry or normal launch checks for an interrupted import before writing a fresh marker or cleaning temporary files. Previous exit records, startup reports, and parked catalogs are recovery evidence.
 
 ### Import replacement
 
-A backup import is never copied directly over the active catalog. [`BackupArchiveUseCase::stage_and_validate_import()`](../Source/Catalog/BackupArchive.hpp:150) stages the selected archive into app-private temporary storage, extracts it under controlled paths, and validates it. [`CatalogReplacementUseCase::replace_with_staged_import()`](../Source/Catalog/CatalogReplacement.hpp:82) requires explicit replacement confirmation; degraded imports also require explicit acknowledgement. It parks/replaces at directory scope, validates the result, and retains one full-catalog rollback copy by default through [`default_full_catalog_rollback_retention`](../Source/Catalog/CatalogReplacement.hpp:18).
+[Backup staging](../Source/Catalog/BackupArchive.cpp) copies a selected archive into app-private storage and validates it. [Catalog replacement](../Source/Catalog/CatalogReplacement.cpp) requires explicit confirmation, with a separate acknowledgement for degraded imports. It checks the staging location and rejects links and special files. It reserves a new working directory and copies the current catalog into a fresh rollback directory. The default retention is one full rollback.
+
+Replacement parks the active directory, moves the staged catalog into place, and validates the installed copy. If the process stops between those two moves, [startup recovery](../Source/Persistence/CatalogStorage.cpp) can move one unambiguous parked catalog back into an empty location. Existing metadata always takes precedence. Multiple candidates, links, or unexpected files block automatic restoration. Startup cleanup removes only empty replacement job directories and preserves the parked data. The [startup](../tests/B17CatalogSessionTests.cpp) and [replacement](../tests/B16CatalogReplacementTests.cpp) tests cover these boundaries.
+
+[Local catalog recovery](../Source/Catalog/LocalCatalogCopies.cpp) lists saved full catalogs and interrupted replacement candidates. It scans only recognized directories and checks each selected source again on the worker. Reviewing a copy never moves the original. The worker copies catalog data into a new import workspace, skips runtime files and validates the result with the ZIP review rules. Cancellation releases the private review. Back returns to the page of candidates, including when normal startup failed.
+
+The [review screen](../Source/UI/Screens/MaintenanceScreens.cpp) compares accepted record counts with the current catalog, shows skipped records and broken media, and pages technical details on demand. The same warning step protects a populated, damaged or unreadable catalog from accidental replacement by a copy with zero accepted records. This applies to both ZIP and local copies, even when the incoming catalog is valid. Acknowledging a warning preserves the scroll position and inserts a message where the warning button was. The final replacement button is separated from that location. The [shell tests](../tests/ShellIntegrationTests.cpp) exercise cancellation, changing catalogs, and returning to the earlier one.
+
+The worker checks the reviewed catalog ID, record counts and warning summary again before replacing anything. A changed review expires without consuming confirmation. Reports, previous metadata copies and temporary files are removed from private ZIP extractions after validation. If any were omitted the review requires a warning acknowledgement, even when the remaining data is healthy. The original archive keeps all of its contents. An unusable rollback copy cannot evict older recovery copies during ordinary retention cleanup.
+
+With explicit acknowledgement, a partial catalog with readable identity can use empty lists for missing tables and default settings for a missing or invalid settings file. The worker prepares these files in the incoming private tree after securing a rollback copy and before moving the current catalog. It preserves unreadable settings in `recovery/quarantine/settings.invalid.json` for diagnostic export. Safe-mode cleanup runs only after successful installation, while the operation gate is held. Ordinary startup never silently applies these repairs.
 
 ## Photos and long operations
 
 ### Media contract
+
+[Content transfers](../Source/Platform/ContentTransfer.cpp) create staging files exclusively. A cancelled operation can only remove its own partial file. Positive source lengths must match the bytes read. A local export writes a separate file beside the requested destination and renames it after a successful close. Android document grants only cover the selected URI, so a provider write can leave a partial external document. Shuba checks write, flush and close errors before reporting success. The active catalog is independent of the export.
+
+The platform checks each private directory before descending into it. If the photo directory is blocked, the catalog can still open its readable metadata. [Photo staging](../Source/Catalog/PhotoMediaFiles.cpp) verifies the exact destination and length of a new private copy. Draft previews, saves and cleanup check the path again. A link, a directory or a mismatched staging result never authorizes decoding or removing the original.
 
 The system picker supplies source handles. Their content is staged into app-private temporary storage before durable import. [`PhotoImportUseCase`](../Source/Catalog/PhotoImport.hpp:72) owns the durable sequence: stage, fingerprint/warn, decode source, encode JPEG XL, write media, commit photo metadata, update derived state, and attempt cleanup on failure.
 
@@ -114,9 +134,11 @@ No persisted thumbnail files exist. Preview work uses bounded in-memory cached, 
 
 ### Message-thread safety
 
-Pickers may return on the JUCE message thread, but their completion must only capture shallow source descriptors. Provider metadata lookup, stream opening, staging, hashing, decoding, encoding, archive work, and document copy belong on the owned shell worker. [`OperationRunner`](../Source/UI/AppShell/OperationRunner.hpp:83) serializes direct/pending photo, JPEG-export, backup-export, backup-import, and confirmed-replacement jobs; constructs required platform services per job; joins on teardown; guards operation generations; and delivers a coalesced latest-progress event.
+A picker result belongs to one visit to a record, draft, viewer or recovery page. The shell checks the visit and catalog before accepting a reply, including cancellation or failure. A second reply or a late reply after leaving the page cannot change a different draft. Picker completions on the JUCE message thread capture only shallow source descriptors. Provider metadata lookup, stream opening, staging, hashing, decoding, encoding, archive work and document copy belong on the owned shell worker.
 
-The persistent progress component owned by [`Component`](../Source/UI/AppShell/Component.hpp:202) must update in place. Progress events must not trigger a full screen/content reconstruction for each copy chunk. These rules prevent the Android input starvation previously exposed by large photo work.
+[`OperationRunner`](../Source/UI/AppShell/OperationRunner.hpp) reserves the worker from job acceptance until its result or failure callback returns. It resets cancellation before accepting a job so even an immediate Cancel reaches the worker. Only the worker posts progress, with at most one update waiting for delivery. Closing the shell stops and joins the worker, drops queued callbacks and allows an executing handler to finish safely.
+
+The [progress panel](../Source/UI/View/Primitives/OperationProgress.cpp) updates in place to keep Android input responsive. [OperationPresentation](../Source/UI/View/OperationPresentation.cpp) translates each job and its current phase without exposing provider messages or paths. The worker preserves a batch's photo number across nested byte transfers, even when intermediate events are coalesced. The bar counts photos processed before the current one. For a transfer with a known size, the percentage refers to the current phase only. Other phases pulse while visible. Cancel disappears as soon as cancellation is requested and during installation of a replacement catalog.
 
 [`OperationGate`](../Source/Core/OperationGate.hpp:1) and [`try_start_platform_operation()`](../Source/Platform/PlatformServices.hpp:329) enforce exclusive long-running operations. Preserve cancellation, progress, and safe cleanup semantics when adding another operation type.
 
@@ -124,7 +146,13 @@ The persistent progress component owned by [`Component`](../Source/UI/AppShell/C
 
 A normal backup contains raw canonical catalog metadata and reachable internal media needed to restore the catalog. It excludes recovery/quarantine reports, previous copies, rollback copies, and temporary files. If the current catalog is degraded, normal backup preserves that raw damaged state with an explicit warning rather than silently rewriting only accepted records; a diagnostic archive is offered as a companion. A diagnostic archive is different: it preserves readable recovery evidence and includes readable orphan media, as made explicit by [`BackupArchiveKind`](../Source/Catalog/BackupArchive.hpp:23). Both are unencrypted ZIP archives and can contain sensitive local data; users must choose their destination deliberately.
 
-Search is built from repository state through [`build_search_index()`](../Source/Catalog/Search.hpp:185). It returns separate item and storage result groups, uses normalized text and token/sub-string matching, and exposes filters for category, status, archive visibility, storage nesting, photo presence, listing/sold state, storage type, and hierarchy. Default browsing hides archived records; explicit filters and diagnostics retain access to them. Search remains an in-memory rebuild, not a persisted cache.
+[`build_search_index()`](../Source/Catalog/Search.hpp) builds an in-memory index from repository state. Search returns separate item and storage result groups and matches normalized text, tokens and substrings. Default browsing hides archived records. Explicit filters and diagnostics retain access to them.
+
+Catalog and Storages each keep their own search text, draft and applied filters, sorting, page size and scroll position. Draft counts and displayed results share [matching logic](../Source/Catalog/Search.cpp). Counts skip scoring, formatting and sorting. Catalog can scope items to a storage and its descendants. Storages can instead match immediate children of a single parent, locations without a parent or all levels. Choosing a parent clears the top-level constraint and vice versa. A photo condition always applies to the records being searched.
+
+Removing an applied filter immediately updates its list and resets that list to the first page. Status filters can be removed individually. Category and storage type selections are grouped to keep the list usable with many selections. Clearing an item's storage filter also resets the nested search preference for the next location.
+
+ZIP imports accept single-volume, unencrypted classic ZIPs with UTF-8 paths, stored or DEFLATE data, and optional data descriptors. The platform reader checks local and central records, paths, non-overlapping data ranges, available space, exact sizes, and CRC-32 while streaming to the private review directory. It uses the zlib implementation already bundled with JUCE. These checks detect accidental damage. They do not authenticate the sender. ZIP64 and archives with more than 32 MiB of combined entry names are unsupported. Importing or exporting a ZIP uses a fresh operation directory and leaves the active catalog untouched until the user confirms a reviewed replacement.
 
 ## UI and platform boundary
 
@@ -135,6 +163,22 @@ The application starts in [`Source/Main.cpp`](../Source/Main.cpp:21), resolves u
 Fullscreen drawing is retained, but interactive content is constrained by all four reported safe-area insets through [`FullscreenSafeAreaInsets`](../Source/UI/View/SafeArea.hpp:8). Do not introduce device-specific navigation-bar height heuristics, poll Android settings, or disable fullscreen merely to compensate for layout bugs.
 
 [`PlatformServices.hpp`](../Source/Platform/PlatformServices.hpp:16) is the contract between core/use-case code and the platform. Its permission model expects app-private storage and picker grants. Broad media-library and camera capabilities are deliberately unsupported by default. Keep Java/Kotlin restricted to unavoidable JUCE/Android glue; business decisions remain in C++.
+
+### Catalog settings
+
+[Catalog settings](../Source/UI/Screens/CatalogSettingsScreen.cpp) uses the same draft, discard review and keyboard visibility rules as the other forms. Selecting a preset or restoring defaults updates the draft. Only Save submits a worker operation. A failed write keeps the editors open. The saved currency is an explicit shortcut for an empty currency field next to an amount. The button checks both fields again when tapped to avoid overwriting a recent edit. No exchange rate, conversion or automatic change to an item is involved.
+
+### Guided workflows
+
+[`GuideBook`](../Source/UI/Guide/GuideBook.cpp) maps the current screen to a chapter and step. Only a successful startup that creates a new, empty catalog opens the tour automatically. Returning users, demo catalogs and recovery sessions keep their normal startup routes. This uses the existing startup result and adds no preferences to the catalog or its backups.
+
+On forms, the most immediate decision takes priority. Help explains an open confirmation first, then the first field with a validation error, then any save warning. The same renderer draws real and example discard prompts. Back closes the overlay before it can cancel a confirmation or leave the form. Clearing multiple tags blocks Save and changes to those rows until the user chooses to clear or keep them.
+
+The [guide directory](../Source/UI/Guide/GuideDirectory.cpp) searches only built-in localized topics, titles and instructions. It uses catalog text normalization with guide-specific word matching and keeps results in chapter order when scores tie. Choosing a result opens its exact step. The numbered outline centers the current step. Back clears a search, returns to the previous step from the directory, or closes the overlay. The last unfinished step lives in the overlay for the lifetime of the app shell. No query or progress is written to disk.
+
+The overlay locates controls by [semantic identifiers](../Source/UI/View/GuideTarget.hpp). The highlighted area consumes touches, including taps over a destructive action. Closing with × or Back restores the original scroll position. **Show me** resolves the live control again, leaves it in view and attaches a temporary outline that ignores input. It never invokes a control. Removing or rebuilding the row also removes the outline.
+
+When a control is unavailable, the [example renderer](../Source/UI/Guide/GuideExample.cpp) builds an isolated, in-memory catalog and takes a snapshot of the same screen components used by the app. It has no document pickers, storage paths to user data or operation callbacks. Only the current example image is retained, and closing the guide releases it.
 
 ## Localization
 
